@@ -1,0 +1,11 @@
+**/__pycache__
+**/*.pyc
+**/.venv
+backend/docs
+**/*.log
+.env
+**/.env
+**/node_modules
+frontend/build
+frontend/.react-router
+.git
