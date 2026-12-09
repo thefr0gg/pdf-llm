@@ -1,0 +1,33 @@
+[devp]
+version = "0.3.0"
+config-version = "1.2"
+
+[[process]]
+name = "database"
+command = "docker compose up db"
+ready_port = 5432
+
+[[process]]
+name = "backend"
+command = "poetry run uvicorn backend.api:api --reload --log-config ./uvicorn.ini"
+cwd = "backend"
+depends_on = ["database"]
+ready_port = 8000
+autorestart = true
+watch = ["backend/**/*.py", "pyproject.toml"]
+env = { DB_HOST = "localhost", DB_PORT = "5432", DB_NAME = "webapp", DB_USER = "webapp", DB_PASSWORD = "webapp", CORS_ORIGINS = "http://localhost:5173" }
+
+[[process]]
+name = "frontend"
+command = "npm run dev"
+cwd = "frontend"
+depends_on = ["backend"]
+ready_port = 5173
+autorestart = true
+watch = ["app/**/*.ts", "app/**/*.tsx", "app/**/*.css"]
+
+[[process]]
+name = "docs"
+command = "poetry run python scripts/build_backend_docs.py serve --port 9000"
+autostart = false
+ready_port = 9000

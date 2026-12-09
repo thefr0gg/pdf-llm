@@ -2,6 +2,7 @@
 # -------------------------------- #
 #       React .gitignore           #
 # -------------------------------- #
+.devp-api.json
 .DS_Store
 .env
 
@@ -42,6 +43,7 @@ eggs/
 
 .eggs/
 lib/
+!/frontend/app/lib/
 
 lib64/
 parts/

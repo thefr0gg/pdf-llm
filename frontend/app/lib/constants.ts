@@ -1,0 +1,17 @@
+const API_V1 = "/api/v1";
+
+export const API_ENDPOINTS = {
+  AUTH: {
+    LOGIN: `${API_V1}/auth/login`,
+    REGISTER: `${API_V1}/auth/register`,
+    LOGOUT: `${API_V1}/auth/logout`,
+    ME: `${API_V1}/auth/me`,
+    REFRESH: `${API_V1}/auth/refresh`,
+  },
+  USERS: {
+    LIST: `${API_V1}/users`,
+    GET: (id: string) => `${API_V1}/users/${id}`,
+    UPDATE: (id: string) => `${API_V1}/users/${id}`,
+    DELETE: (id: string) => `${API_V1}/users/${id}`,
+  },
+};
