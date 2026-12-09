@@ -1,8 +1,8 @@
 [tool.poetry]
-name = "webapp-template"
+name = "pdf-llm"
 version = "0.1.0"
 description = ""
-authors = ["ramsy0dev <ramsy0dev@gmail.com>"]
+authors = ["thefr0gg <frogg@gmail.com>"]
 readme = "README.md"
 package-mode = false
 
@@ -28,6 +28,7 @@ pydantic = "^2.12.5"
 pydantic-settings = "^2.7.0"
 email-validator = "^2.2.0"
 cachetools = "^5.3.2"
+python-multipart = "^0.0.20"
 
 
 [build-system]

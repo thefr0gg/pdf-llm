@@ -8,6 +8,7 @@ from .user import (
     UserUpdateRequest,
     UserListResponse,
 )
+from .pdf import UploadedPdfResponse
 
 __all__ = [
     "RegisterRequest",
@@ -16,4 +17,5 @@ __all__ = [
     "MessageResponse",
     "UserUpdateRequest",
     "UserListResponse",
+    "UploadedPdfResponse",
 ]

@@ -33,6 +33,7 @@ services:
       - "8000:8000"
     volumes:
       - ./backend/backend:/app/backend
+      - pdf_uploads:/app/data/pdfs
     command:
       [
         "uvicorn",
@@ -60,3 +61,4 @@ services:
 
 volumes:
   pgdata:
+  pdf_uploads:

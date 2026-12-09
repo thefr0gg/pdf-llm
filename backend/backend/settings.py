@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     # Cookies
     cookie_secure: bool = False
 
+    # PDF storage
+    pdf_storage_dir: str = "data/pdfs"
+    pdf_max_bytes: int = 25 * 1024 * 1024
+
     # Logging
     enable_file_logging: bool = False
 
