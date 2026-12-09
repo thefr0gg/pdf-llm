@@ -7,12 +7,12 @@ import { API_ENDPOINTS } from "../lib/constants";
 import type { User } from "../lib/auth";
 
 export interface LoginRequest {
-  email: string;
+  matricule: string;
   password: string;
 }
 
 export interface RegisterRequest {
-  email: string;
+  matricule: string;
   password: string;
 }
 

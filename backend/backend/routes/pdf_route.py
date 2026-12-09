@@ -40,7 +40,7 @@ async def upload_pdf(
         raise HTTPException(status_code=400, detail=str(exc))
 
     record = UploadedPdf(
-        user_id=current_user.id,
+        user_id=current_user.matricule,
         original_name=file.filename[:255],
         stored_name=stored_name,
         content_type="application/pdf",
@@ -66,7 +66,7 @@ async def list_pdfs(
     current_user = auth.get_current_user(request)
     return (
         db.query(UploadedPdf)
-        .filter(UploadedPdf.user_id == current_user.id)
+        .filter(UploadedPdf.user_id == current_user.matricule)
         .order_by(UploadedPdf.created_at.desc())
         .all()
     )
@@ -82,7 +82,7 @@ async def download_pdf(
     current_user = auth.get_current_user(request)
     record = db.query(UploadedPdf).filter(
         UploadedPdf.id == pdf_id,
-        UploadedPdf.user_id == current_user.id,
+        UploadedPdf.user_id == current_user.matricule,
     ).first()
     if not record:
         raise HTTPException(status_code=404, detail="PDF not found")
@@ -109,7 +109,7 @@ async def delete_pdf(
     current_user = auth.get_current_user(request)
     record = db.query(UploadedPdf).filter(
         UploadedPdf.id == pdf_id,
-        UploadedPdf.user_id == current_user.id,
+        UploadedPdf.user_id == current_user.matricule,
     ).first()
     if not record:
         raise HTTPException(status_code=404, detail="PDF not found")

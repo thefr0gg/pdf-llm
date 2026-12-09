@@ -1,9 +1,9 @@
 import { AuthService } from "~/services/auth.service";
 
 export interface User {
-  id: string;
-  email: string;
+  matricule: string;
   is_active: boolean;
+  scopes: string;
   created_at: string;
 }
 

@@ -9,9 +9,16 @@ export const API_ENDPOINTS = {
     REFRESH: `${API_V1}/auth/refresh`,
   },
   USERS: {
-    LIST: `${API_V1}/users`,
+    LIST: `${API_V1}/users/`,
+    CREATE: `${API_V1}/users/`,
     GET: (id: string) => `${API_V1}/users/${id}`,
     UPDATE: (id: string) => `${API_V1}/users/${id}`,
     DELETE: (id: string) => `${API_V1}/users/${id}`,
+  },
+  PDFS: {
+    LIST: `${API_V1}/pdfs`,
+    UPLOAD: `${API_V1}/pdfs`,
+    DOWNLOAD: (id: string) => `${API_V1}/pdfs/${id}`,
+    DELETE: (id: string) => `${API_V1}/pdfs/${id}`,
   },
 };

@@ -1,0 +1,41 @@
+import { apiClient } from "../lib/api";
+import { API_ENDPOINTS } from "../lib/constants";
+
+export interface UploadedPdf {
+  id: string;
+  user_id: string;
+  original_name: string;
+  content_type: string;
+  size_bytes: number;
+  created_at: string;
+}
+
+export class PdfService {
+  static async list(): Promise<UploadedPdf[]> {
+    return apiClient.get<UploadedPdf[]>(API_ENDPOINTS.PDFS.LIST);
+  }
+
+  static async upload(file: File): Promise<UploadedPdf> {
+    return apiClient.upload<UploadedPdf>(API_ENDPOINTS.PDFS.UPLOAD, file);
+  }
+
+  static async download(pdf: UploadedPdf): Promise<void> {
+    const response = await fetch(
+      `${import.meta.env.VITE_API_URL || "http://localhost:8000"}${API_ENDPOINTS.PDFS.DOWNLOAD(pdf.id)}`,
+      { credentials: "include" },
+    );
+    if (!response.ok) throw new Error("Could not download PDF");
+
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = pdf.original_name;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  static async delete(id: string): Promise<void> {
+    return apiClient.delete<void>(API_ENDPOINTS.PDFS.DELETE(id));
+  }
+}

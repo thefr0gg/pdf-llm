@@ -19,6 +19,8 @@ ENV PYTHONUNBUFFERED=1 \
 
 COPY --from=builder /app/.venv /app/.venv
 COPY backend/backend /app/backend
+COPY backend/alembic.ini /app/alembic.ini
+COPY backend/alembic /app/alembic
 COPY backend/uvicorn.ini /app/uvicorn.ini
 
 EXPOSE 8000

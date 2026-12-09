@@ -232,8 +232,8 @@ class Auth(BaseModel):
     # ----------------
     # Authentication
     # ----------------
-    def authenticate_user(self, email: str, password: str) -> Optional[User]:
-        user = self._get_user_by_email(email)
+    def authenticate_user(self, matricule: str, password: str) -> Optional[User]:
+        user = self._get_user_by_matricule(matricule)
         if not user:
             return None
 
@@ -259,11 +259,11 @@ class Auth(BaseModel):
     # ----------------
     # User persistence
     # ----------------
-    def _get_user(self, user_id: str) -> Optional[User]:
-        return self.db.query(User).filter(User.id == user_id).first()
+    def _get_user(self, matricule: str) -> Optional[User]:
+        return self.db.query(User).filter(User.matricule == matricule).first()
 
-    def _get_user_by_email(self, email: str) -> Optional[User]:
-        return self.db.query(User).filter(User.email == email).first()
+    def _get_user_by_matricule(self, matricule: str) -> Optional[User]:
+        return self.db.query(User).filter(User.matricule == matricule).first()
 
     def _save_user(self, user: User) -> None:
         self.db.add(user)

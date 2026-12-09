@@ -58,16 +58,16 @@ def _user_scopes(user: User) -> list[str]:
     dependencies=[Depends(RateLimiter(times=5, minutes=1))],
 )
 async def register(payload: RegisterRequest, auth: Auth = Depends(get_auth)):
-    existing = auth._get_user_by_email(payload.email)
+    existing = auth._get_user_by_matricule(payload.matricule)
     if existing:
-        raise HTTPException(status_code=400, detail="Email already registered")
+        raise HTTPException(status_code=400, detail="Matricule already registered")
 
     user = User(
-        email=payload.email,
+        matricule=payload.matricule,
         password_hash=auth.hash_password(payload.password),
     )
     auth._save_user(user)
-    logger.info(f"New user registered: {user.email}")
+    logger.info(f"New user registered: {user.matricule}")
     return user
 
 
@@ -82,16 +82,16 @@ async def login(
     request: Request,
     auth: Auth = Depends(get_auth),
 ):
-    user = auth.authenticate_user(payload.email, payload.password)
+    user = auth.authenticate_user(payload.matricule, payload.password)
     if not user:
-        raise HTTPException(status_code=401, detail="Invalid email or password")
+        raise HTTPException(status_code=401, detail="Invalid matricule or password")
 
-    access_token = auth.create_access_token(user.id, _user_scopes(user))
-    refresh_token = auth.create_refresh_token(user.id, device_id=request.client.host if request.client else "unknown")
+    access_token = auth.create_access_token(user.matricule, _user_scopes(user))
+    refresh_token = auth.create_refresh_token(user.matricule, device_id=request.client.host if request.client else "unknown")
     _set_auth_cookies(response, access_token, refresh_token)
 
     auth.log_auth_event(
-        user_id=user.id,
+        user_id=user.matricule,
         event_type="login",
         ip=request.client.host if request.client else "unknown",
         user_agent=request.headers.get("user-agent", ""),
@@ -127,7 +127,7 @@ async def refresh(request: Request, response: Response, auth: Auth = Depends(get
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
 
-    access_token = auth.create_access_token(user.id, _user_scopes(user))
+    access_token = auth.create_access_token(user.matricule, _user_scopes(user))
     _set_auth_cookies(response, access_token, new_refresh_token)
     return MessageResponse(message="Token refreshed")
 

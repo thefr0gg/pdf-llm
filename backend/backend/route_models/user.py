@@ -7,14 +7,21 @@ file: backend/backend/route_models/user.py
 
 from typing import List, Optional
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, Field
 
 from backend.route_models.auth import UserResponse
 
 
 class UserUpdateRequest(BaseModel):
-    email: Optional[EmailStr] = None
+    matricule: Optional[str] = Field(default=None, min_length=1, max_length=320)
     is_active: Optional[bool] = None
+
+
+class CreateUserRequest(BaseModel):
+    matricule: str = Field(min_length=1, max_length=320)
+    password: str = Field(min_length=8, max_length=128)
+    is_active: bool = True
+    is_admin: bool = False
 
 
 class UserListResponse(BaseModel):

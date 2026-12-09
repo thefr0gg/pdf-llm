@@ -3,7 +3,7 @@
  */
 
 import { useState } from "react";
-import { useNavigate, Link } from "react-router";
+import { useNavigate } from "react-router";
 import type { Route } from "./+types/login";
 import { Button, Input, Alert } from "../components/common";
 import { useForm } from "../lib/hooks";
@@ -12,13 +12,13 @@ import { formatError } from "../lib/utils";
 
 export function meta({}: Route.MetaArgs) {
   return [
-    { title: "Login - webapp-template" },
+    { title: "Login - PDF LLM" },
     { name: "description", content: "Login to your account" },
   ];
 }
 
 interface LoginData {
-  email: string;
+  matricule: string;
   password: string;
 }
 
@@ -28,7 +28,7 @@ export default function LoginPage() {
 
   const form = useForm<LoginData>(
     {
-      email: "",
+      matricule: "",
       password: "",
     },
     async (values) => {
@@ -44,7 +44,7 @@ export default function LoginPage() {
   );
 
   return (
-    <div className="min-h-[calc(100vh-140px)] flex">
+    <div className="min-h-screen flex">
       <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-primary-600 to-primary-800 items-center justify-center p-12">
         <div className="max-w-md text-white">
           <h2 className="text-3xl font-bold mb-4">Welcome back</h2>
@@ -67,11 +67,11 @@ export default function LoginPage() {
 
           <form onSubmit={form.handleSubmit} className="space-y-4">
             <Input
-              label="Email"
-              type="email"
-              name="email"
-              placeholder="you@example.com"
-              value={form.values.email}
+              label="Matricule"
+              type="text"
+              name="matricule"
+              placeholder="Enter your matricule"
+              value={form.values.matricule}
               onChange={form.handleChange}
               onBlur={form.handleBlur}
               required
@@ -93,12 +93,6 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <p className="text-center text-sm text-gray-600 mt-6">
-            Don't have an account?{" "}
-            <Link to="/register" className="text-primary-600 hover:text-primary-700 font-medium">
-              Create one
-            </Link>
-          </p>
         </div>
       </div>
     </div>

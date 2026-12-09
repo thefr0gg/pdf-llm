@@ -62,4 +62,22 @@ export const apiClient = {
   patch: <T>(path: string, body: unknown) =>
     request<T>(path, { method: "PATCH", body: JSON.stringify(body) }),
   delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
+  upload: async <T>(path: string, file: File): Promise<T> => {
+    const form = new FormData();
+    form.append("file", file);
+    const response = await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      credentials: "include",
+      body: form,
+    });
+    const data = await parseResponse(response);
+    if (!response.ok) {
+      const detail =
+        typeof data === "object" && data !== null && "detail" in data
+          ? String((data as { detail: unknown }).detail)
+          : "Upload failed";
+      throw new ApiError(detail, response.status, data);
+    }
+    return data as T;
+  },
 };

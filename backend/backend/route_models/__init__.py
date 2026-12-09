@@ -5,6 +5,7 @@ from .auth import (
     MessageResponse,
 )
 from .user import (
+    CreateUserRequest,
     UserUpdateRequest,
     UserListResponse,
 )
@@ -15,6 +16,7 @@ __all__ = [
     "LoginRequest",
     "UserResponse",
     "MessageResponse",
+    "CreateUserRequest",
     "UserUpdateRequest",
     "UserListResponse",
     "UploadedPdfResponse",

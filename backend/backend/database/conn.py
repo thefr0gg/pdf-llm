@@ -51,13 +51,19 @@ class Database:
             Engine: A database engine object.
         """
 
+        from backend.settings import settings
+
         database_engine = sqlalchemy.create_engine(
             url=self.database_uri,
             pool_size=20,
             max_overflow=10,
-            pool_recycle=3600 * 3,  # recycled every three hours
-            pool_timeout=27,
-            pool_pre_ping=True,  # prevents stale connections
+            pool_recycle=3600 * 3,
+            pool_timeout=10,
+            pool_pre_ping=True,
+            connect_args={
+                "connect_timeout": settings.db_connect_timeout,
+                "options": "-c statement_timeout=30000 -c lock_timeout=30000",
+            },
         )
 
         return database_engine
