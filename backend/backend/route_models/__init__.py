@@ -9,7 +9,13 @@ from .user import (
     UserUpdateRequest,
     UserListResponse,
 )
-from .pdf import UploadedPdfResponse
+from .pdf import UploadedPdfResponse, PdfExtractionResponse
+from .llm import (
+    ChatCompletionRequest,
+    ChatMessage,
+    CompletionRequest,
+    LLMConfigRequest,
+)
 
 __all__ = [
     "RegisterRequest",
@@ -20,4 +26,9 @@ __all__ = [
     "UserUpdateRequest",
     "UserListResponse",
     "UploadedPdfResponse",
+    "PdfExtractionResponse",
+    "ChatCompletionRequest",
+    "ChatMessage",
+    "CompletionRequest",
+    "LLMConfigRequest",
 ]

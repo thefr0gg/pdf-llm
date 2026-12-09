@@ -40,6 +40,14 @@ class Settings(BaseSettings):
     pdf_storage_dir: str = "data/pdfs"
     pdf_max_bytes: int = 25 * 1024 * 1024
 
+    # Local LLM
+    llm_model_path: str = "models/Qwen3.5-4B"
+    llm_model_name: str = "qwen3.5-4b"
+    llm_max_memory_mb: int = 8192
+    llm_config_path: str = "data/llm-config.json"
+    llm_base_url: str = "http://llama:8080/v1"
+    llm_timeout_seconds: int = 120
+
     # Logging
     enable_file_logging: bool = False
 

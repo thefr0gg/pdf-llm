@@ -143,6 +143,40 @@ For pip-based environments:
 python -m pip install git+https://github.com/thefr0gg/devp.git
 ```
 
+## Local LLM
+
+Download a Q4_K_M GGUF model:
+
+```powershell
+poetry run python scripts/download_llm.py --output-dir models/gguf
+```
+
+The script selects a `Q4_K_M` GGUF file and renames it to `qwen3.5-4b-q4_k_m.gguf` for Docker Compose.
+
+Start llama.cpp and the application stack:
+
+```powershell
+docker compose up --build llama backend frontend db
+```
+
+The llama.cpp server exposes an OpenAI-compatible API at `http://localhost:8080/v1`. The backend uses `LLM_BASE_URL=http://llama:8080/v1` inside Docker.
+
+OpenAI-compatible endpoints:
+
+- `GET /v1/models`
+- `POST /v1/chat/completions`
+- `POST /v1/completions`
+
+Example:
+
+```bash
+curl http://localhost:8000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"messages":[{"role":"user","content":"Explain PDFs briefly"}],"stream":false}'
+```
+
+After uploading a PDF, call `POST /api/v1/pdfs/{pdf_id}/extract` to extract text and request a structured JSON analysis. Scanned PDFs require OCR.
+
 ## 🚀 Quick Start
 
 ### Option A: Docker Compose (whole stack, no local Python/Node setup needed)

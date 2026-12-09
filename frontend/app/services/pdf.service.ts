@@ -10,6 +10,13 @@ export interface UploadedPdf {
   created_at: string;
 }
 
+export interface PdfExtractionResponse {
+  pdf_id: string;
+  page_count: number;
+  extracted_text: string;
+  analysis: string;
+}
+
 export class PdfService {
   static async list(): Promise<UploadedPdf[]> {
     return apiClient.get<UploadedPdf[]>(API_ENDPOINTS.PDFS.LIST);
@@ -33,6 +40,10 @@ export class PdfService {
     link.download = pdf.original_name;
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  static async extract(id: string): Promise<PdfExtractionResponse> {
+    return apiClient.post<PdfExtractionResponse>(`${API_ENDPOINTS.PDFS.DOWNLOAD(id)}/extract`);
   }
 
   static async delete(id: string): Promise<void> {

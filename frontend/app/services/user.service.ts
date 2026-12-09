@@ -18,6 +18,12 @@ export interface UpdateUserRequest {
   is_active?: boolean;
 }
 
+export interface LLMConfig {
+  model_path: string;
+  model_name: string;
+  max_memory_mb: number;
+}
+
 export interface UserListResponse {
   items: User[];
   total: number;
@@ -42,6 +48,14 @@ export class UserService {
 
   static async updateUser(matricule: string, data: UpdateUserRequest): Promise<User> {
     return apiClient.patch<User>(API_ENDPOINTS.USERS.UPDATE(matricule), data);
+  }
+
+  static async getLLMConfig(): Promise<LLMConfig> {
+    return apiClient.get<LLMConfig>(API_ENDPOINTS.LLM.CONFIG);
+  }
+
+  static async updateLLMConfig(data: LLMConfig): Promise<LLMConfig> {
+    return apiClient.put<LLMConfig>(API_ENDPOINTS.LLM.CONFIG, data);
   }
 
   static async deleteUser(matricule: string): Promise<void> {

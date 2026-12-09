@@ -7,8 +7,8 @@ import { Alert, Button, Card, Input, Loader } from "~/components/common";
 import { useAuthRequired } from "~/lib/hooks";
 import { formatError } from "~/lib/utils";
 import { AuthService } from "~/services/auth.service";
-import { PdfService, type UploadedPdf } from "~/services/pdf.service";
-import { UserService, type CreateUserRequest, type UserListResponse } from "~/services/user.service";
+import { PdfService, type PdfExtractionResponse, type UploadedPdf } from "~/services/pdf.service";
+import { UserService, type CreateUserRequest, type LLMConfig, type UserListResponse } from "~/services/user.service";
 
 export function meta({}: Route.MetaArgs) {
   return [
@@ -17,14 +17,14 @@ export function meta({}: Route.MetaArgs) {
   ];
 }
 
-type Tab = "overview" | "documents" | "account" | "users";
+type Tab = "overview" | "documents" | "account" | "users" | "model";
 
 export default function DashboardPage() {
   const { isAuthenticated, isChecking, user } = useAuthRequired();
   const navigate = useNavigate();
   const isAdmin = user?.scopes.split(",").includes("admin") ?? false;
 
-  const [activeTab, setActiveTab] = useState<Tab>("overview");
+  const [activeTab, setActiveTab] = useState<Tab>("documents");
   const [matricule, setMatricule] = useState("");
   const [documents, setDocuments] = useState<UploadedPdf[]>([]);
   const [users, setUsers] = useState<UserListResponse | null>(null);
@@ -32,6 +32,15 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [extraction, setExtraction] = useState<PdfExtractionResponse | null>(null);
+  const [isExtracting, setIsExtracting] = useState<string | null>(null);
+  const [llmConfig, setLlmConfig] = useState<LLMConfig>({
+    model_path: "",
+    model_name: "qwen3.5-4b",
+    max_memory_mb: 8192,
+  });
+  const [isSavingModel, setIsSavingModel] = useState(false);
   const [createData, setCreateData] = useState<CreateUserRequest & { confirmPassword: string }>({
     matricule: "",
     password: "",
@@ -55,6 +64,9 @@ export default function DashboardPage() {
     }
     if (activeTab === "users" && isAdmin) {
       UserService.getUsers(50, 0).then(setUsers).catch((cause) => setError(formatError(cause)));
+    }
+    if (activeTab === "model" && isAdmin) {
+      UserService.getLLMConfig().then(setLlmConfig).catch((cause) => setError(formatError(cause)));
     }
   }, [activeTab, isAdmin, user]);
 
@@ -101,6 +113,21 @@ export default function DashboardPage() {
     }
   };
 
+  const extractPdf = async (pdf: UploadedPdf) => {
+    setIsExtracting(pdf.id);
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await PdfService.extract(pdf.id);
+      setExtraction(result);
+      setMessage("PDF data extracted.");
+    } catch (cause) {
+      setError(formatError(cause));
+    } finally {
+      setIsExtracting(null);
+    }
+  };
+
   const removePdf = async (id: string) => {
     setError(null);
     try {
@@ -134,16 +161,33 @@ export default function DashboardPage() {
     }
   };
 
+  const saveModelConfig = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setIsSavingModel(true);
+    setMessage(null);
+    setError(null);
+    try {
+      const saved = await UserService.updateLLMConfig(llmConfig);
+      setLlmConfig(saved);
+      setMessage("Model configuration saved. The next request will use the new model.");
+    } catch (cause) {
+      setError(formatError(cause));
+    } finally {
+      setIsSavingModel(false);
+    }
+  };
+
   const logout = async () => {
     await AuthService.logout().catch(() => {});
     navigate("/login");
   };
 
   const tabs: Array<{ id: Tab; label: string }> = [
-    { id: "overview", label: "Overview" },
+    ...(isAdmin ? [{ id: "overview" as Tab, label: "Overview" }] : []),
     { id: "documents", label: "Documents" },
     { id: "account", label: "Account" },
     ...(isAdmin ? [{ id: "users" as Tab, label: "Users" }] : []),
+    ...(isAdmin ? [{ id: "model" as Tab, label: "Model" }] : []),
   ];
 
   return (
@@ -213,6 +257,7 @@ export default function DashboardPage() {
                 {activeTab === "documents" && "Documents"}
                 {activeTab === "account" && "Account"}
                 {activeTab === "users" && "User management"}
+                {activeTab === "model" && "Model configuration"}
               </h1>
             </div>
           </div>
@@ -252,11 +297,54 @@ export default function DashboardPage() {
                   <h2 className="text-base font-semibold">PDF documents</h2>
                   <p className="mt-1 text-sm text-[#667085]">Upload and manage your PDF files.</p>
                 </div>
-                <label className={`inline-flex h-10 cursor-pointer items-center rounded-md bg-[#1769e0] px-4 text-sm font-medium text-white hover:bg-[#155abf] ${isUploading ? "pointer-events-none opacity-60" : ""}`}>
-                  {isUploading ? "Uploading..." : "Upload PDF"}
-                  <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={uploadPdf} disabled={isUploading} />
-                </label>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setShowHistory((current) => !current)}
+                    aria-expanded={showHistory}
+                  >
+                    History
+                  </Button>
+                  <label className={`inline-flex h-10 cursor-pointer items-center rounded-md bg-[#1769e0] px-4 text-sm font-medium text-white hover:bg-[#155abf] ${isUploading ? "pointer-events-none opacity-60" : ""}`}>
+                    {isUploading ? "Uploading..." : "Upload PDF"}
+                    <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={uploadPdf} disabled={isUploading} />
+                  </label>
+                </div>
               </div>
+
+              {showHistory && (
+                <div className="mb-5 rounded-md border border-[#e7e9ed]">
+                  <div className="border-b border-[#e7e9ed] px-4 py-3">
+                    <h3 className="text-sm font-semibold">Upload history</h3>
+                  </div>
+                  {documents.length === 0 ? (
+                    <p className="px-4 py-5 text-sm text-[#98a2b3]">No upload history.</p>
+                  ) : (
+                    <div className="divide-y divide-[#edf0f3]">
+                      {[...documents].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).map((pdf) => (
+                        <div key={pdf.id} className="flex items-center justify-between gap-4 px-4 py-3">
+                          <p className="min-w-0 truncate text-sm text-[#344054]">{pdf.original_name}</p>
+                          <time className="shrink-0 text-xs text-[#98a2b3]" dateTime={pdf.created_at}>
+                            {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
+                          </time>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {extraction && (
+                <div className="mb-5 rounded-md border border-[#e7e9ed] p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-sm font-semibold">Extracted data</h3>
+                    <button type="button" className="text-xs font-medium text-[#667085]" onClick={() => setExtraction(null)}>Close</button>
+                  </div>
+                  <p className="mt-2 text-xs text-[#98a2b3]">{extraction.page_count} pages</p>
+                  <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{extraction.analysis}</pre>
+                </div>
+              )}
 
               {documents.length === 0 ? (
                 <div className="rounded-md border border-dashed border-[#d0d5dd] py-12 text-center">
@@ -272,6 +360,7 @@ export default function DashboardPage() {
                         <p className="mt-1 text-xs text-[#98a2b3]">{Math.max(1, Math.round(pdf.size_bytes / 1024))} KB</p>
                       </div>
                       <div className="flex shrink-0 gap-2">
+                        <Button size="sm" variant="secondary" onClick={() => extractPdf(pdf)} isLoading={isExtracting === pdf.id}>Extract</Button>
                         <Button size="sm" variant="secondary" onClick={() => PdfService.download(pdf).catch((cause) => setError(formatError(cause)))}>Download</Button>
                         <Button size="sm" variant="danger" onClick={() => removePdf(pdf.id)}>Delete</Button>
                       </div>
@@ -289,6 +378,42 @@ export default function DashboardPage() {
               <form onSubmit={saveAccount} className="mt-6 max-w-md space-y-4">
                 <Input label="Matricule" type="text" value={matricule} onChange={(event) => setMatricule(event.target.value)} required />
                 <Button type="submit" isLoading={isSaving}>Save changes</Button>
+              </form>
+            </Card>
+          )}
+
+          {activeTab === "model" && isAdmin && (
+            <Card className="max-w-2xl rounded-lg shadow-none">
+              <h2 className="text-base font-semibold">Local LLM model</h2>
+              <p className="mt-1 text-sm text-[#667085]">
+                Use a Hugging Face repository ID or an absolute/local model directory.
+              </p>
+              <form onSubmit={saveModelConfig} className="mt-6 max-w-xl space-y-4">
+                <Input
+                  label="Model path or repository"
+                  type="text"
+                  value={llmConfig.model_path}
+                  onChange={(event) => setLlmConfig((current) => ({ ...current, model_path: event.target.value }))}
+                  placeholder="Qwen/Qwen3.5-4B or models/Qwen3.5-4B"
+                  required
+                />
+                <Input
+                  label="Model name"
+                  type="text"
+                  value={llmConfig.model_name}
+                  onChange={(event) => setLlmConfig((current) => ({ ...current, model_name: event.target.value }))}
+                  required
+                />
+                <Input
+                  label="Maximum memory (MB)"
+                  type="number"
+                  min={256}
+                  max={1048576}
+                  value={llmConfig.max_memory_mb}
+                  onChange={(event) => setLlmConfig((current) => ({ ...current, max_memory_mb: Number(event.target.value) }))}
+                  required
+                />
+                <Button type="submit" isLoading={isSavingModel}>Save model configuration</Button>
               </form>
             </Card>
           )}

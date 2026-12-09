@@ -16,6 +16,25 @@ services:
     ports:
       - "5432:5432"
 
+  llama:
+    image: ghcr.io/ggerganov/llama.cpp:server
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./models/gguf:/models:ro
+    command:
+      - --model
+      - /models/qwen3.5-4b-q4_k_m.gguf
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --ctx-size
+      - "8192"
+      - --n-gpu-layers
+      - "0"
+
   backend:
     build:
       context: .
@@ -29,10 +48,14 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      llama:
+        condition: service_started
     ports:
       - "8000:8000"
     volumes:
       - ./backend/backend:/app/backend
+      - ./models:/app/models:ro
+      - llm_data:/app/data
       - pdf_uploads:/app/data/pdfs
     command:
       [
@@ -62,3 +85,4 @@ services:
 volumes:
   pgdata:
   pdf_uploads:
+  llm_data:

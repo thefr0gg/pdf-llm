@@ -6,9 +6,12 @@ from backend.auth.auth import Auth
 from backend.auth.dependency import get_auth
 from backend.database.deps import get_db
 from backend.database.tables import UploadedPdf
-from backend.route_models.pdf import UploadedPdfResponse
+from backend.route_models.pdf import UploadedPdfResponse, PdfExtractionResponse
 from backend.settings import settings
 from backend.storage.pdf_storage import PdfStorageManager
+from backend.llm import chat_completion
+from backend.llm.config import get_llm_config
+from pypdf import PdfReader
 
 pdf_router = APIRouter(prefix="/api/v1/pdfs", tags=["pdfs"])
 
@@ -69,6 +72,70 @@ async def list_pdfs(
         .filter(UploadedPdf.user_id == current_user.matricule)
         .order_by(UploadedPdf.created_at.desc())
         .all()
+    )
+
+
+@pdf_router.post("/{pdf_id}/extract", response_model=PdfExtractionResponse)
+async def extract_pdf_data(
+    pdf_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    auth: Auth = Depends(get_auth),
+):
+    current_user = auth.get_current_user(request)
+    record = db.query(UploadedPdf).filter(
+        UploadedPdf.id == pdf_id,
+        UploadedPdf.user_id == current_user.matricule,
+    ).first()
+    if not record:
+        raise HTTPException(status_code=404, detail="PDF not found")
+
+    try:
+        path = _storage().get_path(record.stored_name)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="PDF file not found")
+
+    try:
+        reader = PdfReader(str(path))
+        pages = [page.extract_text() or "" for page in reader.pages]
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=f"Could not read PDF: {exc}") from exc
+
+    extracted_text = "\n\n".join(pages).strip()
+    if not extracted_text:
+        raise HTTPException(
+            status_code=422,
+            detail="No text could be extracted. OCR is required for scanned PDFs.",
+        )
+
+    bounded_text = extracted_text[:16000]
+    prompt = (
+        "Extract the useful structured information from this PDF text. "
+        "Return concise JSON with keys for title, authors, dates, organizations, "
+        "amounts, identifiers, and any other important fields. "
+        "Use null for missing values.\n\nPDF TEXT:\n" + bounded_text
+    )
+    config = get_llm_config()
+
+    try:
+        analysis = await chat_completion(
+            base_url=settings.llm_base_url,
+            model=config["model_name"],
+            messages=[
+                {"role": "system", "content": "You extract structured data from PDFs accurately. Return only valid JSON."},
+                {"role": "user", "content": prompt},
+            ],
+            max_tokens=2048,
+            timeout_seconds=settings.llm_timeout_seconds,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"LLM inference failed: {exc}") from exc
+
+    return PdfExtractionResponse(
+        pdf_id=pdf_id,
+        page_count=len(reader.pages),
+        extracted_text=extracted_text[:16000],
+        analysis=analysis,
     )
 
 

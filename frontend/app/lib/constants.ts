@@ -15,6 +15,9 @@ export const API_ENDPOINTS = {
     UPDATE: (id: string) => `${API_V1}/users/${id}`,
     DELETE: (id: string) => `${API_V1}/users/${id}`,
   },
+  LLM: {
+    CONFIG: `${API_V1}/llm/config`,
+  },
   PDFS: {
     LIST: `${API_V1}/pdfs`,
     UPLOAD: `${API_V1}/pdfs`,
