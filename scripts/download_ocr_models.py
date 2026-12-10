@@ -18,7 +18,7 @@ def parse_args() -> argparse.Namespace:
         description="Warm PaddleOCR model caches before Docker deployment"
     )
     parser.add_argument("--language", default="en", help="PaddleOCR language (default: en)")
-    parser.add_argument("--skip-build", action="store_true", help="Reuse the existing backend image")
+    parser.add_argument("--build", action="store_true", help="Build the backend image before warmup")
     return parser.parse_args()
 
 
@@ -29,7 +29,7 @@ def main() -> None:
     if shutil.which("docker") is None:
         raise SystemExit("Docker is not available on PATH")
 
-    if not args.skip_build:
+    if args.build:
         run(["docker", "compose", "build", "backend"], cwd=project_root)
 
     code = """

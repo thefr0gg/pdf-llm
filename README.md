@@ -84,7 +84,7 @@ Warm the PaddleOCR models before deployment:
 python scripts/download_ocr_models.py
 ```
 
-This builds the backend image if needed and initializes PaddleOCR in a temporary container. Model weights are stored in the persistent `paddleocr_cache` Docker volume, so later container recreations reuse them. Use `--skip-build` to reuse an existing backend image or `--language` to select another OCR language.
+This initializes PaddleOCR in a temporary container and stores model weights in the persistent `paddleocr_cache` Docker volume. Use `--build` to rebuild the backend image first, or `--language` to select another OCR language.
 
 Start llama.cpp and the application stack:
 

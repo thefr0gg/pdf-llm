@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from contextlib import asynccontextmanager
+import time
 
 # Routes
 from backend.routes import routes
@@ -92,6 +93,46 @@ async def lifespan(api: FastAPI):
 api = FastAPI(
     lifespan=lifespan
 )
+
+
+@api.middleware("http")
+async def log_http_requests(request, call_next):
+    started = time.perf_counter()
+    client = request.client.host if request.client else "unknown"
+    logger.info(
+        "HTTP request started: method=%s path=%s client=%s",
+        request.method,
+        request.url.path,
+        client,
+    )
+
+    try:
+        response = await call_next(request)
+    except Exception as exc:
+        logger.error(
+            "HTTP request failed: method=%s path=%s client=%s elapsed=%.3fs error=%s",
+            request.method,
+            request.url.path,
+            client,
+            time.perf_counter() - started,
+            exc,
+            exc_info=True,
+        )
+        raise
+
+    elapsed = time.perf_counter() - started
+    route = request.scope.get("route")
+    route_path = getattr(route, "path", request.url.path)
+    logger.info(
+        "HTTP request completed: method=%s route=%s status=%d client=%s elapsed=%.3fs",
+        request.method,
+        route_path,
+        response.status_code,
+        client,
+        elapsed,
+    )
+    return response
+
 
 # CORS
 api.add_middleware(

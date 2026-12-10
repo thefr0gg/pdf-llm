@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.7
 # Build context: repo root (needs root pyproject.toml/poetry.lock)
 FROM python:3.12-slim AS builder
 
@@ -7,10 +8,15 @@ WORKDIR /app
 
 COPY pyproject.toml poetry.lock* /app/
 
-RUN poetry config virtualenvs.in-project true \
-    && poetry install --only main --no-root --no-interaction --no-ansi \
-    && poetry run python -m pip install --no-cache-dir paddlepaddle==3.2.0 \
+# Keep the large PaddlePaddle wheel in a dedicated cacheable layer.
+RUN poetry config virtualenvs.in-project true
+RUN --mount=type=cache,target=/root/.cache/pip \
+    poetry run python -m pip install --timeout 300 --retries 5 paddlepaddle==3.2.0 \
        -i https://www.paddlepaddle.org.cn/packages/stable/cpu/
+
+RUN --mount=type=cache,target=/root/.cache/pip \
+    poetry config virtualenvs.in-project true \
+    && poetry install --only main --no-root --no-interaction --no-ansi
 
 FROM python:3.12-slim
 
