@@ -41,6 +41,8 @@ async def create_user(
 
     user = User(
         matricule=payload.matricule,
+        first_name=payload.first_name.strip(),
+        family_name=payload.family_name.strip(),
         password_hash=auth.hash_password(payload.password),
         is_active=payload.is_active,
         scopes="admin" if payload.is_admin else "",
@@ -93,8 +95,38 @@ async def update_user(
 
     is_admin = "admin" in current_user.scopes.split(",")
 
+    if not is_admin:
+        if (
+            payload.matricule is not None
+            or payload.first_name is not None
+            or payload.family_name is not None
+            or payload.is_active is not None
+        ):
+            raise HTTPException(status_code=403, detail="Only admins can change account fields")
+
     if payload.matricule is not None:
-        user.matricule = payload.matricule
+        new_matricule = payload.matricule.strip()
+        if not new_matricule:
+            raise HTTPException(status_code=400, detail="Matricule cannot be empty")
+        if new_matricule != matricule:
+            existing = auth._get_user_by_matricule(new_matricule)
+            if existing:
+                raise HTTPException(status_code=400, detail="Matricule already registered")
+
+            if auth.db.bind.dialect.name == "sqlite":
+                from sqlalchemy import text, update
+                auth.db.execute(text("PRAGMA defer_foreign_keys=ON"))
+                from backend.database.tables import RefreshToken, AuthLog, UploadedPdf
+
+                auth.db.execute(update(RefreshToken).where(RefreshToken.user_id == matricule).values(user_id=new_matricule))
+                auth.db.execute(update(AuthLog).where(AuthLog.user_id == matricule).values(user_id=new_matricule))
+                auth.db.execute(update(UploadedPdf).where(UploadedPdf.user_id == matricule).values(user_id=new_matricule))
+            user.matricule = new_matricule
+
+    if payload.first_name is not None:
+        user.first_name = payload.first_name.strip()
+    if payload.family_name is not None:
+        user.family_name = payload.family_name.strip()
     if payload.is_active is not None:
         if not is_admin:
             raise HTTPException(status_code=403, detail="Only admins can change is_active")

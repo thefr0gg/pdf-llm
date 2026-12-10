@@ -8,6 +8,8 @@ import type { User } from "../lib/auth";
 
 export interface CreateUserRequest {
   matricule: string;
+  first_name: string;
+  family_name: string;
   password: string;
   is_active?: boolean;
   is_admin?: boolean;
@@ -15,6 +17,8 @@ export interface CreateUserRequest {
 
 export interface UpdateUserRequest {
   matricule?: string;
+  first_name?: string;
+  family_name?: string;
   is_active?: boolean;
 }
 

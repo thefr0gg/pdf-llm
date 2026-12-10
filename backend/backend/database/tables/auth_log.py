@@ -26,7 +26,7 @@ class AuthLog(Base):
         String(36), primary_key=True, default=lambda: str(uuid.uuid4())
     )
     user_id: Mapped[str] = mapped_column(
-        String(320), ForeignKey("users.matricule"), nullable=False, index=True
+        String(320), ForeignKey("users.matricule", onupdate="CASCADE"), nullable=False, index=True
     )
     event_type: Mapped[str] = mapped_column(String(64), nullable=False)
     ip: Mapped[str] = mapped_column(String(64), nullable=False)

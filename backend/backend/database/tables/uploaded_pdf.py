@@ -15,7 +15,7 @@ class UploadedPdf(Base):
         String(36), primary_key=True, default=lambda: str(uuid.uuid4())
     )
     user_id: Mapped[str] = mapped_column(
-        String(320), ForeignKey("users.matricule", ondelete="CASCADE"), index=True, nullable=False
+        String(320), ForeignKey("users.matricule", ondelete="CASCADE", onupdate="CASCADE"), index=True, nullable=False
     )
     original_name: Mapped[str] = mapped_column(String(255), nullable=False)
     stored_name: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)

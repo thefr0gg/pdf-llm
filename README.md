@@ -7,7 +7,7 @@ Users upload PDFs, extract readable text, and send bounded PDF context to a loca
 ## Requirements
 
 - Docker Desktop
-- Python 3.12+
+- Python 3.12 or 3.13
 - Poetry
 - Node.js 20+
 
@@ -42,6 +42,7 @@ Install dependencies and start the complete stack:
 
 ```powershell
 poetry install
+poetry run python -m pip install paddlepaddle==3.2.0 -i https://www.paddlepaddle.org.cn/packages/stable/cpu/
 npm install --prefix frontend
 docker compose up --build
 ```
@@ -54,6 +55,20 @@ The app will be available at:
 - llama.cpp: http://localhost:8080
 
 ## Local LLM
+
+Convert the local Hugging Face checkpoint to GGUF with a recent llama.cpp checkout
+that supports Qwen3.5:
+
+```powershell
+poetry run python scripts/convert_to_gguf.py `
+  --model-dir models/Qwen3.5-4B `
+  --converter llama.cpp/convert_hf_to_gguf.py `
+  --output models/gguf/qwen3.5-4b-f16.gguf
+```
+
+The conversion script writes F16 GGUF by default. To run it in llama.cpp, quantize
+that file separately with llama.cpp's `llama-quantize` tool, or download the
+pre-quantized Q4_K_M model as shown below.
 
 Download a Q4_K_M GGUF model:
 
@@ -85,7 +100,7 @@ curl http://localhost:8000/v1/chat/completions \
   -d '{"messages":[{"role":"user","content":"Explain PDFs briefly"}],"stream":false}'
 ```
 
-After uploading a PDF, call `POST /api/v1/pdfs/{pdf_id}/extract` to extract text and request a structured JSON analysis. Scanned PDFs require OCR.
+After uploading a PDF, call `POST /api/v1/pdfs/{pdf_id}/extract` to OCR every page with PaddleOCR, then request a structured JSON analysis from the LLM. OCR is the text extraction stage for both scanned and digitally generated PDFs. The OCR model weights are downloaded on the first OCR request and cached by PaddleX.
 
 ## Local development
 

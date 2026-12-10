@@ -14,11 +14,15 @@ from backend.route_models.auth import UserResponse
 
 class UserUpdateRequest(BaseModel):
     matricule: Optional[str] = Field(default=None, min_length=1, max_length=320)
+    first_name: Optional[str] = Field(default=None, max_length=100)
+    family_name: Optional[str] = Field(default=None, max_length=100)
     is_active: Optional[bool] = None
 
 
 class CreateUserRequest(BaseModel):
     matricule: str = Field(min_length=1, max_length=320)
+    first_name: str = Field(default="", max_length=100)
+    family_name: str = Field(default="", max_length=100)
     password: str = Field(min_length=8, max_length=128)
     is_active: bool = True
     is_admin: bool = False

@@ -8,7 +8,9 @@ WORKDIR /app
 COPY pyproject.toml poetry.lock* /app/
 
 RUN poetry config virtualenvs.in-project true \
-    && poetry install --only main --no-root --no-interaction --no-ansi
+    && poetry install --only main --no-root --no-interaction --no-ansi \
+    && poetry run python -m pip install --no-cache-dir paddlepaddle==3.2.0 \
+       -i https://www.paddlepaddle.org.cn/packages/stable/cpu/
 
 FROM python:3.12-slim
 

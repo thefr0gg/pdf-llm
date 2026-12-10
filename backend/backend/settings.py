@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     # PDF storage
     pdf_storage_dir: str = "data/pdfs"
     pdf_max_bytes: int = 25 * 1024 * 1024
+    pdf_ocr_language: str = "en"
 
     # Local LLM
     llm_model_path: str = "models/Qwen3.5-4B"

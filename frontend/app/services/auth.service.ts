@@ -20,6 +20,23 @@ export interface MessageResponse {
   message: string;
 }
 
+export interface ChangePasswordRequest {
+  old_password: string;
+  new_password: string;
+}
+
+export interface Session {
+  token_id: string;
+  device_id: string;
+  created_at: string;
+  expires_at: string;
+  is_current: boolean;
+}
+
+export interface SessionListResponse {
+  items: Session[];
+}
+
 export class AuthService {
   static async login(credentials: LoginRequest): Promise<User> {
     return apiClient.post<User>(API_ENDPOINTS.AUTH.LOGIN, credentials);
@@ -39,5 +56,21 @@ export class AuthService {
 
   static async refreshToken(): Promise<MessageResponse> {
     return apiClient.post<MessageResponse>(API_ENDPOINTS.AUTH.REFRESH);
+  }
+
+  static async changePassword(data: ChangePasswordRequest): Promise<MessageResponse> {
+    return apiClient.post<MessageResponse>(API_ENDPOINTS.AUTH.PASSWORD, data);
+  }
+
+  static async getSessions(): Promise<SessionListResponse> {
+    return apiClient.get<SessionListResponse>(API_ENDPOINTS.AUTH.SESSIONS);
+  }
+
+  static async revokeSession(tokenId: string): Promise<MessageResponse> {
+    return apiClient.delete<MessageResponse>(`${API_ENDPOINTS.AUTH.SESSIONS}/${tokenId}`);
+  }
+
+  static async revokeAllSessions(): Promise<MessageResponse> {
+    return apiClient.delete<MessageResponse>(API_ENDPOINTS.AUTH.SESSIONS);
   }
 }

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from backend.auth.auth import Auth
 from backend.auth.dependency import get_auth
@@ -9,6 +10,7 @@ from backend.database.tables import UploadedPdf
 from backend.route_models.pdf import UploadedPdfResponse, PdfExtractionResponse
 from backend.settings import settings
 from backend.storage.pdf_storage import PdfStorageManager
+from backend.pdf_ocr import recognize_pdf_pages
 from backend.llm import chat_completion
 from backend.llm.config import get_llm_config
 from pypdf import PdfReader
@@ -97,15 +99,26 @@ async def extract_pdf_data(
 
     try:
         reader = PdfReader(str(path))
-        pages = [page.extract_text() or "" for page in reader.pages]
+        page_count = len(reader.pages)
     except Exception as exc:
         raise HTTPException(status_code=422, detail=f"Could not read PDF: {exc}") from exc
 
+    try:
+        ocr_text = await run_in_threadpool(
+            recognize_pdf_pages,
+            path,
+            list(range(page_count)),
+            language=settings.pdf_ocr_language,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"PDF OCR failed: {exc}") from exc
+
+    pages = [ocr_text.get(page_number, "") for page_number in range(page_count)]
     extracted_text = "\n\n".join(pages).strip()
     if not extracted_text:
         raise HTTPException(
             status_code=422,
-            detail="No text could be extracted. OCR is required for scanned PDFs.",
+            detail="PaddleOCR did not detect any text in this PDF.",
         )
 
     bounded_text = extracted_text[:16000]
@@ -133,7 +146,7 @@ async def extract_pdf_data(
 
     return PdfExtractionResponse(
         pdf_id=pdf_id,
-        page_count=len(reader.pages),
+        page_count=page_count,
         extracted_text=extracted_text[:16000],
         analysis=analysis,
     )
