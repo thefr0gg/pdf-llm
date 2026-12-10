@@ -16,7 +16,7 @@ export function Toast({ message, type, visible, onClose }: ToastProps) {
     >
       {type === "success" ? <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" /> : <XCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />}
       <p className={`min-w-0 flex-1 text-sm font-medium ${type === "success" ? "text-[#067647]" : "text-[#b42318]"}`}>{message}</p>
-      <button type="button" onClick={onClose} className="shrink-0 opacity-70 transition-opacity hover:opacity-100" aria-label="Close notification">
+      <button type="button" onClick={onClose} className="shrink-0 opacity-70 transition-opacity hover:opacity-100" aria-label="Fermer la notification">
         <X className="h-4 w-4" aria-hidden="true" />
       </button>
     </div>

@@ -53,7 +53,7 @@ export function SettingsPanel({
       </nav>
 
       {activeTab === "appearance" && (
-        <Card className="max-w-2xl rounded-lg shadow-none">
+        <Card className="w-full rounded-lg shadow-none">
           <h2 className="text-base font-semibold"><Bilingual fr="Apparence" en="Appearance" /></h2>
           <p className="mt-1 text-sm text-[#667085]"><Bilingual fr="Choisissez l'apparence de PDF Workspace sur cet appareil." en="Choose how PDF Workspace looks on this device." /></p>
           <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Appearance">
@@ -136,12 +136,12 @@ export function SettingsPanel({
                     <p className="truncate text-sm font-medium text-[#344054]">{browser} {ipAddress ? `· ${ipAddress}` : ""}</p>
                     <p className="mt-1 flex items-center gap-1 text-xs text-[#98a2b3]">
                       <Globe className="h-3 w-3" aria-hidden="true" />
-                      {session.is_current ? "This device" : "Connected"} · {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(session.created_at))}
+                      {session.is_current ? "Cet appareil" : "Connecté"} · {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(session.created_at))}
                     </p>
                   </div>
                 </div>
                 {!session.is_current && (
-                  <button type="button" onClick={() => onRevokeSession(session.token_id)} className="shrink-0 rounded-md p-2 text-[#667085] hover:bg-[#f7f8fa] hover:text-[#b42318]" aria-label="Revoke session" title="Revoke session">
+                  <button type="button" onClick={() => onRevokeSession(session.token_id)} className="shrink-0 rounded-md p-2 text-[#667085] hover:bg-[#f7f8fa] hover:text-[#b42318]" aria-label="Révoquer la session" title="Révoquer la session">
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
                 )}

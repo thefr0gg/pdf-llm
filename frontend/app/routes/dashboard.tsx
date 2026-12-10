@@ -205,7 +205,7 @@ export default function DashboardPage() {
     setError(null);
     setMessage(null);
     if (createData.password !== createData.confirmPassword) {
-      setError("Passwords do not match.");
+      setError("Les mots de passe ne correspondent pas.");
       return;
     }
     try {
@@ -247,7 +247,7 @@ export default function DashboardPage() {
     setError(null);
     setMessage(null);
     if (passwordData.newPassword !== passwordData.confirmPassword) {
-      setError("Passwords do not match.");
+      setError("Les mots de passe ne correspondent pas.");
       return;
     }
     setIsSaving(true);
@@ -287,7 +287,7 @@ export default function DashboardPage() {
     try {
       if (editingAccount.newPassword || editingAccount.confirmPassword) {
         if (editingAccount.newPassword !== editingAccount.confirmPassword) {
-          setError("Passwords do not match.");
+          setError("Les mots de passe ne correspondent pas.");
           setIsSaving(false);
           return;
         }
@@ -592,7 +592,7 @@ export default function DashboardPage() {
                   onChange={(event) => setLlmConfig((current) => ({ ...current, max_memory_mb: Number(event.target.value) }))}
                   required
                 />
-                <Button type="submit" isLoading={isSavingModel}>Save model configuration</Button>
+                <Button type="submit" isLoading={isSavingModel}><Bilingual fr="Enregistrer la configuration du modèle" en="Save model configuration" /></Button>
               </form>
             </Card>
           )}
@@ -629,7 +629,7 @@ export default function DashboardPage() {
                 <h2 id="logout-title" className="text-base font-semibold text-[#202939]"><Bilingual fr="Se déconnecter" en="Sign out" /></h2>
                 <p className="mt-2 text-sm text-[#667085]"><Bilingual fr="Voulez-vous vraiment quitter PDF Workspace ?" en="Are you sure you want to sign out of PDF Workspace?" /></p>
               </div>
-              <button type="button" onClick={() => setShowLogoutConfirmation(false)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#f7f8fa]" aria-label="Close" title="Close">
+              <button type="button" onClick={() => setShowLogoutConfirmation(false)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#f7f8fa]" aria-label="Fermer" title="Fermer">
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>

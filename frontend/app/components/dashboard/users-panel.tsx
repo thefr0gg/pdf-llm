@@ -79,7 +79,7 @@ export function UsersPanel({
                     </td>
                     <td className="py-4 text-right">
                       <div className="flex justify-end gap-2">
-                        <Button type="button" size="sm" variant="secondary" onClick={() => onEditingAccountChange({ matricule: item.matricule, newMatricule: item.matricule, firstName: item.first_name || "", familyName: item.family_name || "", isActive: item.is_active, newPassword: "", confirmPassword: "" })}>Edit</Button>
+                        <Button type="button" size="sm" variant="secondary" onClick={() => onEditingAccountChange({ matricule: item.matricule, newMatricule: item.matricule, firstName: item.first_name || "", familyName: item.family_name || "", isActive: item.is_active, newPassword: "", confirmPassword: "" })}><Bilingual fr="Modifier" en="Edit" /></Button>
                         <button
                           type="button"
                           role="switch"
@@ -115,29 +115,29 @@ export function UsersPanel({
           <div role="dialog" aria-modal="true" aria-labelledby="edit-account-title" className="w-full max-w-md rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 id="edit-account-title" className="text-base font-semibold text-[#202939]">Edit account</h2>
-                <p className="mt-1 text-sm text-[#667085]">Update this account's information.</p>
+                <h2 id="edit-account-title" className="text-base font-semibold text-[#202939]"><Bilingual fr="Modifier le compte" en="Edit account" /></h2>
+                <p className="mt-1 text-sm text-[#667085]"><Bilingual fr="Mettre à jour les informations du compte." en="Update this account's information." /></p>
               </div>
-              <button type="button" onClick={() => onEditingAccountChange(null)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#f7f8fa]" aria-label="Close" title="Close">
+              <button type="button" onClick={() => onEditingAccountChange(null)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#f7f8fa]" aria-label="Fermer" title="Fermer">
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={onSaveAccount} className="mt-5 space-y-4">
-              <Input label="Matricule" type="text" value={editingAccount.newMatricule} onChange={(event) => onEditingAccountChange({ ...editingAccount, newMatricule: event.target.value })} required />
-              <Input label="Name" type="text" value={editingAccount.firstName} onChange={(event) => onEditingAccountChange({ ...editingAccount, firstName: event.target.value })} />
-              <Input label="Family name" type="text" value={editingAccount.familyName} onChange={(event) => onEditingAccountChange({ ...editingAccount, familyName: event.target.value })} />
+              <Input label={<Bilingual fr="Matricule" en="Matricule" />} type="text" value={editingAccount.newMatricule} onChange={(event) => onEditingAccountChange({ ...editingAccount, newMatricule: event.target.value })} required />
+              <Input label={<Bilingual fr="Prénom" en="Name" />} type="text" value={editingAccount.firstName} onChange={(event) => onEditingAccountChange({ ...editingAccount, firstName: event.target.value })} />
+              <Input label={<Bilingual fr="Nom de famille" en="Family name" />} type="text" value={editingAccount.familyName} onChange={(event) => onEditingAccountChange({ ...editingAccount, familyName: event.target.value })} />
               <div className="border-t border-[#edf0f3] pt-4">
-                <p className="mb-3 text-sm font-medium text-[#344054]">Change password</p>
+                <p className="mb-3 text-sm font-medium text-[#344054]"><Bilingual fr="Modifier le mot de passe" en="Change password" /></p>
               </div>
-              <Input label="New password" type="password" value={editingAccount.newPassword} onChange={(event) => onEditingAccountChange({ ...editingAccount, newPassword: event.target.value })} />
-              <Input label="Confirm new password" type="password" value={editingAccount.confirmPassword} onChange={(event) => onEditingAccountChange({ ...editingAccount, confirmPassword: event.target.value })} />
+              <Input label={<Bilingual fr="Nouveau mot de passe" en="New password" />} type="password" value={editingAccount.newPassword} onChange={(event) => onEditingAccountChange({ ...editingAccount, newPassword: event.target.value })} />
+              <Input label={<Bilingual fr="Confirmer le nouveau mot de passe" en="Confirm new password" />} type="password" value={editingAccount.confirmPassword} onChange={(event) => onEditingAccountChange({ ...editingAccount, confirmPassword: event.target.value })} />
               <label className="flex items-center gap-2 text-sm text-[#344054]">
                 <input type="checkbox" checked={editingAccount.isActive} onChange={(event) => onEditingAccountChange({ ...editingAccount, isActive: event.target.checked })} />
-                Active
+                <Bilingual fr="Actif" en="Active" />
               </label>
               <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" variant="secondary" onClick={() => onEditingAccountChange(null)}>Cancel</Button>
-                <Button type="submit" isLoading={isSaving}>Save changes</Button>
+                <Button type="button" variant="secondary" onClick={() => onEditingAccountChange(null)}><Bilingual fr="Annuler" en="Cancel" /></Button>
+                <Button type="submit" isLoading={isSaving}><Bilingual fr="Enregistrer les modifications" en="Save changes" /></Button>
               </div>
             </form>
           </div>
@@ -149,28 +149,28 @@ export function UsersPanel({
           <div role="dialog" aria-modal="true" aria-labelledby="create-account-title" className="w-full max-w-md rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 id="create-account-title" className="text-base font-semibold text-[#202939]">Create account</h2>
-                <p className="mt-1 text-sm text-[#667085]">Add a new user to the workspace.</p>
+                <h2 id="create-account-title" className="text-base font-semibold text-[#202939]"><Bilingual fr="Créer un compte" en="Create account" /></h2>
+                <p className="mt-1 text-sm text-[#667085]"><Bilingual fr="Ajouter un nouvel utilisateur." en="Add a new user to the workspace." /></p>
               </div>
-              <button type="button" onClick={() => onShowCreate(false)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#f7f8fa]" aria-label="Close" title="Close">
+              <button type="button" onClick={() => onShowCreate(false)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#f7f8fa]" aria-label="Fermer" title="Fermer">
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={onCreateAccount} className="mt-5 space-y-4">
-              <Input label="Matricule" type="text" value={createData.matricule} onChange={(event) => onCreateDataChange({ ...createData, matricule: event.target.value })} required />
-              <Input label="Name" type="text" value={createData.first_name} onChange={(event) => onCreateDataChange({ ...createData, first_name: event.target.value })} />
-              <Input label="Family name" type="text" value={createData.family_name} onChange={(event) => onCreateDataChange({ ...createData, family_name: event.target.value })} />
-              <Input label="Password" type="password" value={createData.password} onChange={(event) => onCreateDataChange({ ...createData, password: event.target.value })} required />
-              <Input label="Confirm password" type="password" value={createData.confirmPassword} onChange={(event) => onCreateDataChange({ ...createData, confirmPassword: event.target.value })} required />
+              <Input label={<Bilingual fr="Matricule" en="Matricule" />} type="text" value={createData.matricule} onChange={(event) => onCreateDataChange({ ...createData, matricule: event.target.value })} required />
+              <Input label={<Bilingual fr="Prénom" en="Name" />} type="text" value={createData.first_name} onChange={(event) => onCreateDataChange({ ...createData, first_name: event.target.value })} />
+              <Input label={<Bilingual fr="Nom de famille" en="Family name" />} type="text" value={createData.family_name} onChange={(event) => onCreateDataChange({ ...createData, family_name: event.target.value })} />
+              <Input label={<Bilingual fr="Mot de passe" en="Password" />} type="password" value={createData.password} onChange={(event) => onCreateDataChange({ ...createData, password: event.target.value })} required />
+              <Input label={<Bilingual fr="Confirmer le mot de passe" en="Confirm password" />} type="password" value={createData.confirmPassword} onChange={(event) => onCreateDataChange({ ...createData, confirmPassword: event.target.value })} required />
               <label className="flex items-center gap-2 text-sm text-[#344054]">
-                <input type="checkbox" checked={createData.is_active} onChange={(event) => onCreateDataChange({ ...createData, is_active: event.target.checked })} /> Active
+                <input type="checkbox" checked={createData.is_active} onChange={(event) => onCreateDataChange({ ...createData, is_active: event.target.checked })} /> <Bilingual fr="Actif" en="Active" />
               </label>
               <label className="flex items-center gap-2 text-sm text-[#344054]">
-                <input type="checkbox" checked={createData.is_admin} onChange={(event) => onCreateDataChange({ ...createData, is_admin: event.target.checked })} /> Administrator
+                <input type="checkbox" checked={createData.is_admin} onChange={(event) => onCreateDataChange({ ...createData, is_admin: event.target.checked })} /> <Bilingual fr="Administrateur" en="Administrator" />
               </label>
               <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" variant="secondary" onClick={() => onShowCreate(false)}>Cancel</Button>
-                <Button type="submit">Create account</Button>
+                <Button type="button" variant="secondary" onClick={() => onShowCreate(false)}><Bilingual fr="Annuler" en="Cancel" /></Button>
+                <Button type="submit"><Bilingual fr="Créer le compte" en="Create account" /></Button>
               </div>
             </form>
           </div>
