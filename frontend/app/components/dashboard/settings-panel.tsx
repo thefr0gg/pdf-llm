@@ -1,6 +1,7 @@
 import { Check, Globe, Laptop, Monitor, Moon, Smartphone, Sun, Trash2 } from "lucide-react";
 import { Button, Card, Input } from "~/components/common";
 import type { Session } from "~/services/auth.service";
+import { Bilingual } from "~/lib/i18n";
 
 export type Appearance = "light" | "dark" | "system";
 export type SettingsTab = "appearance" | "password" | "devices";
@@ -36,9 +37,9 @@ export function SettingsPanel({
     <div className="grid items-start gap-4">
       <nav className="grid grid-cols-1 gap-1 rounded-lg border border-[#b3b5b7] bg-[#f5f3f4] p-1 sm:grid-cols-3" aria-label="Settings sections">
         {([
-          ["appearance", "Appearance"],
-          ["password", "Reset password"],
-          ["devices", "Devices"],
+          ["appearance", <Bilingual fr="Apparence" en="Appearance" />],
+          ["password", <Bilingual fr="Mot de passe" en="Password" />],
+          ["devices", <Bilingual fr="Appareils" en="Devices" />],
         ] as const).map(([id, label]) => (
           <button
             key={id}
@@ -53,8 +54,8 @@ export function SettingsPanel({
 
       {activeTab === "appearance" && (
         <Card className="max-w-2xl rounded-lg shadow-none">
-          <h2 className="text-base font-semibold">Appearance</h2>
-          <p className="mt-1 text-sm text-[#667085]">Choose how PDF Workspace looks on this device.</p>
+          <h2 className="text-base font-semibold"><Bilingual fr="Apparence" en="Appearance" /></h2>
+          <p className="mt-1 text-sm text-[#667085]"><Bilingual fr="Choisissez l'apparence de PDF Workspace sur cet appareil." en="Choose how PDF Workspace looks on this device." /></p>
           <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Appearance">
             {([["light", "Light", Sun], ["dark", "Dark", Moon], ["system", "System", Monitor]] as const).map(([value, label, Icon]) => {
               const selected = appearance === value;
@@ -88,13 +89,13 @@ export function SettingsPanel({
 
       {activeTab === "password" && (
         <Card className="w-full rounded-lg shadow-none">
-          <h2 className="text-base font-semibold">Password</h2>
-          <p className="mt-1 text-sm text-[#667085]">Changing your password signs out all active sessions.</p>
+          <h2 className="text-base font-semibold"><Bilingual fr="Mot de passe" en="Password" /></h2>
+          <p className="mt-1 text-sm text-[#667085]"><Bilingual fr="Modifier votre mot de passe déconnectera toutes les sessions actives." en="Changing your password signs out all active sessions." /></p>
           <form onSubmit={onChangePassword} className="mt-5 space-y-4">
-            <Input label="Current password" type="password" className="max-w-md" value={passwordData.oldPassword} onChange={(event) => onPasswordChange({ ...passwordData, oldPassword: event.target.value })} required />
-            <Input label="New password" type="password" className="max-w-md" value={passwordData.newPassword} onChange={(event) => onPasswordChange({ ...passwordData, newPassword: event.target.value })} required />
-            <Input label="Confirm new password" type="password" className="max-w-md" value={passwordData.confirmPassword} onChange={(event) => onPasswordChange({ ...passwordData, confirmPassword: event.target.value })} required />
-            <Button type="submit" isLoading={isSaving}>Reset password</Button>
+            <Input label={<Bilingual fr="Mot de passe actuel" en="Current password" />} type="password" className="max-w-md" value={passwordData.oldPassword} onChange={(event) => onPasswordChange({ ...passwordData, oldPassword: event.target.value })} required />
+            <Input label={<Bilingual fr="Nouveau mot de passe" en="New password" />} type="password" className="max-w-md" value={passwordData.newPassword} onChange={(event) => onPasswordChange({ ...passwordData, newPassword: event.target.value })} required />
+            <Input label={<Bilingual fr="Confirmer le nouveau mot de passe" en="Confirm new password" />} type="password" className="max-w-md" value={passwordData.confirmPassword} onChange={(event) => onPasswordChange({ ...passwordData, confirmPassword: event.target.value })} required />
+            <Button type="submit" isLoading={isSaving}><Bilingual fr="Réinitialiser le mot de passe" en="Reset password" /></Button>
           </form>
         </Card>
       )}
@@ -103,14 +104,14 @@ export function SettingsPanel({
         <Card className="rounded-lg shadow-none">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold">Connected devices</h2>
-              <p className="mt-1 text-sm text-[#667085]">Sessions where this account is currently signed in.</p>
+              <h2 className="text-base font-semibold"><Bilingual fr="Appareils connectés" en="Connected devices" /></h2>
+              <p className="mt-1 text-sm text-[#667085]"><Bilingual fr="Sessions actives pour ce compte." en="Sessions where this account is currently signed in." /></p>
             </div>
-            {sessions.length > 0 && <Button type="button" variant="danger" size="sm" onClick={onRevokeAllSessions}>Sign out all devices</Button>}
+            {sessions.length > 0 && <Button type="button" variant="danger" size="sm" onClick={onRevokeAllSessions}><Bilingual fr="Déconnecter tous les appareils" en="Sign out all devices" /></Button>}
           </div>
           <div className="mt-5 divide-y divide-[#edf0f3] border-t border-[#edf0f3]">
             {sessions.length === 0 ? (
-              <p className="py-6 text-sm text-[#98a2b3]">No active sessions.</p>
+              <p className="py-6 text-sm text-[#98a2b3]"><Bilingual fr="Aucune session active." en="No active sessions." /></p>
             ) : sessions.map((session) => {
               const sessionText = session.device_id.toLowerCase();
               const browser = /edg\/|edgios|edge/.test(sessionText)

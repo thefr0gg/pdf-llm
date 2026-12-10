@@ -1,6 +1,7 @@
 import { Plus, X } from "lucide-react";
 import { Button, Card, Input } from "~/components/common";
 import type { CreateUserRequest, UserListResponse } from "~/services/user.service";
+import { Bilingual } from "~/lib/i18n";
 
 export interface EditingAccount {
   matricule: string;
@@ -43,27 +44,26 @@ export function UsersPanel({
     <>
       <div className="mb-8 flex items-end justify-between">
         <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">Workspace</p>
-          <h1 className="text-2xl font-semibold text-[#202939]">User management</h1>
+          <h1 className="text-2xl font-semibold text-[#202939]"><Bilingual fr="Gestion des utilisateurs" en="User management" /></h1>
         </div>
         <Button type="button" onClick={() => onShowCreate(true)}>
           <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
-          Create account
+          <Bilingual fr="Créer un compte" en="Create account" />
         </Button>
       </div>
 
       <div className="grid items-start gap-6">
         <Card className="rounded-lg shadow-none">
-          <h2 className="text-base font-semibold">Accounts</h2>
+          <h2 className="text-base font-semibold"><Bilingual fr="Comptes" en="Accounts" /></h2>
           <div className="mt-5">
             <table className="w-full table-fixed text-left text-sm">
               <thead>
                 <tr className="border-b border-[#edf0f3] text-xs font-semibold uppercase tracking-[0.06em] text-[#98a2b3]">
                   <th className="w-[18%] pb-3">Matricule</th>
-                  <th className="w-[24%] pb-3">Name</th>
-                  <th className="w-[14%] pb-3">Role</th>
-                  <th className="w-[16%] pb-3">Status</th>
-                  <th className="w-[28%] pb-3 text-right">ACTIONS</th>
+                  <th className="w-[24%] pb-3"><Bilingual fr="Nom" en="Name" /></th>
+                  <th className="w-[14%] pb-3"><Bilingual fr="Rôle" en="Role" /></th>
+                  <th className="w-[16%] pb-3"><Bilingual fr="Statut" en="Status" /></th>
+                  <th className="w-[28%] pb-3 text-right"><Bilingual fr="Actions" en="Actions" /></th>
                 </tr>
               </thead>
               <tbody>
@@ -74,7 +74,7 @@ export function UsersPanel({
                     <td className="py-4 text-[#667085]">{item.scopes.split(",").includes("admin") ? "Admin" : "User"}</td>
                     <td className="py-4">
                       <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ${item.is_active ? "border-[#abefc6] bg-[#dcfae6] text-[#067647]" : "border-[#fda29b] bg-[#fee4e2] text-[#b42318]"}`}>
-                        {item.is_active ? "Active" : "Inactive"}
+                        <Bilingual fr={item.is_active ? "Actif" : "Inactif"} en={item.is_active ? "Active" : "Inactive"} enClassName="ml-1 inline text-[10px]" />
                       </span>
                     </td>
                     <td className="py-4 text-right">

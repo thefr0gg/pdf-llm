@@ -10,6 +10,7 @@ import { Link, useNavigate } from "react-router";
 import { isAuthenticated as checkAuthenticated } from "~/lib/auth";
 import { AuthService } from "~/services/auth.service";
 import { Button } from "./common";
+import { Bilingual } from "~/lib/i18n";
 
 export function HeaderClient() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -39,10 +40,10 @@ export function HeaderClient() {
             to="/overview"
             className="text-[#62686c] hover:text-[#161a1d] font-medium"
           >
-            Dashboard
+            <Bilingual fr="Tableau de bord" en="Dashboard" />
           </Link>
           <Button onClick={handleLogout} variant="secondary" size="sm">
-            Logout
+            <Bilingual fr="Déconnexion" en="Logout" />
           </Button>
         </>
       ) : (
@@ -51,13 +52,13 @@ export function HeaderClient() {
             to="/login"
             className="text-[#62686c] hover:text-[#161a1d] font-medium"
           >
-            Login
+            <Bilingual fr="Connexion" en="Login" />
           </Link>
           <Link
             to="/register"
             className="text-[#62686c] hover:text-[#161a1d] font-medium"
           >
-            Register
+            <Bilingual fr="S'inscrire" en="Register" />
           </Link>
         </>
       )}

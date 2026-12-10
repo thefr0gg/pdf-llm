@@ -9,6 +9,7 @@ import {
 } from "react-router";
 
 import type { Route } from "./+types/root";
+import { Bilingual } from "./lib/i18n";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
@@ -26,7 +27,7 @@ export const links: Route.LinksFunction = () => [
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="fr">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -48,14 +49,14 @@ export default function App() {
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   let message = "Oops!";
-  let details = "An unexpected error occurred.";
+  let details = "Une erreur inattendue s'est produite.";
   let stack: string | undefined;
 
   if (isRouteErrorResponse(error)) {
     message = error.status === 404 ? "404" : "Error";
     details =
       error.status === 404
-        ? "The requested page could not be found."
+        ? "La page demandée est introuvable."
         : error.statusText || details;
   } else if (import.meta.env.DEV && error && error instanceof Error) {
     details = error.message;
@@ -70,7 +71,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
         {isNotFound ? (
           <section className="text-center">
             <p className="mt-6 text-sm font-semibold uppercase tracking-[0.12em] text-[#817a79]">404 Error</p>
-            <h1 className="mt-3 text-4xl font-semibold text-[#202939] sm:text-5xl">Page not found</h1>
+            <h1 className="mt-3 text-4xl font-semibold text-[#202939] sm:text-5xl"><Bilingual fr="Page introuvable" en="Page not found" /></h1>
             <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-[#667085] sm:text-base">
               The page you requested doesn't exist or may have moved.
             </p>
@@ -78,7 +79,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
               to="/documents"
               className="mt-7 inline-flex h-10 items-center justify-center rounded-md bg-[#b1a7a6] px-5 text-sm font-medium text-[#161a1d] hover:bg-[#817a79]"
             >
-              Back to documents
+              <Bilingual fr="Retour aux documents" en="Back to documents" />
             </Link>
           </section>
         ) : (
@@ -94,7 +95,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
               to="/documents"
               className="mt-7 inline-flex h-10 items-center justify-center rounded-md bg-[#b1a7a6] px-5 text-sm font-medium text-[#161a1d] hover:bg-[#817a79]"
             >
-              Go to documents
+              <Bilingual fr="Accéder aux documents" en="Go to documents" />
             </Link>
           </section>
         )}

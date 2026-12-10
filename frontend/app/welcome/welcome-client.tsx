@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "~/components/common";
+import { Bilingual } from "~/lib/i18n";
 import { isAuthenticated as checkAuthenticated } from "~/lib/auth";
 
 export function WelcomeClient() {
@@ -34,12 +35,12 @@ export function WelcomeClient() {
     <div className="flex gap-4">
       {isAuthenticated ? (
         <Link to="/overview">
-          <Button size="lg">Go to Dashboard</Button>
+          <Button size="lg"><Bilingual fr="Accéder au tableau de bord" en="Go to Dashboard" /></Button>
         </Link>
       ) : (
         <>
           <Link to="/login">
-            <Button size="lg">Login</Button>
+            <Button size="lg"><Bilingual fr="Connexion" en="Login" /></Button>
           </Link>
           <Link to="/register">
             <Button size="lg" variant="secondary">
