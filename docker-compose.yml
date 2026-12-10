@@ -57,6 +57,7 @@ services:
       - ./models:/app/models:ro
       - llm_data:/app/data
       - pdf_uploads:/app/data/pdfs
+      - paddleocr_cache:/root/.paddlex
     command:
       [
         "uvicorn",
@@ -86,3 +87,4 @@ volumes:
   pgdata:
   pdf_uploads:
   llm_data:
+  paddleocr_cache:

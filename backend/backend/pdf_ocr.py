@@ -1,10 +1,13 @@
 """OCR fallback for PDF pages without embedded text."""
 
 import json
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
 from typing import Any
+
+from backend.logger import logger
 
 
 _ocr_pipeline: Any = None
@@ -21,10 +24,13 @@ def _get_ocr_pipeline(language: str) -> Any:
             try:
                 from paddleocr import PaddleOCR
             except ImportError as exc:
+                logger.error("PaddleOCR initialization failed: dependency unavailable language=%s", language)
                 raise RuntimeError(
                     "PaddleOCR is unavailable; install the OCR dependencies"
                 ) from exc
 
+            logger.info("PaddleOCR initialization started: language=%s", language)
+            initialized = time.perf_counter()
             _ocr_pipeline = PaddleOCR(
                 lang=language,
                 device="cpu",
@@ -34,6 +40,7 @@ def _get_ocr_pipeline(language: str) -> Any:
                 use_textline_orientation=False,
             )
             _ocr_language = language
+            logger.info("PaddleOCR initialization completed: language=%s elapsed=%.2fs", language, time.perf_counter() - initialized)
 
         return _ocr_pipeline
 
@@ -75,17 +82,28 @@ def recognize_pdf_pages(
     except ImportError as exc:
         raise RuntimeError("pypdfium2 is unavailable; install the OCR dependencies") from exc
 
+    logger.info("PDF page OCR started: pdf=%s pages=%d language=%s", pdf_path.name, len(page_numbers), language)
     pipeline = _get_ocr_pipeline(language)
     recognized: dict[int, str] = {}
     with TemporaryDirectory(prefix="pdf-ocr-") as temp_dir:
         with _pipeline_lock:
             with pdfium.PdfDocument(str(pdf_path)) as document:
                 for page_number in page_numbers:
+                    page_started = time.perf_counter()
+                    logger.info("PDF OCR page started: pdf=%s page=%d", pdf_path.name, page_number + 1)
                     image_path = Path(temp_dir) / f"page-{page_number + 1}.png"
                     document[page_number].render(scale=200 / 72).to_pil().save(
                         str(image_path)
                     )
                     predictions = pipeline.predict(str(image_path))
                     recognized[page_number] = _recognized_text(predictions)
+                    logger.info(
+                        "PDF OCR page completed: pdf=%s page=%d chars=%d elapsed=%.2fs",
+                        pdf_path.name,
+                        page_number + 1,
+                        len(recognized[page_number]),
+                        time.perf_counter() - page_started,
+                    )
 
+    logger.info("PDF page OCR completed: pdf=%s pages=%d", pdf_path.name, len(page_numbers))
     return recognized

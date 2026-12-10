@@ -78,6 +78,14 @@ poetry run python scripts/download_llm.py --output-dir models/gguf
 
 The script selects a `Q4_K_M` GGUF file and renames it to `qwen3.5-4b-q4_k_m.gguf` for Docker Compose.
 
+Warm the PaddleOCR models before deployment:
+
+```powershell
+python scripts/download_ocr_models.py
+```
+
+This builds the backend image if needed and initializes PaddleOCR in a temporary container. Model weights are stored in the persistent `paddleocr_cache` Docker volume, so later container recreations reuse them. Use `--skip-build` to reuse an existing backend image or `--language` to select another OCR language.
+
 Start llama.cpp and the application stack:
 
 ```powershell
@@ -100,7 +108,7 @@ curl http://localhost:8000/v1/chat/completions \
   -d '{"messages":[{"role":"user","content":"Explain PDFs briefly"}],"stream":false}'
 ```
 
-After uploading a PDF, call `POST /api/v1/pdfs/{pdf_id}/extract` to OCR every page with PaddleOCR, then request a structured JSON analysis from the LLM. OCR is the text extraction stage for both scanned and digitally generated PDFs. The OCR model weights are downloaded on the first OCR request and cached by PaddleX.
+After uploading a PDF, call `POST /api/v1/pdfs/{pdf_id}/extract` to OCR every page with PaddleOCR, then request a structured JSON analysis from the LLM. OCR is the text extraction stage for both scanned and digitally generated PDFs. Run `scripts/download_ocr_models.py` before deployment to cache PaddleX weights in Docker; otherwise, the first extraction will download and initialize them at runtime.
 
 ## Local development
 

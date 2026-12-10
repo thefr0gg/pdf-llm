@@ -23,6 +23,7 @@ async function request<T>(
   options: RequestInit = {},
   retry = true,
 ): Promise<T> {
+  console.debug("[API] Request started", { method: options.method || "GET", path });
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
     credentials: "include",
@@ -32,6 +33,7 @@ async function request<T>(
     },
   });
 
+  console.debug("[API] Response received", { method: options.method || "GET", path, status: response.status });
   if (response.status === 401 && retry && path !== "/api/v1/auth/refresh") {
     const refreshResponse = await fetch(`${API_URL}/api/v1/auth/refresh`, {
       method: "POST",

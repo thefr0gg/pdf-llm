@@ -45,10 +45,10 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex">
-      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-primary-600 to-primary-800 items-center justify-center p-12">
-        <div className="max-w-md text-white">
+      <div className="hidden lg:flex lg:w-1/2 bg-[#d3d3d3] items-center justify-center p-12">
+        <div className="max-w-md text-[#161a1d]">
           <h2 className="text-3xl font-bold mb-4">Welcome back</h2>
-          <p className="text-primary-100 text-lg">
+          <p className="text-[#4f5559] text-lg">
             Sign in to pick up right where you left off.
           </p>
         </div>

@@ -13,7 +13,9 @@ from backend.storage.pdf_storage import PdfStorageManager
 from backend.pdf_ocr import recognize_pdf_pages
 from backend.llm import chat_completion
 from backend.llm.config import get_llm_config
+from backend.logger import logger
 from pypdf import PdfReader
+import time
 
 pdf_router = APIRouter(prefix="/api/v1/pdfs", tags=["pdfs"])
 
@@ -85,24 +87,31 @@ async def extract_pdf_data(
     auth: Auth = Depends(get_auth),
 ):
     current_user = auth.get_current_user(request)
+    logger.info("PDF extraction started: pdf_id=%s user=%s", pdf_id, current_user.matricule)
     record = db.query(UploadedPdf).filter(
         UploadedPdf.id == pdf_id,
         UploadedPdf.user_id == current_user.matricule,
     ).first()
     if not record:
+        logger.warning("PDF extraction rejected: pdf_id=%s user=%s reason=not_found", pdf_id, current_user.matricule)
         raise HTTPException(status_code=404, detail="PDF not found")
 
     try:
         path = _storage().get_path(record.stored_name)
     except FileNotFoundError:
+        logger.warning("PDF extraction rejected: pdf_id=%s reason=file_missing stored_name=%s", pdf_id, record.stored_name)
         raise HTTPException(status_code=404, detail="PDF file not found")
 
     try:
         reader = PdfReader(str(path))
         page_count = len(reader.pages)
+        logger.info("PDF extraction file ready: pdf_id=%s pages=%d size_bytes=%d", pdf_id, page_count, record.size_bytes)
     except Exception as exc:
+        logger.error("PDF extraction failed while reading PDF: pdf_id=%s error=%s", pdf_id, exc, exc_info=True)
         raise HTTPException(status_code=422, detail=f"Could not read PDF: {exc}") from exc
 
+    ocr_started = time.perf_counter()
+    logger.info("PDF OCR started: pdf_id=%s language=%s", pdf_id, settings.pdf_ocr_language)
     try:
         ocr_text = await run_in_threadpool(
             recognize_pdf_pages,
@@ -111,11 +120,14 @@ async def extract_pdf_data(
             language=settings.pdf_ocr_language,
         )
     except Exception as exc:
+        logger.error("PDF OCR failed: pdf_id=%s error=%s", pdf_id, exc, exc_info=True)
         raise HTTPException(status_code=502, detail=f"PDF OCR failed: {exc}") from exc
 
+    logger.info("PDF OCR completed: pdf_id=%s elapsed=%.2fs", pdf_id, time.perf_counter() - ocr_started)
     pages = [ocr_text.get(page_number, "") for page_number in range(page_count)]
     extracted_text = "\n\n".join(pages).strip()
     if not extracted_text:
+        logger.warning("PDF extraction found no text: pdf_id=%s pages=%d", pdf_id, page_count)
         raise HTTPException(
             status_code=422,
             detail="PaddleOCR did not detect any text in this PDF.",
@@ -129,6 +141,8 @@ async def extract_pdf_data(
         "Use null for missing values.\n\nPDF TEXT:\n" + bounded_text
     )
     config = get_llm_config()
+    llm_started = time.perf_counter()
+    logger.info("PDF LLM extraction started: pdf_id=%s model=%s text_chars=%d", pdf_id, config["model_name"], len(extracted_text))
 
     try:
         analysis = await chat_completion(
@@ -142,8 +156,10 @@ async def extract_pdf_data(
             timeout_seconds=settings.llm_timeout_seconds,
         )
     except Exception as exc:
+        logger.error("PDF LLM extraction failed: pdf_id=%s model=%s error=%s", pdf_id, config["model_name"], exc, exc_info=True)
         raise HTTPException(status_code=502, detail=f"LLM inference failed: {exc}") from exc
 
+    logger.info("PDF extraction completed: pdf_id=%s elapsed=%.2fs analysis_chars=%d", pdf_id, time.perf_counter() - llm_started, len(analysis))
     return PdfExtractionResponse(
         pdf_id=pdf_id,
         page_count=page_count,

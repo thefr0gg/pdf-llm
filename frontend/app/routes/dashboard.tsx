@@ -172,14 +172,17 @@ export default function DashboardPage() {
   };
 
   const extractPdf = async (pdf: UploadedPdf) => {
+    console.info("[PDF] Extraction started", { pdfId: pdf.id, name: pdf.original_name });
     setIsExtracting(pdf.id);
     setError(null);
     setMessage(null);
     try {
       const result = await PdfService.extract(pdf.id);
+      console.info("[PDF] Extraction completed", { pdfId: pdf.id, pages: result.page_count });
       setExtraction(result);
       setMessage("PDF data extracted.");
     } catch (cause) {
+      console.error("[PDF] Extraction failed", { pdfId: pdf.id, cause });
       setError(formatError(cause));
     } finally {
       setIsExtracting(null);
