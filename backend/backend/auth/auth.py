@@ -205,6 +205,9 @@ class Auth(BaseModel):
 
             raise HTTPException(status_code=401, detail="User not found")
 
+        if not user.is_active:
+            raise HTTPException(status_code=403, detail="Account inactive")
+
         return user
 
     def require_user(self):

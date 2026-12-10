@@ -20,6 +20,7 @@ export interface UpdateUserRequest {
   first_name?: string;
   family_name?: string;
   is_active?: boolean;
+  new_password?: string;
 }
 
 export interface LLMConfig {

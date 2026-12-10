@@ -1,15 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Monitor, Moon, Plus, Settings, Sun, Trash2, X } from "lucide-react";
+import { LogOut, Settings, X } from "lucide-react";
 import { useNavigate } from "react-router";
 import type { Route } from "./+types/dashboard";
-import { Alert, Button, Card, Input, Loader } from "~/components/common";
+import { Button, Card, Input, Loader } from "~/components/common";
 import { useAuthRequired } from "~/lib/hooks";
 import { formatError } from "~/lib/utils";
 import { AuthService, type Session } from "~/services/auth.service";
 import { PdfService, type PdfExtractionResponse, type UploadedPdf } from "~/services/pdf.service";
 import { UserService, type CreateUserRequest, type LLMConfig, type UserListResponse } from "~/services/user.service";
+import { SettingsPanel, type Appearance, type SettingsTab } from "~/components/dashboard/settings-panel";
+import { UsersPanel, type EditingAccount } from "~/components/dashboard/users-panel";
+import { Toast } from "~/components/toast";
 
 export function meta({}: Route.MetaArgs) {
   return [
@@ -19,7 +22,6 @@ export function meta({}: Route.MetaArgs) {
 }
 
 type Tab = "overview" | "documents" | "settings" | "users" | "model";
-type Appearance = "light" | "dark" | "system";
 
 export default function DashboardPage() {
   const { isAuthenticated, isChecking, user } = useAuthRequired();
@@ -27,6 +29,7 @@ export default function DashboardPage() {
   const isAdmin = user?.scopes.split(",").includes("admin") ?? false;
 
   const [activeTab, setActiveTab] = useState<Tab>("documents");
+  const [activeSettingsTab, setActiveSettingsTab] = useState<SettingsTab>("appearance");
   const [appearance, setAppearance] = useState<Appearance>(() => {
     if (typeof window === "undefined") return "system";
     const saved = window.localStorage.getItem("pdf-workspace-appearance");
@@ -35,17 +38,13 @@ export default function DashboardPage() {
   const [passwordData, setPasswordData] = useState({ oldPassword: "", newPassword: "", confirmPassword: "" });
   const [sessions, setSessions] = useState<Session[]>([]);
   const [showCreateAccount, setShowCreateAccount] = useState(false);
-  const [editingAccount, setEditingAccount] = useState<{
-    matricule: string;
-    newMatricule: string;
-    firstName: string;
-    familyName: string;
-    isActive: boolean;
-  } | null>(null);
+  const [showLogoutConfirmation, setShowLogoutConfirmation] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<EditingAccount | null>(null);
   const [documents, setDocuments] = useState<UploadedPdf[]>([]);
   const [users, setUsers] = useState<UserListResponse | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [toastVisible, setToastVisible] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -70,6 +69,23 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!isChecking && !isAuthenticated) navigate("/login");
   }, [isChecking, isAuthenticated, navigate]);
+
+  useEffect(() => {
+    if (!message && !error) {
+      setToastVisible(false);
+      return;
+    }
+    setToastVisible(true);
+    const fadeTimer = window.setTimeout(() => setToastVisible(false), 3200);
+    const clearTimer = window.setTimeout(() => {
+      setMessage(null);
+      setError(null);
+    }, 3500);
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [message, error]);
 
   useEffect(() => {
     const applyAppearance = () => {
@@ -238,11 +254,24 @@ export default function DashboardPage() {
     setMessage(null);
     setIsSaving(true);
     try {
+      if (editingAccount.newPassword || editingAccount.confirmPassword) {
+        if (editingAccount.newPassword !== editingAccount.confirmPassword) {
+          setError("Passwords do not match.");
+          setIsSaving(false);
+          return;
+        }
+        if (editingAccount.newPassword.length < 8) {
+          setError("Password must contain at least 8 characters.");
+          setIsSaving(false);
+          return;
+        }
+      }
       await UserService.updateUser(editingAccount.matricule, {
         matricule: editingAccount.newMatricule,
         first_name: editingAccount.firstName,
         family_name: editingAccount.familyName,
         is_active: editingAccount.isActive,
+        new_password: editingAccount.newPassword || undefined,
       });
       await refreshUsers();
       setEditingAccount(null);
@@ -251,6 +280,18 @@ export default function DashboardPage() {
       setError(formatError(cause));
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const toggleAccountStatus = async (matricule: string, isActive: boolean) => {
+    setError(null);
+    setMessage(null);
+    try {
+      await UserService.updateUser(matricule, { is_active: !isActive });
+      await refreshUsers();
+      setMessage(isActive ? "Account disabled. All sessions revoked." : "Account enabled.");
+    } catch (cause) {
+      setError(formatError(cause));
     }
   };
 
@@ -309,7 +350,8 @@ export default function DashboardPage() {
             <p className="truncate text-sm font-medium text-[#344054]">{[user.first_name, user.family_name].filter(Boolean).join(" ") || user.matricule}</p>
             <p className="mt-0.5 text-xs text-[#98a2b3]">{isAdmin ? "Administrator" : "User"}</p>
           </div>
-          <button type="button" onClick={logout} className="w-full rounded-md px-3 py-2 text-left text-sm font-medium text-[#667085] hover:bg-[#f7f8fa]">
+          <button type="button" onClick={() => setShowLogoutConfirmation(true)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-[#b42318] hover:bg-[#fee4e2]">
+            <LogOut className="h-4 w-4" aria-hidden="true" />
             Sign out
           </button>
         </div>
@@ -343,7 +385,10 @@ export default function DashboardPage() {
               >
                 <Settings className="h-5 w-5" aria-hidden="true" />
               </button>
-              <button type="button" onClick={logout} className="text-sm font-medium text-[#667085]">Sign out</button>
+              <button type="button" onClick={() => setShowLogoutConfirmation(true)} className="flex items-center gap-1 text-sm font-medium text-[#b42318]">
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                Sign out
+              </button>
             </div>
           </div>
           <nav className="mt-3 flex gap-1 overflow-x-auto">
@@ -360,6 +405,7 @@ export default function DashboardPage() {
           </nav>
         </header>
         <div className="mx-auto max-w-[1120px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          {activeTab !== "users" && (
           <div className="mb-8 flex items-end justify-between">
             <div>
               <p className="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#98a2b3]">Workspace</p>
@@ -367,20 +413,12 @@ export default function DashboardPage() {
                 {activeTab === "overview" && "Overview"}
                 {activeTab === "documents" && "Documents"}
                 {activeTab === "settings" && "Settings"}
-                {activeTab === "users" && "User management"}
                 {activeTab === "model" && "Model configuration"}
               </h1>
             </div>
-            {activeTab === "users" && isAdmin && (
-              <Button type="button" onClick={() => setShowCreateAccount(true)}>
-                <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
-                Create account
-              </Button>
-            )}
           </div>
+          )}
 
-          {message && <Alert type="success" className="mb-5">{message}</Alert>}
-          {error && <Alert type="error" className="mb-5">{error}</Alert>}
 
           {activeTab === "overview" && (
             <div className="space-y-6">
@@ -489,71 +527,19 @@ export default function DashboardPage() {
           )}
 
           {activeTab === "settings" && (
-            <div className="grid gap-6 xl:grid-cols-2">
-              <Card className="rounded-lg shadow-none">
-                <h2 className="text-base font-semibold">Appearance</h2>
-                <p className="mt-1 text-sm text-[#667085]">Choose how PDF Workspace looks on this device.</p>
-                <div className="mt-5 grid grid-cols-3 gap-2">
-                  {([
-                    ["light", "Light", Sun],
-                    ["dark", "Dark", Moon],
-                    ["system", "System", Monitor],
-                  ] as const).map(([value, label, Icon]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => setAppearance(value)}
-                      className={`flex min-h-20 flex-col items-center justify-center gap-2 rounded-md border text-sm font-medium ${appearance === value ? "border-[#1769e0] bg-[#edf4ff] text-[#175cd3]" : "border-[#e7e9ed] text-[#667085] hover:bg-[#f7f8fa]"}`}
-                    >
-                      <Icon className="h-5 w-5" aria-hidden="true" />
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </Card>
-
-              <Card className="rounded-lg shadow-none">
-                <h2 className="text-base font-semibold">Password</h2>
-                <p className="mt-1 text-sm text-[#667085]">Changing your password signs out all active sessions.</p>
-                <form onSubmit={changePassword} className="mt-5 space-y-4">
-                  <Input label="Current password" type="password" value={passwordData.oldPassword} onChange={(event) => setPasswordData((current) => ({ ...current, oldPassword: event.target.value }))} required />
-                  <Input label="New password" type="password" value={passwordData.newPassword} onChange={(event) => setPasswordData((current) => ({ ...current, newPassword: event.target.value }))} required />
-                  <Input label="Confirm new password" type="password" value={passwordData.confirmPassword} onChange={(event) => setPasswordData((current) => ({ ...current, confirmPassword: event.target.value }))} required />
-                  <Button type="submit" isLoading={isSaving}>Reset password</Button>
-                </form>
-              </Card>
-
-              <Card className="rounded-lg shadow-none xl:col-span-2">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-base font-semibold">Connected devices</h2>
-                    <p className="mt-1 text-sm text-[#667085]">Sessions where this account is currently signed in.</p>
-                  </div>
-                  {sessions.length > 0 && (
-                    <Button type="button" variant="danger" size="sm" onClick={revokeAllSessions}>Sign out all devices</Button>
-                  )}
-                </div>
-                <div className="mt-5 divide-y divide-[#edf0f3] border-t border-[#edf0f3]">
-                  {sessions.length === 0 ? (
-                    <p className="py-6 text-sm text-[#98a2b3]">No active sessions.</p>
-                  ) : sessions.map((session) => (
-                    <div key={session.token_id} className="flex items-center justify-between gap-4 py-4">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-[#344054]">{session.device_id}</p>
-                        <p className="mt-1 text-xs text-[#98a2b3]">
-                          {session.is_current ? "This device" : "Connected"} · {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(session.created_at))}
-                        </p>
-                      </div>
-                      {!session.is_current && (
-                        <button type="button" onClick={() => revokeSession(session.token_id)} className="shrink-0 rounded-md p-2 text-[#667085] hover:bg-[#f7f8fa] hover:text-[#b42318]" aria-label="Revoke session" title="Revoke session">
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </Card>
-            </div>
+            <SettingsPanel
+              activeTab={activeSettingsTab}
+              appearance={appearance}
+              passwordData={passwordData}
+              sessions={sessions}
+              isSaving={isSaving}
+              onTabChange={setActiveSettingsTab}
+              onAppearanceChange={setAppearance}
+              onPasswordChange={setPasswordData}
+              onChangePassword={changePassword}
+              onRevokeSession={revokeSession}
+              onRevokeAllSessions={revokeAllSessions}
+            />
           )}
 
           {activeTab === "model" && isAdmin && (
@@ -593,113 +579,62 @@ export default function DashboardPage() {
           )}
 
           {activeTab === "users" && isAdmin && (
-            <div className="grid items-start gap-6">
-              <Card className="rounded-lg shadow-none">
-                <h2 className="text-base font-semibold">Accounts</h2>
-                <div className="mt-5 overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-[#edf0f3] text-xs font-semibold uppercase tracking-[0.06em] text-[#98a2b3]">
-                        <th className="pb-3">Matricule</th>
-                        <th className="pb-3">Name</th>
-                        <th className="pb-3">Role</th>
-                        <th className="pb-3">Status</th>
-                        <th className="pb-3 text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {users?.items.map((item) => (
-                        <tr key={item.matricule} className="border-b border-[#edf0f3] last:border-0">
-                          <td className="py-4 font-medium text-[#344054]">{item.matricule}</td>
-                          <td className="py-4 text-[#667085]">{[item.first_name, item.family_name].filter(Boolean).join(" ") || "-"}</td>
-                          <td className="py-4 text-[#667085]">{item.scopes.split(",").includes("admin") ? "Admin" : "User"}</td>
-                          <td className="py-4 text-[#667085]">{item.is_active ? "Active" : "Inactive"}</td>
-                          <td className="py-4 text-right">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => setEditingAccount({
-                                matricule: item.matricule,
-                                newMatricule: item.matricule,
-                                firstName: item.first_name || "",
-                                familyName: item.family_name || "",
-                                isActive: item.is_active,
-                              })}
-                            >
-                              Edit
-                            </Button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </Card>
-
-              {editingAccount && (
-                <Card className="rounded-lg shadow-none">
-                  <h2 className="text-base font-semibold">Edit account</h2>
-                  <form onSubmit={saveAccount} className="mt-5 space-y-4">
-                    <Input label="Matricule" type="text" value={editingAccount.newMatricule} onChange={(event) => setEditingAccount((current) => current ? { ...current, newMatricule: event.target.value } : current)} required />
-                    <Input label="Name" type="text" value={editingAccount.firstName} onChange={(event) => setEditingAccount((current) => current ? { ...current, firstName: event.target.value } : current)} />
-                    <Input label="Family name" type="text" value={editingAccount.familyName} onChange={(event) => setEditingAccount((current) => current ? { ...current, familyName: event.target.value } : current)} />
-                    <label className="flex items-center gap-2 text-sm text-[#344054]">
-                      <input type="checkbox" checked={editingAccount.isActive} onChange={(event) => setEditingAccount((current) => current ? { ...current, isActive: event.target.checked } : current)} />
-                      Active
-                    </label>
-                    <div className="flex gap-2">
-                      <Button type="submit" isLoading={isSaving}>Save changes</Button>
-                      <Button type="button" variant="secondary" onClick={() => setEditingAccount(null)}>Cancel</Button>
-                    </div>
-                  </form>
-                </Card>
-              )}
-
-            </div>
+            <UsersPanel
+              users={users}
+              showCreate={showCreateAccount}
+              createData={createData}
+              editingAccount={editingAccount}
+              isSaving={isSaving}
+              onShowCreate={setShowCreateAccount}
+              onCreateDataChange={setCreateData}
+              onCreateAccount={createAccount}
+              onEditingAccountChange={setEditingAccount}
+              onSaveAccount={saveAccount}
+              onToggleAccountStatus={toggleAccountStatus}
+            />
           )}
         </div>
       </main>
 
-      {showCreateAccount && isAdmin && (
+      {showLogoutConfirmation && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#101828]/50 p-4"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-[#101828]/50 p-4"
           role="presentation"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setShowCreateAccount(false);
+            if (event.target === event.currentTarget) setShowLogoutConfirmation(false);
           }}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="create-account-title" className="w-full max-w-md rounded-lg border border-[#e7e9ed] bg-white p-6 shadow-xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="logout-title" className="w-full max-w-sm rounded-lg border border-[#e7e9ed] bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 id="create-account-title" className="text-base font-semibold text-[#202939]">Create account</h2>
-                <p className="mt-1 text-sm text-[#667085]">Add a new user to the workspace.</p>
+                <h2 id="logout-title" className="text-base font-semibold text-[#202939]">Sign out</h2>
+                <p className="mt-2 text-sm text-[#667085]">Are you sure you want to sign out of PDF Workspace?</p>
               </div>
-              <button type="button" onClick={() => setShowCreateAccount(false)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#f7f8fa]" aria-label="Close" title="Close">
+              <button type="button" onClick={() => setShowLogoutConfirmation(false)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#f7f8fa]" aria-label="Close" title="Close">
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            <form onSubmit={createAccount} className="mt-5 space-y-4">
-              <Input label="Matricule" type="text" value={createData.matricule} onChange={(event) => setCreateData((current) => ({ ...current, matricule: event.target.value }))} required />
-              <Input label="Name" type="text" value={createData.first_name} onChange={(event) => setCreateData((current) => ({ ...current, first_name: event.target.value }))} />
-              <Input label="Family name" type="text" value={createData.family_name} onChange={(event) => setCreateData((current) => ({ ...current, family_name: event.target.value }))} />
-              <Input label="Password" type="password" value={createData.password} onChange={(event) => setCreateData((current) => ({ ...current, password: event.target.value }))} required />
-              <Input label="Confirm password" type="password" value={createData.confirmPassword} onChange={(event) => setCreateData((current) => ({ ...current, confirmPassword: event.target.value }))} required />
-              <label className="flex items-center gap-2 text-sm text-[#344054]">
-                <input type="checkbox" checked={createData.is_active} onChange={(event) => setCreateData((current) => ({ ...current, is_active: event.target.checked }))} />
-                Active
-              </label>
-              <label className="flex items-center gap-2 text-sm text-[#344054]">
-                <input type="checkbox" checked={createData.is_admin} onChange={(event) => setCreateData((current) => ({ ...current, is_admin: event.target.checked }))} />
-                Administrator
-              </label>
-              <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" variant="secondary" onClick={() => setShowCreateAccount(false)}>Cancel</Button>
-                <Button type="submit">Create account</Button>
-              </div>
-            </form>
+            <div className="mt-6 flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setShowLogoutConfirmation(false)}>Cancel</Button>
+              <Button type="button" variant="danger" onClick={logout}>Sign out</Button>
+            </div>
           </div>
         </div>
+      )}
+
+      {(message || error) && (
+        <Toast
+          message={error || message || ""}
+          type={error ? "error" : "success"}
+          visible={toastVisible}
+          onClose={() => {
+            setToastVisible(false);
+            window.setTimeout(() => {
+              setMessage(null);
+              setError(null);
+            }, 300);
+          }}
+        />
       )}
     </div>
   );

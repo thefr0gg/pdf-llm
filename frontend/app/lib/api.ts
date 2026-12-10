@@ -41,6 +41,9 @@ async function request<T>(
   }
 
   const data = await parseResponse(response);
+  if (response.status === 403 && typeof data === "object" && data !== null && "detail" in data && String((data as { detail: unknown }).detail).toLowerCase().includes("inactive")) {
+    window.location.href = "/login";
+  }
   if (!response.ok) {
     const detail =
       typeof data === "object" && data !== null && "detail" in data

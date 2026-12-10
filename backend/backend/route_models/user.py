@@ -17,6 +17,7 @@ class UserUpdateRequest(BaseModel):
     first_name: Optional[str] = Field(default=None, max_length=100)
     family_name: Optional[str] = Field(default=None, max_length=100)
     is_active: Optional[bool] = None
+    new_password: Optional[str] = Field(default=None, min_length=8, max_length=128)
 
 
 class CreateUserRequest(BaseModel):

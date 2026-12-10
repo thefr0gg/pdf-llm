@@ -130,7 +130,16 @@ async def update_user(
     if payload.is_active is not None:
         if not is_admin:
             raise HTTPException(status_code=403, detail="Only admins can change is_active")
+        if not payload.is_active and "admin" in user.scopes.split(","):
+            raise HTTPException(status_code=403, detail="Administrator accounts cannot be disabled")
         user.is_active = payload.is_active
+        if not payload.is_active:
+            auth.revoke_all_user_tokens(matricule)
+    if payload.new_password is not None:
+        if not is_admin:
+            raise HTTPException(status_code=403, detail="Only admins can change account passwords")
+        user.password_hash = auth.hash_password(payload.new_password)
+        auth.revoke_all_user_tokens(user.matricule)
 
     auth._save_user(user)
     return user
