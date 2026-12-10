@@ -69,14 +69,14 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
       <div className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-[1120px] items-center justify-center">
         {isNotFound ? (
           <section className="text-center">
-            <p className="mt-6 text-sm font-semibold uppercase tracking-[0.12em] text-[#175cd3]">404 Error</p>
+            <p className="mt-6 text-sm font-semibold uppercase tracking-[0.12em] text-[#817a79]">404 Error</p>
             <h1 className="mt-3 text-4xl font-semibold text-[#202939] sm:text-5xl">Page not found</h1>
             <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-[#667085] sm:text-base">
               The page you requested doesn't exist or may have moved.
             </p>
             <Link
               to="/documents"
-              className="mt-7 inline-flex h-10 items-center justify-center rounded-md bg-[#1769e0] px-5 text-sm font-medium text-white hover:bg-[#155abf]"
+              className="mt-7 inline-flex h-10 items-center justify-center rounded-md bg-[#b1a7a6] px-5 text-sm font-medium text-[#161a1d] hover:bg-[#817a79]"
             >
               Back to documents
             </Link>
@@ -86,13 +86,13 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
             <h1 className="text-5xl font-bold text-[#202939]">{message}</h1>
             <p className="mt-4 text-base text-[#667085]">{details}</p>
             {stack && (
-              <pre className="mt-6 w-full overflow-x-auto rounded-lg bg-white p-4 text-left text-sm">
+              <pre className="mt-6 w-full overflow-x-auto rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-4 text-left text-sm">
                 <code>{stack}</code>
               </pre>
             )}
             <Link
               to="/documents"
-              className="mt-7 inline-flex h-10 items-center justify-center rounded-md bg-[#1769e0] px-5 text-sm font-medium text-white hover:bg-[#155abf]"
+              className="mt-7 inline-flex h-10 items-center justify-center rounded-md bg-[#b1a7a6] px-5 text-sm font-medium text-[#161a1d] hover:bg-[#817a79]"
             >
               Go to documents
             </Link>

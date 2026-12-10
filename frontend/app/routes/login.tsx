@@ -2,10 +2,11 @@
  * Login Page
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import type { Route } from "./+types/login";
-import { Button, Input, Alert } from "../components/common";
+import { Button, Input } from "../components/common";
+import { Toast } from "../components/toast";
 import { useForm } from "../lib/hooks";
 import { AuthService } from "../services/auth.service";
 import { formatError } from "../lib/utils";
@@ -25,6 +26,23 @@ interface LoginData {
 export default function LoginPage() {
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [toastVisible, setToastVisible] = useState(false);
+
+  useEffect(() => {
+    if (!serverError) {
+      setToastVisible(false);
+      return;
+    }
+
+    setToastVisible(true);
+    const fadeTimer = window.setTimeout(() => setToastVisible(false), 3200);
+    const clearTimer = window.setTimeout(() => setServerError(null), 3500);
+
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [serverError]);
 
   const form = useForm<LoginData>(
     {
@@ -56,14 +74,8 @@ export default function LoginPage() {
 
       <div className="flex-1 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full">
-          <h1 className="text-2xl font-bold text-gray-900 mb-1">Sign in</h1>
-          <p className="text-gray-500 mb-8">Enter your credentials to continue</p>
-
-          {serverError && (
-            <Alert type="error" className="mb-6">
-              {serverError}
-            </Alert>
-          )}
+          <h1 className="text-2xl font-bold text-[#161a1d] mb-1">Sign in</h1>
+          <p className="text-[#62686c] mb-8">Enter your credentials to continue</p>
 
           <form onSubmit={form.handleSubmit} className="space-y-4">
             <Input
@@ -95,6 +107,18 @@ export default function LoginPage() {
 
         </div>
       </div>
+
+      {serverError && (
+        <Toast
+          message={serverError}
+          type="error"
+          visible={toastVisible}
+          onClose={() => {
+            setToastVisible(false);
+            window.setTimeout(() => setServerError(null), 300);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -73,7 +73,7 @@ export function UsersPanel({
                     <td className="truncate py-4 pr-3 text-[#667085]">{[item.first_name, item.family_name].filter(Boolean).join(" ") || "-"}</td>
                     <td className="py-4 text-[#667085]">{item.scopes.split(",").includes("admin") ? "Admin" : "User"}</td>
                     <td className="py-4">
-                      <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${item.is_active ? "bg-[#dcfae6] text-[#067647]" : "bg-[#fee4e2] text-[#b42318]"}`}>
+                      <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ${item.is_active ? "border-[#abefc6] bg-[#dcfae6] text-[#067647]" : "border-[#fda29b] bg-[#fee4e2] text-[#b42318]"}`}>
                         {item.is_active ? "Active" : "Inactive"}
                       </span>
                     </td>
@@ -89,9 +89,9 @@ export function UsersPanel({
                           title={item.scopes.split(",").includes("admin") ? "Administrator accounts cannot be disabled" : item.is_active ? "Disable account" : "Enable account"}
                           disabled={item.scopes.split(",").includes("admin")}
                           onClick={() => onToggleAccountStatus(item.matricule, item.is_active)}
-                          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#1769e0] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${item.is_active ? "bg-[#16a34a]" : "bg-[#d1d5db]"}`}
+                          className={`relative h-6 w-11 shrink-0 cursor-pointer rounded-full border border-[#817a79] transition-all duration-200 hover:shadow-md active:scale-95 focus:outline-none focus:ring-2 focus:ring-[#b1a7a6] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${item.is_active ? "bg-[#817a79]" : "bg-[#d3d3d3]"}`}
                         >
-                          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm ring-1 ring-black/5 transition-transform ${item.is_active ? "translate-x-[22px]" : "translate-x-0.5"}`} />
+                          <span className={`absolute bottom-0 left-0.5 top-0 m-auto h-5 w-5 rounded-full bg-[#f5f3f4] shadow-sm ring-1 ring-[#817a79]/30 transition-transform duration-200 ${item.is_active ? "translate-x-5" : "translate-x-0"}`} />
                         </button>
                       </div>
                     </td>
@@ -112,7 +112,7 @@ export function UsersPanel({
             if (event.target === event.currentTarget) onEditingAccountChange(null);
           }}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="edit-account-title" className="w-full max-w-md rounded-lg border border-[#e7e9ed] bg-white p-6 shadow-xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="edit-account-title" className="w-full max-w-md rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 id="edit-account-title" className="text-base font-semibold text-[#202939]">Edit account</h2>
@@ -146,7 +146,7 @@ export function UsersPanel({
 
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#101828]/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onShowCreate(false); }}>
-          <div role="dialog" aria-modal="true" aria-labelledby="create-account-title" className="w-full max-w-md rounded-lg border border-[#e7e9ed] bg-white p-6 shadow-xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="create-account-title" className="w-full max-w-md rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 id="create-account-title" className="text-base font-semibold text-[#202939]">Create account</h2>

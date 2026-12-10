@@ -37,7 +37,7 @@ export function HeaderClient() {
         <>
           <Link
             to="/overview"
-            className="text-gray-700 hover:text-gray-900 font-medium"
+            className="text-[#62686c] hover:text-[#161a1d] font-medium"
           >
             Dashboard
           </Link>
@@ -49,13 +49,13 @@ export function HeaderClient() {
         <>
           <Link
             to="/login"
-            className="text-gray-700 hover:text-gray-900 font-medium"
+            className="text-[#62686c] hover:text-[#161a1d] font-medium"
           >
             Login
           </Link>
           <Link
             to="/register"
-            className="text-gray-700 hover:text-gray-900 font-medium"
+            className="text-[#62686c] hover:text-[#161a1d] font-medium"
           >
             Register
           </Link>

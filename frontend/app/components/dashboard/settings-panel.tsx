@@ -34,7 +34,7 @@ export function SettingsPanel({
 }: SettingsPanelProps) {
   return (
     <div className="grid items-start gap-4">
-      <nav className="grid grid-cols-1 gap-1 rounded-lg border border-[#e7e9ed] bg-white p-1 sm:grid-cols-3" aria-label="Settings sections">
+      <nav className="grid grid-cols-1 gap-1 rounded-lg border border-[#b3b5b7] bg-[#f5f3f4] p-1 sm:grid-cols-3" aria-label="Settings sections">
         {([
           ["appearance", "Appearance"],
           ["password", "Reset password"],
@@ -44,7 +44,7 @@ export function SettingsPanel({
             key={id}
             type="button"
             onClick={() => onTabChange(id)}
-            className={`min-w-0 rounded-md px-3 py-2.5 text-center text-sm font-medium ${activeTab === id ? "bg-[#edf4ff] text-[#175cd3]" : "text-[#667085] hover:bg-[#f7f8fa] hover:text-[#344054]"}`}
+            className={`min-w-0 cursor-pointer rounded-md px-3 py-2.5 text-center text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm ${activeTab === id ? "bg-[#edf4ff] text-[#175cd3]" : "text-[#667085] hover:bg-[#f7f8fa] hover:text-[#344054]"}`}
           >
             {label}
           </button>
@@ -65,9 +65,9 @@ export function SettingsPanel({
                   role="radio"
                   aria-checked={selected}
                   onClick={() => onAppearanceChange(value)}
-                  className={`relative flex min-h-24 items-center gap-3 rounded-lg border p-3 text-left transition-colors ${selected ? "border-[#1769e0] bg-[#edf4ff] text-[#175cd3]" : "border-[#e7e9ed] text-[#667085] hover:border-[#d0d5dd] hover:bg-[#f7f8fa]"}`}
+                  className={`relative flex min-h-24 cursor-pointer items-center gap-3 rounded-lg border p-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 ${selected ? "border-[#817a79] bg-[#b1a7a6] text-[#161a1d]" : "border-[#b3b5b7] text-[#62686c] hover:border-[#817a79] hover:bg-[#f5f3f4]"}`}
                 >
-                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md ${value === "dark" ? "bg-[#344054] text-white" : value === "light" ? "bg-white text-[#344054] ring-1 ring-[#d0d5dd]" : "bg-[#98a2b3] text-white"}`}>
+                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md ${value === "dark" ? "bg-[#161a1d] text-[#f5f3f4]" : value === "light" ? "bg-[#f5f3f4] text-[#161a1d] ring-1 ring-[#b3b5b7]" : "bg-[#b1a7a6] text-[#161a1d]"}`}>
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div>
@@ -75,7 +75,7 @@ export function SettingsPanel({
                     <p className="mt-0.5 text-xs opacity-75">{value === "system" ? "Match device" : `${label} theme`}</p>
                   </div>
                   {selected && (
-                    <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#1769e0] text-white">
+                    <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full border border-[#161a1d] bg-[#161a1d] text-[#f5f3f4]">
                       <Check className="h-3 w-3" aria-hidden="true" />
                     </span>
                   )}

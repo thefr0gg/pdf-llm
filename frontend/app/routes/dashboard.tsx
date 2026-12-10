@@ -352,9 +352,9 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-[#f7f8fa] text-[#1f2933]">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] border-r border-[#e7e9ed] bg-white px-4 py-5 lg:block">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] border-r border-[#b3b5b7] bg-[#d3d3d3] px-4 py-5 lg:block">
         <div className="flex h-11 items-center px-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#1769e0] text-sm font-semibold text-white">P</div>
+          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#b1a7a6] text-sm font-semibold text-[#161a1d]">P</div>
           <span className="ml-3 text-[15px] font-semibold">PDF Workspace</span>
         </div>
 
@@ -364,7 +364,7 @@ export default function DashboardPage() {
               key={tab.id}
               type="button"
               onClick={() => { navigate(`/${tab.id}`); setMessage(null); setError(null); }}
-              className={`w-full rounded-md px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+              className={`w-full rounded-md px-3 py-2.5 text-left text-sm font-medium cursor-pointer transition-all duration-200 hover:translate-x-0.5 hover:shadow-sm ${
                 activeTab === tab.id
                   ? "bg-[#edf4ff] text-[#175cd3]"
                   : "text-[#667085] hover:bg-[#f7f8fa] hover:text-[#344054]"
@@ -388,7 +388,7 @@ export default function DashboardPage() {
       </aside>
 
       <main className="min-h-screen lg:ml-[248px]">
-        <header className="sticky top-0 z-10 hidden h-16 items-center justify-end border-b border-[#e7e9ed] bg-white px-8 lg:flex">
+        <header className="sticky top-0 z-10 hidden h-16 items-center justify-end border-b border-[#b3b5b7] bg-[#f5f3f4] px-8 lg:flex">
           <button
             type="button"
             onClick={() => { navigate("/settings/appearance"); setMessage(null); setError(null); }}
@@ -399,10 +399,10 @@ export default function DashboardPage() {
             <Settings className="h-5 w-5" aria-hidden="true" />
           </button>
         </header>
-        <header className="sticky top-0 z-10 border-b border-[#e7e9ed] bg-white px-4 py-3 lg:hidden">
+        <header className="sticky top-0 z-10 border-b border-[#b3b5b7] bg-[#f5f3f4] px-4 py-3 lg:hidden">
           <div className="flex items-center justify-between">
             <div className="flex items-center">
-              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#1769e0] text-sm font-semibold text-white">P</div>
+              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#b1a7a6] text-sm font-semibold text-[#161a1d]">P</div>
               <span className="ml-2 text-sm font-semibold">PDF Workspace</span>
             </div>
             <div className="flex items-center gap-1">
@@ -491,7 +491,7 @@ export default function DashboardPage() {
                   >
                     History
                   </Button>
-                  <label className={`inline-flex h-10 cursor-pointer items-center rounded-md bg-[#1769e0] px-4 text-sm font-medium text-white hover:bg-[#155abf] ${isUploading ? "pointer-events-none opacity-60" : ""}`}>
+                  <label className={`inline-flex h-10 cursor-pointer items-center rounded-md bg-[#b1a7a6] px-4 text-sm font-medium text-[#161a1d] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#817a79] hover:shadow-md active:translate-y-0 active:shadow-sm ${isUploading ? "pointer-events-none opacity-60" : ""}`}>
                     {isUploading ? "Uploading..." : "Upload PDF"}
                     <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={uploadPdf} disabled={isUploading} />
                   </label>
@@ -637,7 +637,7 @@ export default function DashboardPage() {
             if (event.target === event.currentTarget) setShowLogoutConfirmation(false);
           }}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="logout-title" className="w-full max-w-sm rounded-lg border border-[#e7e9ed] bg-white p-6 shadow-xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="logout-title" className="w-full max-w-sm rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 id="logout-title" className="text-base font-semibold text-[#202939]">Sign out</h2>

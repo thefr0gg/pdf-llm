@@ -21,12 +21,12 @@ export function Button({
   ...props
 }: ButtonProps) {
   const baseStyles =
-    "font-medium rounded-lg transition-colors duration-200 inline-flex items-center justify-center";
+    "font-medium rounded-lg cursor-pointer transition-all duration-200 ease-out inline-flex items-center justify-center shadow-sm hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:shadow-sm disabled:pointer-events-none disabled:translate-y-0 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b1a7a6] focus-visible:ring-offset-2";
 
   const variantStyles = {
     primary: "bg-primary-600 text-[#161a1d] hover:bg-primary-700 disabled:bg-[#d3d3d3]",
     secondary: "bg-[#f5f3f4] text-[#161a1d] hover:bg-[#d3d3d3] disabled:bg-[#d3d3d3]",
-    danger: "border border-[#161a1d] bg-transparent text-[#161a1d] hover:bg-[#d3d3d3] disabled:bg-[#d3d3d3]",
+    danger: "border border-[#fda29b] bg-[#fee4e2] text-[#b42318] hover:border-[#fda29b] hover:bg-[#fecdca] disabled:border-[#d3d3d3] disabled:bg-[#d3d3d3] disabled:text-[#62686c]",
   };
 
   const sizeStyles = {
@@ -92,7 +92,7 @@ export function Input({ label, error, className, id, ...props }: InputProps) {
       {label && (
         <label
           htmlFor={inputId}
-          className="block text-sm font-medium text-gray-700 mb-1"
+          className="block text-sm font-medium text-[#62686c] mb-1"
         >
           {label}
         </label>
@@ -100,7 +100,7 @@ export function Input({ label, error, className, id, ...props }: InputProps) {
       <input
         id={inputId}
         className={cn(
-          "w-full px-3 py-2 border border-[#bfc0c1] bg-[#f5f3f4] text-[#161a1d] rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500",
+          "w-full px-3 py-2 border border-[#bfc0c1] bg-[#f5f3f4] text-[#161a1d] rounded-lg transition-all duration-200 hover:border-[#a7aaac] hover:shadow-sm focus:outline-none focus:border-[#b1a7a6] focus:ring-2 focus:ring-[#b1a7a6]/30",
           error && "border-red-500 focus:ring-red-500",
           className
         )}
@@ -118,7 +118,7 @@ interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 export function Card({ className, children, ...props }: CardProps) {
   return (
     <div
-      className={cn("bg-[#d3d3d3] rounded-xl border border-[#bfc0c1] shadow-sm p-6", className)}
+      className={cn("bg-[#d3d3d3] rounded-xl border border-[#bfc0c1] shadow-none p-6 transition-[border-color,transform] duration-200 hover:border-[#817a79]", className)}
       {...props}
     >
       {children}
@@ -133,10 +133,10 @@ interface AlertProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function Alert({ type = "info", className, children, ...props }: AlertProps) {
   const typeStyles = {
-    success: "bg-green-50 border-green-200 text-green-800",
-    error: "bg-red-50 border-red-200 text-red-800",
-    warning: "bg-yellow-50 border-yellow-200 text-yellow-800",
-    info: "bg-blue-50 border-blue-200 text-blue-800",
+    success: "bg-[#d3d3d3] border-[#817a79] text-[#161a1d]",
+    error: "bg-[#f5f3f4] border-[#161a1d] text-[#161a1d]",
+    warning: "bg-[#d3d3d3] border-[#817a79] text-[#161a1d]",
+    info: "bg-[#f5f3f4] border-[#b3b5b7] text-[#161a1d]",
   };
 
   return (
