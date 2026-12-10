@@ -36,7 +36,7 @@ export function HeaderClient() {
       {isAuthenticated ? (
         <>
           <Link
-            to="/dashboard"
+            to="/overview"
             className="text-gray-700 hover:text-gray-900 font-medium"
           >
             Dashboard

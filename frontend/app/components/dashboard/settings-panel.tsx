@@ -87,13 +87,13 @@ export function SettingsPanel({
       )}
 
       {activeTab === "password" && (
-        <Card className="max-w-2xl rounded-lg shadow-none">
+        <Card className="w-full rounded-lg shadow-none">
           <h2 className="text-base font-semibold">Password</h2>
           <p className="mt-1 text-sm text-[#667085]">Changing your password signs out all active sessions.</p>
           <form onSubmit={onChangePassword} className="mt-5 space-y-4">
-            <Input label="Current password" type="password" value={passwordData.oldPassword} onChange={(event) => onPasswordChange({ ...passwordData, oldPassword: event.target.value })} required />
-            <Input label="New password" type="password" value={passwordData.newPassword} onChange={(event) => onPasswordChange({ ...passwordData, newPassword: event.target.value })} required />
-            <Input label="Confirm new password" type="password" value={passwordData.confirmPassword} onChange={(event) => onPasswordChange({ ...passwordData, confirmPassword: event.target.value })} required />
+            <Input label="Current password" type="password" className="max-w-md" value={passwordData.oldPassword} onChange={(event) => onPasswordChange({ ...passwordData, oldPassword: event.target.value })} required />
+            <Input label="New password" type="password" className="max-w-md" value={passwordData.newPassword} onChange={(event) => onPasswordChange({ ...passwordData, newPassword: event.target.value })} required />
+            <Input label="Confirm new password" type="password" className="max-w-md" value={passwordData.confirmPassword} onChange={(event) => onPasswordChange({ ...passwordData, confirmPassword: event.target.value })} required />
             <Button type="submit" isLoading={isSaving}>Reset password</Button>
           </form>
         </Card>

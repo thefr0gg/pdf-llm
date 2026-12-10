@@ -33,7 +33,7 @@ export function WelcomeClient() {
   return (
     <div className="flex gap-4">
       {isAuthenticated ? (
-        <Link to="/dashboard">
+        <Link to="/overview">
           <Button size="lg">Go to Dashboard</Button>
         </Link>
       ) : (

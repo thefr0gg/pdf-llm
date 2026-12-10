@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { LogOut, Settings, X } from "lucide-react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import type { Route } from "./+types/dashboard";
 import { Button, Card, Input, Loader } from "~/components/common";
 import { useAuthRequired } from "~/lib/hooks";
@@ -26,9 +26,15 @@ type Tab = "overview" | "documents" | "settings" | "users" | "model";
 export default function DashboardPage() {
   const { isAuthenticated, isChecking, user } = useAuthRequired();
   const navigate = useNavigate();
+  const location = useLocation();
   const isAdmin = user?.scopes.split(",").includes("admin") ?? false;
 
-  const [activeTab, setActiveTab] = useState<Tab>("documents");
+  const [activeTab, setActiveTab] = useState<Tab>(() => {
+    const segment = location.pathname.split("/")[1] as Tab | undefined;
+    return segment === "overview" || segment === "documents" || segment === "settings" || segment === "users" || segment === "model"
+      ? segment
+      : "documents";
+  });
   const [activeSettingsTab, setActiveSettingsTab] = useState<SettingsTab>("appearance");
   const [appearance, setAppearance] = useState<Appearance>(() => {
     if (typeof window === "undefined") return "system";
@@ -71,6 +77,27 @@ export default function DashboardPage() {
   }, [isChecking, isAuthenticated, navigate]);
 
   useEffect(() => {
+    const segments = location.pathname.split("/").filter(Boolean);
+    const tab = segments[0] as Tab | undefined;
+    if (tab === "overview" || tab === "documents" || tab === "settings" || tab === "users" || tab === "model") {
+      setActiveTab(tab);
+    } else {
+      setActiveTab("documents");
+    }
+
+    if (tab === "settings") {
+      const settingsTab = segments[1] as SettingsTab | undefined;
+      if (settingsTab === "appearance" || settingsTab === "password" || settingsTab === "devices") {
+        setActiveSettingsTab(settingsTab);
+      } else {
+        navigate("/settings/appearance", { replace: true });
+      }
+    } else if (location.pathname === "/" && isAuthenticated) {
+      navigate("/overview", { replace: true });
+    }
+  }, [location.pathname, isAuthenticated, navigate]);
+
+  useEffect(() => {
     if (!message && !error) {
       setToastVisible(false);
       return;
@@ -102,7 +129,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!user) return;
-    if (activeTab === "documents") {
+    if (activeTab === "overview" || activeTab === "documents") {
       PdfService.list().then(setDocuments).catch((cause) => setError(formatError(cause)));
     }
     if (activeTab === "users" && isAdmin) {
@@ -314,7 +341,7 @@ export default function DashboardPage() {
   };
 
   const tabs: Array<{ id: Tab; label: string }> = [
-    ...(isAdmin ? [{ id: "overview" as Tab, label: "Overview" }] : []),
+    { id: "overview", label: "Overview" },
     { id: "documents", label: "Documents" },
     ...(isAdmin ? [{ id: "users" as Tab, label: "Users" }] : []),
     ...(isAdmin ? [{ id: "model" as Tab, label: "Model" }] : []),
@@ -333,7 +360,7 @@ export default function DashboardPage() {
             <button
               key={tab.id}
               type="button"
-              onClick={() => { setActiveTab(tab.id); setMessage(null); setError(null); }}
+              onClick={() => { navigate(`/${tab.id}`); setMessage(null); setError(null); }}
               className={`w-full rounded-md px-3 py-2.5 text-left text-sm font-medium transition-colors ${
                 activeTab === tab.id
                   ? "bg-[#edf4ff] text-[#175cd3]"
@@ -361,7 +388,7 @@ export default function DashboardPage() {
         <header className="sticky top-0 z-10 hidden h-16 items-center justify-end border-b border-[#e7e9ed] bg-white px-8 lg:flex">
           <button
             type="button"
-            onClick={() => { setActiveTab("settings"); setMessage(null); setError(null); }}
+            onClick={() => { navigate("/settings/appearance"); setMessage(null); setError(null); }}
             className={`flex h-9 w-9 items-center justify-center rounded-md transition-colors ${activeTab === "settings" ? "bg-[#edf4ff] text-[#175cd3]" : "text-[#667085] hover:bg-[#f7f8fa] hover:text-[#344054]"}`}
             aria-label="Settings"
             title="Settings"
@@ -378,7 +405,7 @@ export default function DashboardPage() {
             <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => { setActiveTab("settings"); setMessage(null); setError(null); }}
+                onClick={() => { navigate("/settings/appearance"); setMessage(null); setError(null); }}
                 className={`flex h-9 w-9 items-center justify-center rounded-md ${activeTab === "settings" ? "bg-[#edf4ff] text-[#175cd3]" : "text-[#667085] hover:bg-[#f7f8fa]"}`}
                 aria-label="Settings"
                 title="Settings"
@@ -396,7 +423,7 @@ export default function DashboardPage() {
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => { setActiveTab(tab.id); setMessage(null); setError(null); }}
+                onClick={() => { navigate(`/${tab.id}`); setMessage(null); setError(null); }}
                 className={`shrink-0 rounded-md px-3 py-2 text-sm font-medium ${activeTab === tab.id ? "bg-[#edf4ff] text-[#175cd3]" : "text-[#667085]"}`}
               >
                 {tab.label}
@@ -533,7 +560,10 @@ export default function DashboardPage() {
               passwordData={passwordData}
               sessions={sessions}
               isSaving={isSaving}
-              onTabChange={setActiveSettingsTab}
+              onTabChange={(settingsTab) => {
+                setActiveSettingsTab(settingsTab);
+                navigate(`/settings/${settingsTab}`);
+              }}
               onAppearanceChange={setAppearance}
               onPasswordChange={setPasswordData}
               onChangePassword={changePassword}

@@ -36,7 +36,7 @@ export default function LoginPage() {
 
       try {
         await AuthService.login(values);
-        navigate("/dashboard");
+        navigate("/overview");
       } catch (error) {
         setServerError(formatError(error));
       }
