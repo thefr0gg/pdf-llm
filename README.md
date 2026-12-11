@@ -156,6 +156,36 @@ cd frontend
 npm run build
 ```
 
+## Docker image and deployment scripts
+
+Build backend and frontend images interactively:
+
+```powershell
+python scripts/build_images.py
+```
+
+The script prompts for an image registry prefix, tag, public backend URL, and
+whether to push the images. It writes `frontend/.env.local` before building so
+the public API URL is included in the frontend bundle.
+
+Configure and deploy the complete Compose stack interactively:
+
+```powershell
+python scripts/deploy.py
+```
+
+The deployment script prompts for database credentials, host ports, llama.cpp
+settings, CORS origins, JWT/bootstrap settings, and image names. It writes `.env`
+and `frontend/.env.local`, then runs `docker compose up -d --build`.
+
+For automation, use `--no-prompt` or pass `--no-build` to deploy without rebuilding:
+
+```powershell
+python scripts/build_images.py --no-prompt --push
+python scripts/deploy.py --no-prompt
+python scripts/deploy.py --no-build
+```
+
 ## Troubleshooting
 
 - If the backend cannot reach PostgreSQL, verify `DB_HOST`, `DB_PORT`, `DB_USER`, and `DB_PASSWORD`.

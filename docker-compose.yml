@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:16-alpine
+    image: ${POSTGRES_IMAGE:-postgres:16-alpine}
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER:-webapp}
@@ -14,28 +14,29 @@ services:
       timeout: 5s
       retries: 10
     ports:
-      - "5432:5432"
+      - "${DB_EXTERNAL_PORT:-5432}:5432"
 
   llama:
-    image: ghcr.io/ggerganov/llama.cpp:server
+    image: ${LLAMA_IMAGE:-ghcr.io/ggerganov/llama.cpp:server}
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "${LLAMA_EXTERNAL_PORT:-8080}:8080"
     volumes:
       - ./models/gguf:/models:ro
     command:
       - --model
-      - /models/qwen3.5-4b-q4_k_m.gguf
+      - ${LLAMA_MODEL_PATH_IN_CONTAINER:-/models/qwen3.5-4b-q4_k_m.gguf}
       - --host
       - 0.0.0.0
       - --port
-      - "8080"
+      - ${LLAMA_PORT:-8080}
       - --ctx-size
-      - "8192"
+      - ${LLAMA_CTX_SIZE:-8192}
       - --n-gpu-layers
-      - "0"
+      - ${LLAMA_N_GPU_LAYERS:-0}
 
   backend:
+    image: ${BACKEND_IMAGE:-pdf-llm-backend:latest}
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -51,7 +52,7 @@ services:
       llama:
         condition: service_started
     ports:
-      - "8000:8000"
+      - "${BACKEND_EXTERNAL_PORT:-8000}:8000"
     volumes:
       - ./backend/backend:/app/backend
       - ./models:/app/models:ro
@@ -72,6 +73,7 @@ services:
       ]
 
   frontend:
+    image: ${FRONTEND_IMAGE:-pdf-llm-frontend:latest}
     build:
       context: ./frontend
       dockerfile: Dockerfile
@@ -81,7 +83,7 @@ services:
     depends_on:
       - backend
     ports:
-      - "3000:3000"
+      - "${FRONTEND_EXTERNAL_PORT:-3000}:3000"
 
 volumes:
   pgdata:
