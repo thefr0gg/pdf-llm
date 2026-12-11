@@ -21,7 +21,7 @@ export function Button({
   ...props
 }: ButtonProps) {
   const baseStyles =
-    "font-medium rounded-lg cursor-pointer transition-all duration-200 ease-out inline-flex items-center justify-center shadow-sm hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:shadow-sm disabled:pointer-events-none disabled:translate-y-0 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b1a7a6] focus-visible:ring-offset-2";
+    "font-medium rounded-lg cursor-pointer transition-colors duration-150 ease-out inline-flex items-center justify-center shadow-sm disabled:pointer-events-none disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b1a7a6] focus-visible:ring-offset-2";
 
   const variantStyles = {
     primary: "bg-primary-600 text-[#161a1d] hover:bg-primary-700 disabled:bg-[#d3d3d3]",

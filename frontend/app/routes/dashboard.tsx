@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LogOut, Settings, X } from "lucide-react";
+import { LogOut, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import type { Route } from "./+types/dashboard";
 import { Button, Card, Input, Loader } from "~/components/common";
@@ -46,6 +46,8 @@ export default function DashboardPage() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [showCreateAccount, setShowCreateAccount] = useState(false);
   const [showLogoutConfirmation, setShowLogoutConfirmation] = useState(false);
+  const [sessionToRevoke, setSessionToRevoke] = useState<string | null>(null);
+  const [showRevokeAllConfirmation, setShowRevokeAllConfirmation] = useState(false);
   const [editingAccount, setEditingAccount] = useState<EditingAccount | null>(null);
   const [documents, setDocuments] = useState<UploadedPdf[]>([]);
   const [users, setUsers] = useState<UserListResponse | null>(null);
@@ -376,30 +378,28 @@ export default function DashboardPage() {
           ))}
         </nav>
 
-        <div className="absolute bottom-5 left-4 right-4 border-t border-[#e7e9ed] pt-4">
-          <div className="mb-3 px-2">
-            <p className="truncate text-sm font-medium text-[#344054]">{[user.first_name, user.family_name].filter(Boolean).join(" ") || user.matricule}</p>
-            <p className="mt-0.5 text-xs text-[#98a2b3]">{isAdmin ? <Bilingual fr="Administrateur" en="Administrator" /> : <Bilingual fr="Utilisateur" en="User" />}</p>
-          </div>
-          <button type="button" onClick={() => setShowLogoutConfirmation(true)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-[#b42318] hover:bg-[#fee4e2]">
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            <Bilingual fr="Se déconnecter" en="Sign out" />
+        <div className="absolute bottom-5 left-4 right-4">
+          <button
+            type="button"
+            onClick={() => { navigate("/settings/appearance"); setMessage(null); setError(null); }}
+            className={`mb-1 w-full rounded-md px-3 py-2 text-left text-sm font-medium cursor-pointer transition-colors ${activeTab === "settings" ? "bg-[#edf4ff] text-[#175cd3]" : "text-[#667085] hover:bg-[#f7f8fa] hover:text-[#344054]"}`}
+          >
+            <Bilingual fr="Paramètres" en="Settings" />
           </button>
+          <div className="border-t border-[#e7e9ed] pt-4">
+            <div className="mb-3 px-2">
+              <p className="truncate text-sm font-medium text-[#344054]">{[user.first_name, user.family_name].filter(Boolean).join(" ") || user.matricule}</p>
+              <p className="mt-0.5 text-xs text-[#98a2b3]">{isAdmin ? <Bilingual fr="Administrateur" en="Administrator" /> : <Bilingual fr="Utilisateur" en="User" />}</p>
+            </div>
+            <button type="button" onClick={() => setShowLogoutConfirmation(true)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-[#b42318] hover:bg-[#fee4e2]">
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <Bilingual fr="Se déconnecter" en="Sign out" />
+            </button>
+          </div>
         </div>
       </aside>
 
       <main className="min-h-screen lg:ml-[248px]">
-        <header className="sticky top-0 z-10 hidden h-16 items-center justify-end border-b border-[#b3b5b7] bg-[#f5f3f4] px-8 lg:flex">
-          <button
-            type="button"
-            onClick={() => { navigate("/settings/appearance"); setMessage(null); setError(null); }}
-            className={`flex h-9 w-9 items-center justify-center rounded-md transition-colors ${activeTab === "settings" ? "bg-[#edf4ff] text-[#175cd3]" : "text-[#667085] hover:bg-[#f7f8fa] hover:text-[#344054]"}`}
-            aria-label="Paramètres"
-            title="Paramètres"
-          >
-            <Settings className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </header>
         <header className="sticky top-0 z-10 border-b border-[#b3b5b7] bg-[#f5f3f4] px-4 py-3 lg:hidden">
           <div className="flex items-center justify-between">
             <div className="flex items-center">
@@ -407,15 +407,6 @@ export default function DashboardPage() {
               <span className="ml-2 text-sm font-semibold">PDF Workspace</span>
             </div>
             <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => { navigate("/settings/appearance"); setMessage(null); setError(null); }}
-                className={`flex h-9 w-9 items-center justify-center rounded-md ${activeTab === "settings" ? "bg-[#edf4ff] text-[#175cd3]" : "text-[#667085] hover:bg-[#f7f8fa]"}`}
-                aria-label="Paramètres"
-                title="Paramètres"
-              >
-                <Settings className="h-5 w-5" aria-hidden="true" />
-              </button>
               <button type="button" onClick={() => setShowLogoutConfirmation(true)} className="flex items-center gap-1 text-sm font-medium text-[#b42318]">
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 <Bilingual fr="Se déconnecter" en="Sign out" />
@@ -531,9 +522,9 @@ export default function DashboardPage() {
                         <p className="mt-1 text-xs text-[#98a2b3]">{Math.max(1, Math.round(pdf.size_bytes / 1024))} KB</p>
                       </div>
                       <div className="flex shrink-0 gap-2">
-                        <Button size="sm" variant="secondary" onClick={() => extractPdf(pdf)} isLoading={isExtracting === pdf.id}><Bilingual fr="Extraire" en="Extract" /></Button>
-                        <Button size="sm" variant="secondary" onClick={() => PdfService.download(pdf).catch((cause) => setError(formatError(cause)))}><Bilingual fr="Télécharger" en="Download" /></Button>
-                        <Button size="sm" variant="danger" onClick={() => removePdf(pdf.id)}><Bilingual fr="Supprimer" en="Delete" /></Button>
+                        <Button size="sm" variant="secondary" className="hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none" onClick={() => extractPdf(pdf)} isLoading={isExtracting === pdf.id}><Bilingual fr="Extraire" en="Extract" /></Button>
+                        <Button size="sm" variant="secondary" className="hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none" onClick={() => PdfService.download(pdf).catch((cause) => setError(formatError(cause)))}><Bilingual fr="Télécharger" en="Download" /></Button>
+                        <Button size="sm" variant="danger" className="hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none" onClick={() => removePdf(pdf.id)}><Bilingual fr="Supprimer" en="Delete" /></Button>
                       </div>
                     </div>
                   ))}
@@ -556,8 +547,8 @@ export default function DashboardPage() {
               onAppearanceChange={setAppearance}
               onPasswordChange={setPasswordData}
               onChangePassword={changePassword}
-              onRevokeSession={revokeSession}
-              onRevokeAllSessions={revokeAllSessions}
+              onRevokeSession={setSessionToRevoke}
+              onRevokeAllSessions={() => setShowRevokeAllConfirmation(true)}
             />
           )}
 
@@ -614,6 +605,77 @@ export default function DashboardPage() {
           )}
         </div>
       </main>
+
+      {sessionToRevoke && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-[#101828]/50 p-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSessionToRevoke(null);
+          }}
+        >
+          <div role="dialog" aria-modal="true" aria-labelledby="revoke-session-title" className="w-full max-w-sm rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="revoke-session-title" className="text-base font-semibold text-[#202939]"><Bilingual fr="Supprimer la session" en="Delete session" /></h2>
+                <p className="mt-2 text-sm text-[#667085]"><Bilingual fr="Voulez-vous vraiment supprimer cette session ? L'appareil devra se reconnecter." en="Are you sure you want to delete this session? The device will need to sign in again." /></p>
+              </div>
+              <button type="button" onClick={() => setSessionToRevoke(null)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#f7f8fa]" aria-label="Fermer" title="Fermer">
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="mt-6 flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setSessionToRevoke(null)}><Bilingual fr="Annuler" en="Cancel" /></Button>
+              <Button
+                type="button"
+                variant="danger"
+                onClick={() => {
+                  const tokenId = sessionToRevoke;
+                  setSessionToRevoke(null);
+                  if (tokenId) void revokeSession(tokenId);
+                }}
+              >
+                <Bilingual fr="Supprimer" en="Delete" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showRevokeAllConfirmation && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-[#101828]/50 p-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setShowRevokeAllConfirmation(false);
+          }}
+        >
+          <div role="dialog" aria-modal="true" aria-labelledby="revoke-all-title" className="w-full max-w-sm rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="revoke-all-title" className="text-base font-semibold text-[#202939]"><Bilingual fr="Supprimer toutes les sessions" en="Delete all sessions" /></h2>
+                <p className="mt-2 text-sm text-[#667085]"><Bilingual fr="Voulez-vous vraiment supprimer toutes les sessions actives ? Vous devrez vous reconnecter." en="Are you sure you want to delete all active sessions? You will need to sign in again." /></p>
+              </div>
+              <button type="button" onClick={() => setShowRevokeAllConfirmation(false)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#f7f8fa]" aria-label="Fermer" title="Fermer">
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="mt-6 flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setShowRevokeAllConfirmation(false)}><Bilingual fr="Annuler" en="Cancel" /></Button>
+              <Button
+                type="button"
+                variant="danger"
+                onClick={() => {
+                  setShowRevokeAllConfirmation(false);
+                  void revokeAllSessions();
+                }}
+              >
+                <Bilingual fr="Supprimer tout" en="Delete all" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showLogoutConfirmation && (
         <div
