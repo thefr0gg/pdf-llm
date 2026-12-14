@@ -2,7 +2,7 @@
 # Build context: repo root (needs root pyproject.toml/poetry.lock)
 FROM python:3.12-slim AS builder
 
-RUN pip install --no-cache-dir poetry==1.8.3
+RUN pip install --no-cache-dir poetry==2.2.1
 
 WORKDIR /app
 
@@ -16,7 +16,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 
 RUN --mount=type=cache,target=/root/.cache/pip \
     poetry config virtualenvs.in-project true \
-    && poetry install --only main --no-root --no-interaction --no-ansi
+    && poetry install --no-root --no-interaction --no-ansi
 
 FROM python:3.12-slim
 

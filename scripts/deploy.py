@@ -44,6 +44,7 @@ def main() -> None:
         frontend_external_port = "3000"
         llama_external_port = "8080"
         llama_model = "/models/qwen3.5-4b-q4_k_m.gguf"
+        llama_image = "ghcr.io/ggml-org/llama.cpp:server"
         llama_ctx = "8192"
         llama_gpu_layers = "0"
         public_backend_url = "http://localhost:8000"
@@ -65,6 +66,10 @@ def main() -> None:
         llama_model = prompt(
             "llama.cpp model path in container",
             "/models/qwen3.5-4b-q4_k_m.gguf",
+        )
+        llama_image = prompt(
+            "llama.cpp Docker image",
+            "ghcr.io/ggml-org/llama.cpp:server",
         )
         llama_ctx = prompt("llama.cpp context size", "8192")
         llama_gpu_layers = prompt("llama.cpp GPU layers (0 for CPU)", "0")
@@ -118,6 +123,7 @@ def main() -> None:
         "LLM_TIMEOUT_SECONDS=120",
         f"LLAMA_EXTERNAL_PORT={llama_external_port}",
         "LLAMA_PORT=8080",
+        f"LLAMA_IMAGE={llama_image}",
         f"LLAMA_MODEL_PATH_IN_CONTAINER={llama_model}",
         f"LLAMA_CTX_SIZE={llama_ctx}",
         f"LLAMA_N_GPU_LAYERS={llama_gpu_layers}",

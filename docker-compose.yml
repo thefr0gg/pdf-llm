@@ -17,7 +17,7 @@ services:
       - "${DB_EXTERNAL_PORT:-5432}:5432"
 
   llama:
-    image: ${LLAMA_IMAGE:-ghcr.io/ggerganov/llama.cpp:server}
+    image: ${LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:server}
     restart: unless-stopped
     ports:
       - "${LLAMA_EXTERNAL_PORT:-8080}:8080"
