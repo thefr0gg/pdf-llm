@@ -24,6 +24,15 @@ export function meta({}: Route.MetaArgs) {
 
 type Tab = "overview" | "documents" | "settings" | "users" | "model";
 
+const OCR_LANGUAGES = [
+  { code: "en", label: <Bilingual fr="Anglais" en="English" /> },
+  { code: "fr", label: <Bilingual fr="Français" en="French" /> },
+  { code: "ch", label: <Bilingual fr="Chinois simplifié" en="Chinese (Simplified)" /> },
+  { code: "german", label: <Bilingual fr="Allemand" en="German" /> },
+  { code: "korean", label: <Bilingual fr="Coréen" en="Korean" /> },
+  { code: "japanese", label: <Bilingual fr="Japonais" en="Japanese" /> },
+];
+
 export default function DashboardPage() {
   const { isAuthenticated, isChecking, user } = useAuthRequired();
   const navigate = useNavigate();
@@ -63,8 +72,10 @@ export default function DashboardPage() {
     model_path: "",
     model_name: "qwen3.5-4b",
     max_memory_mb: 8192,
+    ocr_language: "en",
   });
   const [isSavingModel, setIsSavingModel] = useState(false);
+  const [customOcrLanguage, setCustomOcrLanguage] = useState("");
   const [createData, setCreateData] = useState<CreateUserRequest & { confirmPassword: string }>({
     matricule: "",
     first_name: "",
@@ -583,6 +594,63 @@ export default function DashboardPage() {
                   onChange={(event) => setLlmConfig((current) => ({ ...current, max_memory_mb: Number(event.target.value) }))}
                   required
                 />
+                <div className="mt-4">
+                  <label className="block text-sm font-medium text-[#62686c] mb-2">
+                    <Bilingual fr="Langue OCR" en="OCR language" />
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {[
+                      { code: "en", label: <Bilingual fr="Anglais" en="English" /> },
+                      { code: "fr", label: <Bilingual fr="Français" en="French" /> },
+                      { code: "ch", label: <Bilingual fr="Chinois simplifié" en="Chinese (Simplified)" /> },
+                      { code: "german", label: <Bilingual fr="Allemand" en="German" /> },
+                      { code: "korean", label: <Bilingual fr="Coréen" en="Korean" /> },
+                      { code: "japanese", label: <Bilingual fr="Japonais" en="Japanese" /> },
+                    ].map((lang) => (
+                      <button
+                        key={lang.code}
+                        type="button"
+                        role="radio"
+                        aria-checked={llmConfig.ocr_language === lang.code}
+                        onClick={() => setLlmConfig((current) => ({ ...current, ocr_language: lang.code }))}
+                        className={`cursor-pointer rounded-lg border px-3 py-2 text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm ${llmConfig.ocr_language === lang.code ? "bg-[#edf4ff] border-[#175cd3] text-[#175cd3]" : "border-[#bfc0c1] text-[#62686c] hover:border-[#a7aaac] hover:bg-[#f7f8fa] hover:text-[#344054]"}`}
+                      >
+                        {lang.label}
+                      </button>
+                    ))}
+                    <div className="flex items-center">
+                      <Input
+                        label={<Bilingual fr="Code personnalisé" en="Custom code" />}
+                        type="text"
+                        maxLength={10}
+                        value={customOcrLanguage}
+                        onChange={(event) => setCustomOcrLanguage(event.target.value)}
+                        placeholder="e.g. ara"
+                        className="max-w-xs"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          const code = customOcrLanguage.trim().toLowerCase();
+                          if (code && !OCR_LANGUAGES.some((l) => l.code === code)) {
+                            setLlmConfig((current) => ({ ...current, ocr_language: code }));
+                            setCustomOcrLanguage("");
+                          }
+                        }}
+                        disabled={!customOcrLanguage.trim()}
+                      >
+                        <Bilingual fr="Ajouter" en="Add" />
+                      </Button>
+                    </div>
+                  </div>
+                  {customOcrLanguage && (
+                    <p className="mt-1 text-xs text-[#98a2b3]">
+                      <Bilingual fr="Le code sera utilisé par PaddleOCR." en="Code will be used by PaddleOCR." />
+                    </p>
+                  )}
+                </div>
                 <Button type="submit" isLoading={isSavingModel}><Bilingual fr="Enregistrer la configuration du modèle" en="Save model configuration" /></Button>
               </form>
             </Card>

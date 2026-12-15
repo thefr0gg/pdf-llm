@@ -27,6 +27,7 @@ export interface LLMConfig {
   model_path: string;
   model_name: string;
   max_memory_mb: number;
+  ocr_language: string;
 }
 
 export interface UserListResponse {

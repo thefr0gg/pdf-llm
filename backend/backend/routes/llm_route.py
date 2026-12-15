@@ -164,6 +164,7 @@ async def update_model_config(
             payload.model_path,
             payload.model_name,
             payload.max_memory_mb,
+            payload.ocr_language,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

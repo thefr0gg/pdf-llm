@@ -117,14 +117,16 @@ async def extract_pdf_data(
         raise HTTPException(status_code=422, detail=f"Could not read PDF: {exc}") from exc
 
     ocr_started = time.perf_counter()
-    logger.info("PDF OCR started: pdf_id=%s language=%s pages=%d", pdf_id, settings.pdf_ocr_language, page_count)
-    logger.debug("OCR input: pdf_id=%s path=%s page_numbers=%s language=%s", pdf_id, str(path), list(range(page_count)), settings.pdf_ocr_language)
+    llm_config = get_llm_config()
+    ocr_language = llm_config["ocr_language"]
+    logger.info("PDF OCR started: pdf_id=%s language=%s pages=%d", pdf_id, ocr_language, page_count)
+    logger.debug("OCR input: pdf_id=%s path=%s page_numbers=%s language=%s", pdf_id, str(path), list(range(page_count)), ocr_language)
     try:
         ocr_text = await run_in_threadpool(
             recognize_pdf_pages,
             path,
             list(range(page_count)),
-            language=settings.pdf_ocr_language,
+            language=ocr_language,
         )
     except Exception as exc:
         logger.error("PDF OCR failed: pdf_id=%s error=%s", pdf_id, exc, exc_info=True)
