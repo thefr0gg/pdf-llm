@@ -91,6 +91,17 @@ export default function DashboardPage() {
   }, [isChecking, isAuthenticated, navigate]);
 
   useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (isExtracting) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [isExtracting]);
+
+  useEffect(() => {
     const segments = location.pathname.split("/").filter(Boolean);
     const tab = segments[0] as Tab | undefined;
     if (tab === "overview" || tab === "documents" || tab === "settings" || tab === "users" || tab === "model") {
@@ -377,12 +388,13 @@ export default function DashboardPage() {
             <button
               key={tab.id}
               type="button"
+              disabled={!!isExtracting}
               onClick={() => { navigate(`/${tab.id}`); setMessage(null); setError(null); }}
               className={`w-full rounded-md px-3 py-2.5 text-left text-sm font-medium cursor-pointer transition-all duration-200 hover:translate-x-0.5 hover:shadow-sm ${
                 activeTab === tab.id
                   ? "bg-[#edf4ff] text-[#175cd3]"
                   : "text-[#667085] hover:bg-[#f7f8fa] hover:text-[#344054]"
-              }`}
+              }} ${isExtracting ? "opacity-50 cursor-not-allowed" : ""}`}
             >
               {tab.label}
             </button>
@@ -429,8 +441,9 @@ export default function DashboardPage() {
               <button
                 key={tab.id}
                 type="button"
+                disabled={!!isExtracting}
                 onClick={() => { navigate(`/${tab.id}`); setMessage(null); setError(null); }}
-                className={`shrink-0 rounded-md px-3 py-2 text-sm font-medium ${activeTab === tab.id ? "bg-[#edf4ff] text-[#175cd3]" : "text-[#667085]"}`}
+                className={`shrink-0 rounded-md px-3 py-2 text-sm font-medium ${activeTab === tab.id ? "bg-[#edf4ff] text-[#175cd3]" : "text-[#667085]"}} ${isExtracting ? "opacity-50 cursor-not-allowed" : ""}`}
               >
                 {tab.label}
               </button>
@@ -515,7 +528,7 @@ export default function DashboardPage() {
                     <button type="button" className="text-xs font-medium text-[#667085]" onClick={() => setExtraction(null)}><Bilingual fr="Fermer" en="Close" /></button>
                   </div>
                   <p className="mt-2 text-xs text-[#98a2b3]">{extraction.page_count} pages</p>
-                  <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{extraction.analysis}</pre>
+                  <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{extraction.extracted_text}</pre>
                 </div>
               )}
 
