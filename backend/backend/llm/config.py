@@ -18,7 +18,7 @@ def get_llm_config() -> dict:
                     "model_path": str(data.get("model_path", settings.llm_model_path)),
                     "model_name": str(data.get("model_name", settings.llm_model_name)),
                     "max_memory_mb": int(data.get("max_memory_mb", settings.llm_max_memory_mb)),
-                    "ocr_language": str(data.get("ocr_language", "en")),
+                    "ocr_language": str(data.get("ocr_language", "fr")),
                 }
         except (OSError, json.JSONDecodeError, ValueError, TypeError):
             pass
@@ -27,7 +27,7 @@ def get_llm_config() -> dict:
         "model_path": settings.llm_model_path,
         "model_name": settings.llm_model_name,
         "max_memory_mb": settings.llm_max_memory_mb,
-        "ocr_language": "en",
+        "ocr_language": "fr",
     }
 
 
@@ -35,7 +35,7 @@ def set_llm_config(
     model_path: str,
     model_name: str,
     max_memory_mb: int,
-    ocr_language: str = "en",
+    ocr_language: str = "fr",
 ) -> dict:
     model_path = model_path.strip()
     model_name = model_name.strip()

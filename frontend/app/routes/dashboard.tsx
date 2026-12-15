@@ -25,8 +25,8 @@ export function meta({}: Route.MetaArgs) {
 type Tab = "overview" | "documents" | "settings" | "users" | "model";
 
 const OCR_LANGUAGES = [
-  { code: "en", label: <Bilingual fr="Anglais" en="English" /> },
   { code: "fr", label: <Bilingual fr="Français" en="French" /> },
+  { code: "en", label: <Bilingual fr="Anglais" en="English" /> },
   { code: "ch", label: <Bilingual fr="Chinois simplifié" en="Chinese (Simplified)" /> },
   { code: "german", label: <Bilingual fr="Allemand" en="German" /> },
   { code: "korean", label: <Bilingual fr="Coréen" en="Korean" /> },
@@ -72,7 +72,7 @@ export default function DashboardPage() {
     model_path: "",
     model_name: "qwen3.5-4b",
     max_memory_mb: 8192,
-    ocr_language: "en",
+    ocr_language: "fr",
   });
   const [isSavingModel, setIsSavingModel] = useState(false);
   const [customOcrLanguage, setCustomOcrLanguage] = useState("");

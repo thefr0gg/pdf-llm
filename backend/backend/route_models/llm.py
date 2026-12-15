@@ -21,7 +21,7 @@ class LLMConfigRequest(BaseModel):
     model_path: str = Field(min_length=1, max_length=1024)
     model_name: str = Field(min_length=1, max_length=255)
     max_memory_mb: int = Field(default=8192, ge=256, le=1048576)
-    ocr_language: str = Field(default="en", min_length=2, max_length=10)
+    ocr_language: str = Field(default="fr", min_length=2, max_length=10)
 
 
 class CompletionRequest(BaseModel):
