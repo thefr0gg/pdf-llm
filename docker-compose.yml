@@ -22,14 +22,14 @@ services:
     ports:
       - "${LLAMA_EXTERNAL_PORT:-8080}:8080"
     volumes:
-      - ./models/gguf:/models:ro
+      - ./models/gguf:/models
     command:
       - --model
       - ${LLAMA_MODEL_PATH_IN_CONTAINER:-/models/qwen3.5-4b-q4_k_m.gguf}
       - --host
       - 0.0.0.0
       - --port
-      - ${LLAMA_PORT:-8080}
+      - "8080"
       - --ctx-size
       - ${LLAMA_CTX_SIZE:-8192}
       - --n-gpu-layers
@@ -46,6 +46,9 @@ services:
     environment:
       DB_HOST: db
       DB_PORT: 5432
+      LLM_BASE_URL: http://llama:8080/v1
+      LLM_MODELS_DIR: /models
+      LLM_MODEL_UPLOAD_MAX_GB: ${LLM_MODEL_UPLOAD_MAX_GB:-24}
     depends_on:
       db:
         condition: service_healthy
@@ -56,6 +59,7 @@ services:
     volumes:
       - ./backend/backend:/app/backend
       - ./models:/app/models:ro
+      - ./models/gguf:/models
       - llm_data:/app/data
       - pdf_uploads:/app/data/pdfs
       - paddleocr_cache:/root/.paddlex

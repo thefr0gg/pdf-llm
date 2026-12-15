@@ -94,6 +94,19 @@ api = FastAPI(
     lifespan=lifespan
 )
 
+# CORS
+api.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        origin.strip()
+        for origin in settings.cors_origins.split(",")
+        if origin.strip()
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 
 @api.middleware("http")
 async def log_http_requests(request, call_next):
@@ -133,15 +146,6 @@ async def log_http_requests(request, call_next):
     )
     return response
 
-
-# CORS
-api.add_middleware(
-    CORSMiddleware,
-    allow_origins=[settings.cors_origins],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 for router in routes:
     api.include_router(router)

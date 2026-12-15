@@ -2,7 +2,8 @@
  * Common UI Components
  */
 
-import { useId } from "react";
+import { useId, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { cn } from "../lib/utils";
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -83,9 +84,11 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   error?: string;
 }
 
-export function Input({ label, error, className, id, ...props }: InputProps) {
+export function Input({ label, error, className, id, type, ...props }: InputProps) {
   const generatedId = useId();
   const inputId = id || generatedId;
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  const isPassword = type === "password";
 
   return (
     <div className="w-full">
@@ -97,15 +100,32 @@ export function Input({ label, error, className, id, ...props }: InputProps) {
           {label}
         </label>
       )}
-      <input
-        id={inputId}
-        className={cn(
-          "w-full px-3 py-2 border border-[#bfc0c1] bg-[#f5f3f4] text-[#161a1d] rounded-lg transition-all duration-200 hover:border-[#a7aaac] hover:shadow-sm focus:outline-none focus:border-[#b1a7a6] focus:ring-2 focus:ring-[#b1a7a6]/30",
-          error && "border-red-500 focus:ring-red-500",
-          className
+      <div className={isPassword ? "relative" : undefined}>
+        <input
+          id={inputId}
+          type={isPassword && isPasswordVisible ? "text" : type}
+          className={cn(
+            "w-full px-3 py-2 border border-[#bfc0c1] bg-[#f5f3f4] text-[#161a1d] rounded-lg transition-all duration-200 hover:border-[#a7aaac] hover:shadow-sm focus:outline-none focus:border-[#b1a7a6] focus:ring-2 focus:ring-[#b1a7a6]/30",
+            isPassword && "pr-10",
+            error && "border-red-500 focus:ring-red-500",
+            className
+          )}
+          {...props}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            aria-label={isPasswordVisible ? "Hide password" : "Show password"}
+            aria-pressed={isPasswordVisible}
+            onClick={() => setIsPasswordVisible((visible) => !visible)}
+            className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md border-0 bg-transparent p-0 text-[#62686c] hover:bg-transparent hover:text-[#161a1d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b1a7a6]"
+          >
+            {isPasswordVisible
+              ? <EyeOff className="h-4 w-4" aria-hidden="true" />
+              : <Eye className="h-4 w-4" aria-hidden="true" />}
+          </button>
         )}
-        {...props}
-      />
+      </div>
       {error && <p className="text-red-500 text-sm mt-1">{error}</p>}
     </div>
   );

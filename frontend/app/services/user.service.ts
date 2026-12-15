@@ -35,6 +35,20 @@ export interface HfTokenResponse {
   hf_token: string;
 }
 
+export interface InstalledModelsResponse {
+  models: string[];
+}
+
+export interface UploadedModelFile {
+  filename: string;
+  path: string;
+  size_bytes: number;
+}
+
+export interface UploadedModelsResponse {
+  files: UploadedModelFile[];
+}
+
 export interface UserListResponse {
   items: User[];
   total: number;
@@ -67,6 +81,14 @@ export class UserService {
 
   static async updateLLMConfig(data: LLMConfig): Promise<LLMConfig> {
     return apiClient.put<LLMConfig>(API_ENDPOINTS.LLM.CONFIG, data);
+  }
+
+  static async getInstalledModels(): Promise<InstalledModelsResponse> {
+    return apiClient.get<InstalledModelsResponse>(API_ENDPOINTS.LLM.INSTALLED_MODELS);
+  }
+
+  static async uploadModelFiles(files: File[]): Promise<UploadedModelsResponse> {
+    return apiClient.uploadFiles<UploadedModelsResponse>(API_ENDPOINTS.LLM.MODEL_FILES, files);
   }
 
   static async getHfToken(): Promise<HfTokenResponse> {

@@ -3,8 +3,6 @@
 import json
 import os
 import time
-from contextlib import redirect_stderr
-from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
@@ -39,9 +37,7 @@ def _get_ocr_pipeline(language: str) -> Any:
 
             logger.info("PaddleOCR initialization started: language=%s", language)
             initialized = time.perf_counter()
-            # Suppress oneDNN / PaddlePaddle C++ stderr noise during model load.
-            devnull = StringIO()
-            with redirect_stderr(devnull):
+            try:
                 _ocr_pipeline = PaddleOCR(
                     lang=language,
                     device="cpu",
@@ -50,8 +46,15 @@ def _get_ocr_pipeline(language: str) -> Any:
                     use_doc_unwarping=False,
                     use_textline_orientation=False,
                 )
+            except Exception:
+                logger.exception("PaddleOCR initialization failed: language=%s", language)
+                raise
             _ocr_language = language
-            logger.info("PaddleOCR initialization completed: language=%s elapsed=%.2fs", language, time.perf_counter() - initialized)
+            logger.info(
+                "PaddleOCR initialization completed: language=%s elapsed=%.2fs",
+                language,
+                time.perf_counter() - initialized,
+            )
 
         return _ocr_pipeline
 

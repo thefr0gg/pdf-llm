@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { LogOut, X, Eye, Home, File, Users, Server, Settings } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { LogOut, X, Eye, EyeOff, ArrowLeft, History, RefreshCw, Home, File, Users, Server, Settings } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import type { Route } from "./+types/dashboard";
 import { Button, Card, Input, Loader } from "~/components/common";
@@ -9,7 +9,7 @@ import { useAuthRequired } from "~/lib/hooks";
 import { formatError } from "~/lib/utils";
 import { AuthService, type Session } from "~/services/auth.service";
 import { PdfService, type PdfExtractionResponse, type UploadedPdf } from "~/services/pdf.service";
-import { UserService, type CreateUserRequest, type HfTokenResponse, type LLMConfig, type UserListResponse } from "~/services/user.service";
+import { UserService, type CreateUserRequest, type HfTokenResponse, type LLMConfig, type UploadedModelFile, type UserListResponse } from "~/services/user.service";
 import { SettingsPanel, type Appearance, type SettingsTab } from "~/components/dashboard/settings-panel";
 import { UsersPanel, type EditingAccount } from "~/components/dashboard/users-panel";
 import { Toast } from "~/components/toast";
@@ -73,8 +73,16 @@ export default function DashboardPage() {
     model_name: "qwen3.5-4b",
     max_memory_mb: 8192,
     ocr_language: "fr",
+    extraction_prompt: "",
   });
   const [isSavingModel, setIsSavingModel] = useState(false);
+  const [installedModelIds, setInstalledModelIds] = useState<string[]>([]);
+  const [isLoadingModelIds, setIsLoadingModelIds] = useState(false);
+  const [modelIdsError, setModelIdsError] = useState<string | null>(null);
+  const [selectedModelFiles, setSelectedModelFiles] = useState<File[]>([]);
+  const [uploadedModelFiles, setUploadedModelFiles] = useState<UploadedModelFile[]>([]);
+  const [isUploadingModelFiles, setIsUploadingModelFiles] = useState(false);
+  const modelFilesInputRef = useRef<HTMLInputElement>(null);
   const [customOcrLanguage, setCustomOcrLanguage] = useState("");
   const [hfToken, setHfToken] = useState("");
   const [hfTokenVisible, setHfTokenVisible] = useState(false);
@@ -91,6 +99,36 @@ export default function DashboardPage() {
     is_active: true,
     is_admin: false,
   });
+
+  const refreshInstalledModelIds = async () => {
+    setIsLoadingModelIds(true);
+    setModelIdsError(null);
+    try {
+      const result = await UserService.getInstalledModels();
+      setInstalledModelIds(result.models);
+    } catch (cause) {
+      setModelIdsError(formatError(cause));
+    } finally {
+      setIsLoadingModelIds(false);
+    }
+  };
+
+  const uploadModelFiles = async () => {
+    setIsUploadingModelFiles(true);
+    setMessage(null);
+    setError(null);
+    try {
+      const result = await UserService.uploadModelFiles(selectedModelFiles);
+      setUploadedModelFiles(result.files);
+      setSelectedModelFiles([]);
+      if (modelFilesInputRef.current) modelFilesInputRef.current.value = "";
+      setMessage("GGUF model files uploaded. Restart llama.cpp to activate them.");
+    } catch (cause) {
+      setError(formatError(cause));
+    } finally {
+      setIsUploadingModelFiles(false);
+    }
+  };
 
   useEffect(() => {
     if (!isChecking && !isAuthenticated) navigate("/login");
@@ -167,12 +205,15 @@ export default function DashboardPage() {
       UserService.getUsers(50, 0).then(setUsers).catch((cause) => setError(formatError(cause)));
     }
     if (activeTab === "model" && isAdmin) {
-      UserService.getLLMConfig().then(setLlmConfig).catch((cause) => setError(formatError(cause)));
+      UserService.getLLMConfig().then((config) => {
+        setLlmConfig(config);
+        setExtractionPrompt(config.extraction_prompt);
+      }).catch((cause) => setError(formatError(cause)));
+      void refreshInstalledModelIds();
       UserService.getHfToken().then((result) => {
         setHfToken(result.hf_token);
         setHfTokenInput(result.hf_token);
       }).catch((cause) => setError(formatError(cause)));
-      setExtractionPrompt(llmConfig.extraction_prompt);
     }
     if (activeTab === "settings") {
       AuthService.getSessions().then((result) => setSessions(result.items)).catch((cause) => setError(formatError(cause)));
@@ -267,7 +308,7 @@ export default function DashboardPage() {
     setMessage(null);
     setError(null);
     try {
-      const saved = await UserService.updateLLMConfig({ ...llmConfig, extraction_prompt });
+      const saved = await UserService.updateLLMConfig({ ...llmConfig, extraction_prompt: extractionPrompt });
       setLlmConfig(saved);
       setExtractionPrompt(saved.extraction_prompt);
       setMessage("Configuration du modèle enregistrée.");
@@ -438,7 +479,7 @@ export default function DashboardPage() {
         </div>
 
         <nav className="mt-8 space-y-1">
-          {tabs.map((tab) => (
+          {tabs.filter((tab) => tab.id !== "settings").map((tab) => (
             <button
               key={tab.id}
               type="button"
@@ -461,7 +502,10 @@ export default function DashboardPage() {
             onClick={() => { navigate("/settings/appearance"); setMessage(null); setError(null); }}
             className={`mb-1 w-full rounded-md px-3 py-2 text-left text-sm font-medium cursor-pointer transition-colors ${activeTab === "settings" ? "bg-[#edf4ff] text-[#175cd3]" : "text-[#667085] hover:bg-[#f7f8fa] hover:text-[#344054]"}`}
           >
-            <Bilingual fr="Paramètres" en="Settings" />
+            <span className="flex items-center gap-2">
+              <Settings className="h-4 w-4" aria-hidden="true" />
+              <Bilingual fr="Paramètres" en="Settings" />
+            </span>
           </button>
           <div className="border-t border-[#e7e9ed] pt-4">
             <div className="mb-3 px-2">
@@ -510,11 +554,21 @@ export default function DashboardPage() {
             <div>
               <h1 className="text-2xl font-semibold text-[#202939]">
                 {activeTab === "overview" && <Bilingual fr="Vue générale" en="Overview" />}
-                {activeTab === "documents" && <Bilingual fr="Documents" en="Documents" />}
+                {activeTab === "documents" && (
+                  showHistory
+                    ? <Bilingual fr="Historique des téléversements" en="Upload history" />
+                    : <Bilingual fr="Documents" en="Documents" />
+                )}
                 {activeTab === "settings" && <Bilingual fr="Paramètres" en="Settings" />}
                 {activeTab === "model" && <Bilingual fr="Configuration du modèle" en="Model configuration" />}
               </h1>
             </div>
+            {activeTab === "documents" && showHistory && (
+              <Button type="button" size="sm" variant="secondary" onClick={() => setShowHistory(false)}>
+                <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
+                <Bilingual fr="Retour aux téléversements" en="Back to uploads" />
+              </Button>
+            )}
           </div>
           )}
 
@@ -532,82 +586,91 @@ export default function DashboardPage() {
 
           {activeTab === "documents" && (
             <Card className="rounded-lg shadow-none">
-              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-semibold"><Bilingual fr="Documents PDF" en="PDF documents" /></h2>
-                  <p className="mt-1 text-sm text-[#667085]"><Bilingual fr="Téléversez et gérez vos fichiers PDF." en="Upload and manage your PDF files." /></p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setShowHistory((current) => !current)}
-                    aria-expanded={showHistory}
-                  >
-                    <Eye className="h-4 w-4 mr-2" aria-hidden="true" />
-                    <Bilingual fr="Historique" en="History" />
-                  </Button>
-                  <label className={`inline-flex h-10 cursor-pointer items-center rounded-md bg-[#b1a7a6] px-4 text-sm font-medium text-[#161a1d] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#817a79] hover:shadow-md active:translate-y-0 active:shadow-sm ${isUploading ? "pointer-events-none opacity-60" : ""}`}>
-                    {isUploading ? <Bilingual fr="Téléversement..." en="Uploading..." /> : <Bilingual fr="Téléverser un PDF" en="Upload PDF" />}
-                    <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={uploadPdf} disabled={isUploading} />
-                  </label>
-                </div>
-              </div>
-
-              {showHistory && (
-                <div className="mb-5 rounded-md border border-[#e7e9ed]">
-                  <div className="border-b border-[#e7e9ed] px-4 py-3">
-                    <h3 className="text-sm font-semibold"><Bilingual fr="Historique des téléversements" en="Upload history" /></h3>
+              {showHistory ? (
+                documents.length === 0 ? (
+                  <p className="rounded-md border border-dashed border-[#d0d5dd] py-12 text-center text-sm text-[#98a2b3]">
+                    <Bilingual fr="Aucun historique de téléversement." en="No upload history." />
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[#edf0f3] border-t border-[#edf0f3]">
+                    {[...documents]
+                      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+                      .map((pdf) => (
+                        <div key={pdf.id} className="flex items-center justify-between gap-4 py-4">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-[#344054]">{pdf.original_name}</p>
+                            <time className="mt-1 block text-xs text-[#98a2b3]" dateTime={pdf.created_at}>
+                              {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
+                            </time>
+                          </div>
+                        </div>
+                      ))}
                   </div>
+                )
+              ) : (
+                <>
+                  <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-semibold"><Bilingual fr="Documents PDF" en="PDF documents" /></h2>
+                      <p className="mt-1 text-sm text-[#667085]"><Bilingual fr="Téléversez et gérez vos fichiers PDF." en="Upload and manage your PDF files." /></p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setShowHistory(true)}
+                      >
+                        <History className="mr-2 h-4 w-4" aria-hidden="true" />
+                        <Bilingual fr="Historique" en="History" />
+                      </Button>
+                      <label className={`inline-flex h-10 cursor-pointer items-center rounded-md bg-[#b1a7a6] px-4 text-sm font-medium text-[#161a1d] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#817a79] hover:shadow-md active:translate-y-0 active:shadow-sm ${isUploading ? "pointer-events-none opacity-60" : ""}`}>
+                        {isUploading ? <Bilingual fr="Téléversement..." en="Uploading..." /> : <Bilingual fr="Téléverser un PDF" en="Upload PDF" />}
+                        <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={uploadPdf} disabled={isUploading} />
+                      </label>
+                    </div>
+                  </div>
+
+                  {extraction && (
+                    <div className="mb-5 rounded-md border border-[#e7e9ed] p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <h3 className="text-sm font-semibold"><Bilingual fr="Résultat de l’analyse LLM" en="LLM analysis result" /></h3>
+                        <button type="button" className="text-xs font-medium text-[#667085]" onClick={() => setExtraction(null)}><Bilingual fr="Fermer" en="Close" /></button>
+                      </div>
+                      <p className="mt-2 text-xs text-[#98a2b3]">{extraction.page_count} pages</p>
+                      <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{extraction.analysis}</pre>
+                      <details className="mt-3">
+                        <summary className="cursor-pointer text-sm font-medium text-[#667085]">
+                          <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />
+                        </summary>
+                        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{extraction.extracted_text}</pre>
+                      </details>
+                    </div>
+                  )}
+
                   {documents.length === 0 ? (
-                    <p className="px-4 py-5 text-sm text-[#98a2b3]"><Bilingual fr="Aucun historique de téléversement." en="No upload history." /></p>
+                    <div className="rounded-md border border-dashed border-[#d0d5dd] py-12 text-center">
+                      <p className="text-sm font-medium text-[#344054]"><Bilingual fr="Aucun PDF téléversé" en="No PDFs uploaded" /></p>
+                      <p className="mt-1 text-sm text-[#98a2b3]"><Bilingual fr="Choisissez un PDF pour commencer." en="Choose a PDF to begin." /></p>
+                    </div>
                   ) : (
-                    <div className="divide-y divide-[#edf0f3]">
-                      {[...documents].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).map((pdf) => (
-                        <div key={pdf.id} className="flex items-center justify-between gap-4 px-4 py-3">
-                          <p className="min-w-0 truncate text-sm text-[#344054]">{pdf.original_name}</p>
-                          <time className="shrink-0 text-xs text-[#98a2b3]" dateTime={pdf.created_at}>
-                            {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
-                          </time>
+                    <div className="divide-y divide-[#edf0f3] border-t border-[#edf0f3]">
+                      {documents.map((pdf) => (
+                        <div key={pdf.id} className="flex items-center justify-between gap-4 py-4">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-[#344054]">{pdf.original_name}</p>
+                            <p className="mt-1 text-xs text-[#98a2b3]">{Math.max(1, Math.round(pdf.size_bytes / 1024))} KB</p>
+                          </div>
+                          <div className="flex shrink-0 gap-2">
+                            <Button size="sm" variant="secondary" className="hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none" onClick={() => extractPdf(pdf)} isLoading={isExtracting === pdf.id}><Bilingual fr="Extraire" en="Extract" /></Button>
+                            <Button size="sm" variant="secondary" className="hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none" onClick={() => PdfService.download(pdf).catch((cause) => setError(formatError(cause)))}><Bilingual fr="Télécharger" en="Download" /></Button>
+                            <Button size="sm" variant="danger" className="hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none" onClick={() => removePdf(pdf.id)}><Bilingual fr="Supprimer" en="Delete" /></Button>
+                          </div>
                         </div>
                       ))}
                     </div>
                   )}
-                </div>
-              )}
-
-              {extraction && (
-                <div className="mb-5 rounded-md border border-[#e7e9ed] p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-sm font-semibold"><Bilingual fr="Données extraites" en="Extracted data" /></h3>
-                    <button type="button" className="text-xs font-medium text-[#667085]" onClick={() => setExtraction(null)}><Bilingual fr="Fermer" en="Close" /></button>
-                  </div>
-                  <p className="mt-2 text-xs text-[#98a2b3]">{extraction.page_count} pages</p>
-                  <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{extraction.extracted_text}</pre>
-                </div>
-              )}
-
-              {documents.length === 0 ? (
-                <div className="rounded-md border border-dashed border-[#d0d5dd] py-12 text-center">
-                  <p className="text-sm font-medium text-[#344054]"><Bilingual fr="Aucun PDF téléversé" en="No PDFs uploaded" /></p>
-                  <p className="mt-1 text-sm text-[#98a2b3]"><Bilingual fr="Choisissez un PDF pour commencer." en="Choose a PDF to begin." /></p>
-                </div>
-              ) : (
-                <div className="divide-y divide-[#edf0f3] border-t border-[#edf0f3]">
-                  {documents.map((pdf) => (
-                    <div key={pdf.id} className="flex items-center justify-between gap-4 py-4">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-[#344054]">{pdf.original_name}</p>
-                        <p className="mt-1 text-xs text-[#98a2b3]">{Math.max(1, Math.round(pdf.size_bytes / 1024))} KB</p>
-                      </div>
-                      <div className="flex shrink-0 gap-2">
-                        <Button size="sm" variant="secondary" className="hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none" onClick={() => extractPdf(pdf)} isLoading={isExtracting === pdf.id}><Bilingual fr="Extraire" en="Extract" /></Button>
-                        <Button size="sm" variant="secondary" className="hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none" onClick={() => PdfService.download(pdf).catch((cause) => setError(formatError(cause)))}><Bilingual fr="Télécharger" en="Download" /></Button>
-                        <Button size="sm" variant="danger" className="hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none" onClick={() => removePdf(pdf.id)}><Bilingual fr="Supprimer" en="Delete" /></Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                </>
               )}
             </Card>
           )}
@@ -635,8 +698,64 @@ export default function DashboardPage() {
             <Card className="max-w-2xl rounded-lg shadow-none">
               <h2 className="text-base font-semibold"><Bilingual fr="Modèle LLM local" en="Local LLM model" /></h2>
               <p className="mt-1 text-sm text-[#667085]">
-                <Bilingual fr="Utilisez un identifiant Hugging Face ou un chemin local de modèle." en="Use a Hugging Face repository ID or an absolute/local model directory." />
+                <Bilingual fr="Sélectionnez un identifiant réellement servi par llama.cpp ou téléversez des fichiers GGUF pour une activation manuelle." en="Select a model ID currently served by llama.cpp, or upload GGUF files for manual activation." />
               </p>
+              <section className="mt-6 rounded-md border border-[#e7e9ed] p-4">
+                <h3 className="text-sm font-semibold"><Bilingual fr="Téléverser un modèle hors ligne" en="Upload an offline model" /></h3>
+                <p className="mt-1 text-sm text-[#667085]">
+                  <Bilingual
+                    fr="Sélectionnez les fichiers GGUF du modèle, ses parties et éventuellement un projecteur. Limite de 24 Go par fichier. Les fichiers ne sont pas activés automatiquement."
+                    en="Select the model GGUF file(s), shards, and optional projector. Maximum 24 GB per file. Uploads are not activated automatically."
+                  />
+                </p>
+                <label htmlFor="gguf-model-files" className="mt-4 block text-sm font-medium text-[#62686c]">
+                  <Bilingual fr="Fichiers GGUF" en="GGUF files" />
+                </label>
+                <input
+                  ref={modelFilesInputRef}
+                  id="gguf-model-files"
+                  type="file"
+                  accept=".gguf"
+                  multiple
+                  onChange={(event) => setSelectedModelFiles(Array.from(event.target.files ?? []))}
+                  className="mt-1 block w-full text-sm text-[#344054] file:mr-3 file:rounded-md file:border-0 file:bg-[#b1a7a6] file:px-3 file:py-2 file:text-sm file:font-medium file:text-[#161a1d] hover:file:bg-[#817a79]"
+                />
+                {selectedModelFiles.length > 0 && (
+                  <ul className="mt-2 space-y-1 text-xs text-[#667085]">
+                    {selectedModelFiles.map((file) => (
+                      <li key={`${file.name}-${file.lastModified}`}>
+                        {file.name} ({(file.size / 1024 ** 3).toFixed(2)} GB)
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  className="mt-3"
+                  onClick={uploadModelFiles}
+                  disabled={selectedModelFiles.length === 0}
+                  isLoading={isUploadingModelFiles}
+                >
+                  <Bilingual fr="Téléverser les fichiers" en="Upload files" />
+                </Button>
+                <p className="mt-3 text-xs text-[#667085]">
+                  <Bilingual
+                    fr="Pour les activer, configurez LLAMA_MODEL_PATH_IN_CONTAINER et redémarrez llama.cpp. Pour un projecteur, ajoutez aussi l’option --mmproj. Ensuite, actualisez la liste des identifiants."
+                    en="To activate them, set LLAMA_MODEL_PATH_IN_CONTAINER and restart llama.cpp. For a projector, also configure --mmproj. Then refresh the model IDs."
+                  />
+                </p>
+                {uploadedModelFiles.length > 0 && (
+                  <ul role="status" className="mt-3 space-y-1 border-t border-[#e7e9ed] pt-3 text-xs text-[#344054]">
+                    {uploadedModelFiles.map((file) => (
+                      <li key={file.filename}>
+                        {file.filename}: <code>{file.path}</code>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
               <form onSubmit={saveModelConfig} className="mt-6 max-w-xl space-y-4">
                 <Input
                   label={<Bilingual fr="Chemin ou dépôt du modèle" en="Model path or repository" />}
@@ -646,13 +765,51 @@ export default function DashboardPage() {
                   placeholder="Qwen/Qwen3.5-4B or models/Qwen3.5-4B"
                   required
                 />
-                <Input
-                  label={<Bilingual fr="Nom du modèle" en="Model name" />}
-                  type="text"
-                  value={llmConfig.model_name}
-                  onChange={(event) => setLlmConfig((current) => ({ ...current, model_name: event.target.value }))}
-                  required
-                />
+                <div>
+                  <label htmlFor="llama-model-id" className="mb-1 block text-sm font-medium text-[#62686c]">
+                    <Bilingual fr="Identifiant installé llama.cpp" en="Installed llama.cpp model ID" />
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <select
+                      id="llama-model-id"
+                      value={llmConfig.model_name}
+                      onChange={(event) => setLlmConfig((current) => ({ ...current, model_name: event.target.value }))}
+                      required
+                      className="min-w-0 flex-1 rounded-lg border border-[#bfc0c1] bg-[#f5f3f4] px-3 py-2 text-[#161a1d] focus:outline-none focus:border-[#b1a7a6] focus:ring-2 focus:ring-[#b1a7a6]/30"
+                    >
+                      {llmConfig.model_name && !installedModelIds.includes(llmConfig.model_name) && (
+                        <option value={llmConfig.model_name}>
+                          {`Configured, not installed: ${llmConfig.model_name}`}
+                        </option>
+                      )}
+                      {installedModelIds.map((modelId) => (
+                        <option key={modelId} value={modelId}>{modelId}</option>
+                      ))}
+                    </select>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={refreshInstalledModelIds}
+                      isLoading={isLoadingModelIds}
+                      aria-label="Refresh installed llama.cpp model IDs"
+                      title="Refresh installed llama.cpp model IDs"
+                    >
+                      <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                  {modelIdsError ? (
+                    <p role="alert" className="mt-1 text-xs text-[#b42318]">{modelIdsError}</p>
+                  ) : installedModelIds.length === 0 ? (
+                    <p className="mt-1 text-xs text-[#667085]">
+                      <Bilingual fr="Aucun modèle n’est actuellement signalé par llama.cpp." en="llama.cpp currently reports no installed models." />
+                    </p>
+                  ) : !installedModelIds.includes(llmConfig.model_name) ? (
+                    <p className="mt-1 text-xs text-[#b42318]">
+                      <Bilingual fr="L’identifiant enregistré ne correspond à aucun modèle installé. Choisissez un identifiant ci-dessus." en="The saved ID does not match an installed model. Select an ID above." />
+                    </p>
+                  ) : null}
+                </div>
                 <Input
                   label={<Bilingual fr="Mémoire maximale (Mo)" en="Maximum memory (MB)" />}
                   type="number"
@@ -686,16 +843,17 @@ export default function DashboardPage() {
                         {lang.label}
                       </button>
                     ))}
-                    <div className="flex items-center">
-                      <Input
-                        label={<Bilingual fr="Code personnalisé" en="Custom code" />}
-                        type="text"
-                        maxLength={10}
-                        value={customOcrLanguage}
-                        onChange={(event) => setCustomOcrLanguage(event.target.value)}
-                        placeholder="e.g. ara"
-                        className="max-w-xs"
-                      />
+                    <div className="col-span-full flex min-w-0 items-end gap-2">
+                      <div className="min-w-0 flex-1">
+                        <Input
+                          label={<Bilingual fr="Code personnalisé" en="Custom code" />}
+                          type="text"
+                          maxLength={10}
+                          value={customOcrLanguage}
+                          onChange={(event) => setCustomOcrLanguage(event.target.value)}
+                          placeholder="e.g. ara"
+                        />
+                      </div>
                       <Button
                         type="button"
                         size="sm"
@@ -708,6 +866,7 @@ export default function DashboardPage() {
                           }
                         }}
                         disabled={!customOcrLanguage.trim()}
+                        className="shrink-0"
                       >
                         <Bilingual fr="Ajouter" en="Add" />
                       </Button>
@@ -725,23 +884,26 @@ export default function DashboardPage() {
                   <label className="block text-sm font-medium text-[#62686c] mb-2">
                     <Bilingual fr="Token Hugging Face" en="Hugging Face Token" />
                   </label>
-                  <div className="flex items-center gap-2">
+                  <div className="relative w-full max-w-[300px]">
                     <Input
                       type={hfTokenVisible ? "text" : "password"}
                       value={hfTokenInput}
                       onChange={(event) => setHfTokenInput(event.target.value)}
                       placeholder={hfTokenVisible ? "hf_..." : ""}
-                      className="flex-1 pr-12 relative"
-                      style={{paddingRight: "12px", maxWidth: "300px"}}
+                      className="pr-12"
                     />
                     <Button
                       type="button"
                       size="sm"
                       variant="secondary"
                       onClick={() => setHfTokenVisible((prev) => !prev)}
-                      className="absolute right-0 top-1/2 -translate-y-1/2 z-10"
+                      aria-label={hfTokenVisible ? "Hide Hugging Face token" : "Show Hugging Face token"}
+                      aria-pressed={hfTokenVisible}
+                      className="absolute right-1 top-1/2 h-8 w-8 -translate-y-1/2 border-0 bg-transparent px-0 py-0 shadow-none hover:bg-transparent hover:shadow-none"
                     >
-                      <Eye className="h-4 w-4" aria-hidden="true" />
+                      {hfTokenVisible
+                        ? <EyeOff className="h-4 w-4" aria-hidden="true" />
+                        : <Eye className="h-4 w-4" aria-hidden="true" />}
                     </Button>
                   </div>
                   {hfToken && (

@@ -94,6 +94,8 @@ docker compose up --build llama backend frontend db
 
 The llama.cpp server exposes an OpenAI-compatible API at `http://localhost:8080/v1`. The backend uses `LLM_BASE_URL=http://llama:8080/v1` inside Docker.
 
+Administrators can upload GGUF files (including split parts and optional projector files) from the Models tab. Files are stored in `models/gguf` and mounted at `/models` in both containers. Uploads do not change the running llama.cpp model: update `LLAMA_MODEL_PATH_IN_CONTAINER` in `.env` to `/models/<filename>` and restart llama.cpp with `docker compose up -d --force-recreate llama`. For a model requiring a projector, also add its uploaded path with llama.cpp's `--mmproj` option. After restart, refresh the installed model IDs in the Models tab and select the ID returned by llama.cpp.
+
 OpenAI-compatible endpoints:
 
 - `GET /v1/models`

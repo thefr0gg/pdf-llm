@@ -5,7 +5,10 @@ Centralized application settings, loaded from environment variables / .env.
 file: backend/backend/settings.py
 """
 
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field
 
 
 class Settings(BaseSettings):
@@ -56,6 +59,8 @@ class Settings(BaseSettings):
     llm_config_path: str = "data/llm-config.json"
     llm_base_url: str = "http://llama:8080/v1"
     llm_timeout_seconds: int = 120
+    llm_models_dir: str = str(Path(__file__).resolve().parents[2] / "models" / "gguf")
+    llm_model_upload_max_gb: int = Field(default=24, ge=1)
 
     # Logging
     enable_file_logging: bool = False

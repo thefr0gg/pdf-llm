@@ -57,6 +57,26 @@ async function request<T>(
   return data as T;
 }
 
+async function uploadForm<T>(
+  path: string,
+  form: FormData,
+): Promise<T> {
+  const response = await fetch(`${API_URL}${path}`, {
+    method: "POST",
+    credentials: "include",
+    body: form,
+  });
+  const data = await parseResponse(response);
+  if (!response.ok) {
+    const detail =
+      typeof data === "object" && data !== null && "detail" in data
+        ? String((data as { detail: unknown }).detail)
+        : "Upload failed";
+    throw new ApiError(detail, response.status, data);
+  }
+  return data as T;
+}
+
 export const apiClient = {
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, body?: unknown) =>
@@ -72,19 +92,11 @@ export const apiClient = {
   upload: async <T>(path: string, file: File): Promise<T> => {
     const form = new FormData();
     form.append("file", file);
-    const response = await fetch(`${API_URL}${path}`, {
-      method: "POST",
-      credentials: "include",
-      body: form,
-    });
-    const data = await parseResponse(response);
-    if (!response.ok) {
-      const detail =
-        typeof data === "object" && data !== null && "detail" in data
-          ? String((data as { detail: unknown }).detail)
-          : "Upload failed";
-      throw new ApiError(detail, response.status, data);
-    }
-    return data as T;
+    return uploadForm<T>(path, form);
+  },
+  uploadFiles: async <T>(path: string, files: File[]): Promise<T> => {
+    const form = new FormData();
+    for (const file of files) form.append("files", file);
+    return uploadForm<T>(path, form);
   },
 };

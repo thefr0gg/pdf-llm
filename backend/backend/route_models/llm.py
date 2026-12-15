@@ -27,6 +27,20 @@ class LLMConfigRequest(BaseModel):
     extraction_prompt: str = Field(default=DEFAULT_EXTRACTION_PROMPT)
 
 
+class InstalledModelsResponse(BaseModel):
+    models: list[str]
+
+
+class UploadedModelFile(BaseModel):
+    filename: str
+    path: str
+    size_bytes: int
+
+
+class UploadedModelsResponse(BaseModel):
+    files: list[UploadedModelFile]
+
+
 class CompletionRequest(BaseModel):
     model: str | None = None
     prompt: str
