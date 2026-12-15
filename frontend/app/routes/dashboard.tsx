@@ -9,7 +9,7 @@ import { useAuthRequired } from "~/lib/hooks";
 import { formatError } from "~/lib/utils";
 import { AuthService, type Session } from "~/services/auth.service";
 import { PdfService, type PdfExtractionResponse, type UploadedPdf } from "~/services/pdf.service";
-import { UserService, type CreateUserRequest, type LLMConfig, type UserListResponse } from "~/services/user.service";
+import { UserService, type CreateUserRequest, type HfTokenResponse, type LLMConfig, type UserListResponse } from "~/services/user.service";
 import { SettingsPanel, type Appearance, type SettingsTab } from "~/components/dashboard/settings-panel";
 import { UsersPanel, type EditingAccount } from "~/components/dashboard/users-panel";
 import { Toast } from "~/components/toast";
@@ -76,6 +76,12 @@ export default function DashboardPage() {
   });
   const [isSavingModel, setIsSavingModel] = useState(false);
   const [customOcrLanguage, setCustomOcrLanguage] = useState("");
+  const [hfToken, setHfToken] = useState("");
+  const [hfTokenVisible, setHfTokenVisible] = useState(false);
+  const [hfTokenConfirm, setHfTokenConfirm] = useState(false);
+  const [hfTokenInput, setHfTokenInput] = useState("");
+  const [extractionPrompt, setExtractionPrompt] = useState("");
+  const [isSavingHfToken, setIsSavingHfToken] = useState(false);
   const [createData, setCreateData] = useState<CreateUserRequest & { confirmPassword: string }>({
     matricule: "",
     first_name: "",
@@ -162,6 +168,11 @@ export default function DashboardPage() {
     }
     if (activeTab === "model" && isAdmin) {
       UserService.getLLMConfig().then(setLlmConfig).catch((cause) => setError(formatError(cause)));
+      UserService.getHfToken().then((result) => {
+        setHfToken(result.hf_token);
+        setHfTokenInput(result.hf_token);
+      }).catch((cause) => setError(formatError(cause)));
+      setExtractionPrompt(llmConfig.extraction_prompt);
     }
     if (activeTab === "settings") {
       AuthService.getSessions().then((result) => setSessions(result.items)).catch((cause) => setError(formatError(cause)));
@@ -256,13 +267,30 @@ export default function DashboardPage() {
     setMessage(null);
     setError(null);
     try {
-      const saved = await UserService.updateLLMConfig(llmConfig);
+      const saved = await UserService.updateLLMConfig({ ...llmConfig, extraction_prompt });
       setLlmConfig(saved);
+      setExtractionPrompt(saved.extraction_prompt);
       setMessage("Configuration du modèle enregistrée.");
     } catch (cause) {
       setError(formatError(cause));
     } finally {
       setIsSavingModel(false);
+    }
+  };
+
+  const saveHfToken = async () => {
+    setIsSavingHfToken(true);
+    setMessage(null);
+    setError(null);
+    try {
+      const result = await UserService.updateHfToken(hfTokenInput);
+      setHfToken(result.hf_token);
+      setHfTokenConfirm(false);
+      setMessage("Token Hugging Face enregistré.");
+    } catch (cause) {
+      setError(formatError(cause));
+    } finally {
+      setIsSavingHfToken(false);
     }
   };
 
@@ -664,6 +692,77 @@ export default function DashboardPage() {
                     </p>
                   )}
                 </div>
+
+                {/* HF Token */}
+                <div className="mt-6">
+                  <label className="block text-sm font-medium text-[#62686c] mb-2">
+                    <Bilingual fr="Token Hugging Face" en="Hugging Face Token" />
+                  </label>
+                  <div className="flex gap-2">
+                    <Input
+                      label={hfTokenVisible ? <Bilingual fr="Valeur du token" en="Token value" /> : <Bilingual fr="Token (masqué)" en="Token (hidden)" />}
+                      type={hfTokenVisible ? "text" : "password"}
+                      value={hfTokenInput}
+                      onChange={(event) => setHfTokenInput(event.target.value)}
+                      placeholder="hf_..."
+                      className="flex-1"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setHfTokenVisible((prev) => !prev)}
+                    >
+                      {hfTokenVisible ? <Bilingual fr="Masquer" en="Hide" /> : <Bilingual fr="Afficher" en="Show" />}
+                    </Button>
+                  </div>
+                  {hfToken && (
+                    <p className="mt-1 text-xs text-[#98a2b3]">
+                      <Bilingual fr="Token déjà configuré. Modifier nécessite une confirmation." en="Token already configured. Editing requires confirmation." />
+                    </p>
+                  )}
+                  {hfTokenConfirm && (
+                    <div className="mt-3 p-3 rounded-lg border border-[#fda29b] bg-[#fee4e2]">
+                      <p className="text-sm text-[#b42318]">
+                        <Bilingual fr="Êtes-vous sûr de vouloir modifier le token Hugging Face ?" en="Are you sure you want to change the Hugging Face token?" />
+                      </p>
+                      <div className="mt-2 flex gap-2">
+                        <Button type="button" size="sm" variant="secondary" onClick={() => setHfTokenConfirm(false)}>
+                          <Bilingual fr="Annuler" en="Cancel" />
+                        </Button>
+                        <Button type="button" size="sm" variant="danger" onClick={saveHfToken} isLoading={isSavingHfToken}>
+                          <Bilingual fr="Confirmer et enregistrer" en="Confirm and save" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                  {!hfTokenConfirm && hfTokenInput !== hfToken && (
+                    <Button type="button" size="sm" variant="secondary" onClick={() => setHfTokenConfirm(true)}>
+                      <Bilingual fr="Modifier le token" en="Change token" />
+                    </Button>
+                  )}
+                </div>
+
+                {/* Extraction Prompt */}
+                <div className="mt-6">
+                  <label className="block text-sm font-medium text-[#62686c] mb-2">
+                    <Bilingual fr="Prompt d'extraction LLM" en="LLM Extraction Prompt" />
+                  </label>
+                  <p className="text-xs text-[#98a2b3] mb-2">
+                    <Bilingual fr="Utilisez {text} comme placeholder pour le texte extrait par l'OCR." en="Use {text} as placeholder for the OCR-extracted text." />
+                  </p>
+                  <textarea
+                    className="w-full px-3 py-2 border border-[#bfc0c1] bg-[#f5f3f4] text-[#161a1d] rounded-lg transition-all duration-200 hover:border-[#a7aaac] hover:shadow-sm focus:outline-none focus:border-[#b1a7a6] focus:ring-2 focus:ring-[#b1a7a6]/30 font-mono text-sm"
+                    rows={8}
+                    value={extractionPrompt}
+                    onChange={(event) => setExtractionPrompt(event.target.value)}
+                    placeholder="Entrez le prompt d'extraction personnalisé..."
+                  ></textarea>
+                  <p className="mt-1 text-xs text-[#98a2b3]">
+                    <Bilingual fr="Ce prompt est envoyé au LLM après l'OCR pour structurer les données extraites." en="This prompt is sent to the LLM after OCR to structure the extracted data." />
+                  </p>
+                </div>
+
                 <Button type="submit" isLoading={isSavingModel}><Bilingual fr="Enregistrer la configuration du modèle" en="Save model configuration" /></Button>
               </form>
             </Card>

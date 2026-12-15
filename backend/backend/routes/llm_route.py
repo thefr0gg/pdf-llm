@@ -1,6 +1,7 @@
 import json
 import time
 import uuid
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -165,9 +166,57 @@ async def update_model_config(
             payload.model_name,
             payload.max_memory_mb,
             payload.ocr_language,
+            payload.extraction_prompt,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     reset_llm()
     return config
+
+
+@llm_router.get("/api/v1/llm/hf-token")
+async def get_hf_token(
+    request: Request,
+    auth: Auth = Depends(get_auth),
+):
+    current_user = auth.get_current_user(request)
+    if "admin" not in current_user.scopes.split(","):
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
+    return {"hf_token": settings.hf_token}
+
+
+@llm_router.put("/api/v1/llm/hf-token")
+async def update_hf_token(
+    request: Request,
+    auth: Auth = Depends(get_auth),
+):
+    current_user = auth.get_current_user(request)
+    if "admin" not in current_user.scopes.split(","):
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
+
+    body = await request.json()
+    new_token = body.get("hf_token", "")
+
+    # Update .env file
+    env_path = Path(".env")
+    if not env_path.is_file():
+        env_path = Path("../.env")
+
+    if env_path.is_file():
+        content = env_path.read_text(encoding="utf-8")
+        # Replace existing HF_TOKEN line or add new one
+        lines = content.splitlines()
+        found = False
+        for i, line in enumerate(lines):
+            if line.startswith("HF_TOKEN="):
+                lines[i] = f"HF_TOKEN={new_token}"
+                found = True
+                break
+        if not found:
+            lines.append(f"HF_TOKEN={new_token}")
+        env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    # Update in-memory settings
+    settings.hf_token = new_token
+    return {"hf_token": settings.hf_token}

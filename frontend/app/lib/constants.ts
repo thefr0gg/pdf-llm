@@ -19,6 +19,7 @@ export const API_ENDPOINTS = {
   },
   LLM: {
     CONFIG: `${API_V1}/llm/config`,
+    HF_TOKEN: `${API_V1}/llm/hf-token`,
   },
   PDFS: {
     LIST: `${API_V1}/pdfs`,

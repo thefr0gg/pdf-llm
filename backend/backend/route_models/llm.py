@@ -2,6 +2,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from backend.llm.config import DEFAULT_EXTRACTION_PROMPT
+
 
 class ChatMessage(BaseModel):
     role: Literal["system", "user", "assistant"]
@@ -22,6 +24,7 @@ class LLMConfigRequest(BaseModel):
     model_name: str = Field(min_length=1, max_length=255)
     max_memory_mb: int = Field(default=8192, ge=256, le=1048576)
     ocr_language: str = Field(default="fr", min_length=2, max_length=10)
+    extraction_prompt: str = Field(default=DEFAULT_EXTRACTION_PROMPT)
 
 
 class CompletionRequest(BaseModel):

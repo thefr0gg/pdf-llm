@@ -41,6 +41,14 @@ class Settings(BaseSettings):
     pdf_max_bytes: int = 25 * 1024 * 1024
     pdf_ocr_language: str = "en"
 
+    # Hugging Face (for downloading GGUF models)
+    # Get a token at https://huggingface.co/settings/tokens
+    hf_token: str = ""
+
+    # Hugging Face (for downloading GGUF models)
+    # Get a token at https://huggingface.co/settings/tokens
+    hf_token: str = ""
+
     # Local LLM
     llm_model_path: str = "models/Qwen3.5-4B"
     llm_model_name: str = "qwen3.5-4b"

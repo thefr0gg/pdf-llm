@@ -150,14 +150,39 @@ async def extract_pdf_data(
             detail="OCR did not detect any text in this PDF.",
         )
 
-    logger.info("PDF extraction completed (OCR only, LLM skipped): pdf_id=%s total_elapsed=%.2fs text_chars=%d", pdf_id, ocr_elapsed, len(extracted_text))
+    bounded_text = extracted_text[:16000]
+    config = get_llm_config()
+    extraction_prompt = config["extraction_prompt"].replace("{text}", bounded_text)
+    llm_started = time.perf_counter()
+    logger.info("PDF LLM extraction started: pdf_id=%s model=%s text_chars=%d base_url=%s", pdf_id, config["model_name"], len(extracted_text), settings.llm_base_url)
+
+    try:
+        analysis = await chat_completion(
+            base_url=settings.llm_base_url,
+            model=config["model_name"],
+            messages=[
+                {"role": "system", "content": "You extract structured data from PDFs accurately. Return only valid JSON."},
+                {"role": "user", "content": extraction_prompt},
+            ],
+            max_tokens=2048,
+            timeout_seconds=settings.llm_timeout_seconds,
+        )
+    except Exception as exc:
+        logger.error("PDF LLM extraction failed: pdf_id=%s model=%s error=%s", pdf_id, config["model_name"], exc, exc_info=True)
+        raise HTTPException(status_code=502, detail=f"LLM inference failed: {exc}") from exc
+
+    llm_elapsed = time.perf_counter() - llm_started
+    logger.info("PDF LLM extraction completed: pdf_id=%s elapsed=%.2fs analysis_chars=%d", pdf_id, llm_elapsed, len(analysis))
+    logger.debug("LLM raw response: pdf_id=%s analysis=%s", pdf_id, analysis[:500] if analysis else None)
+
+    total_elapsed = ocr_elapsed + llm_elapsed
+    logger.info("PDF extraction completed: pdf_id=%s total_elapsed=%.2fs analysis_chars=%d", pdf_id, total_elapsed, len(analysis))
     return PdfExtractionResponse(
         pdf_id=pdf_id,
         page_count=page_count,
         extracted_text=extracted_text[:16000],
-        analysis="",  # LLM step skipped; OCR text returned in extracted_text
+        analysis=analysis,
     )
-
 
 @pdf_router.get("/{pdf_id}")
 async def download_pdf(

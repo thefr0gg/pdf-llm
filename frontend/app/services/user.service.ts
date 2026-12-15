@@ -28,6 +28,11 @@ export interface LLMConfig {
   model_name: string;
   max_memory_mb: number;
   ocr_language: string;
+  extraction_prompt: string;
+}
+
+export interface HfTokenResponse {
+  hf_token: string;
 }
 
 export interface UserListResponse {
@@ -62,6 +67,14 @@ export class UserService {
 
   static async updateLLMConfig(data: LLMConfig): Promise<LLMConfig> {
     return apiClient.put<LLMConfig>(API_ENDPOINTS.LLM.CONFIG, data);
+  }
+
+  static async getHfToken(): Promise<HfTokenResponse> {
+    return apiClient.get<HfTokenResponse>(API_ENDPOINTS.LLM.HF_TOKEN);
+  }
+
+  static async updateHfToken(hf_token: string): Promise<HfTokenResponse> {
+    return apiClient.put<HfTokenResponse>(API_ENDPOINTS.LLM.HF_TOKEN, { hf_token });
   }
 
   static async deleteUser(matricule: string): Promise<void> {
