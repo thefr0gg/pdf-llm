@@ -1,7 +1,10 @@
 """OCR fallback for PDF pages without embedded text."""
 
 import json
+import os
 import time
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
@@ -9,6 +12,11 @@ from typing import Any
 
 from backend.logger import logger
 
+
+# Suppress PaddlePaddle / oneDNN C++ library noise before PaddleOCR is imported.
+os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "1")
+os.environ.setdefault("GLOG_v", "0")
+os.environ.setdefault("KMP_WARNINGS", "0")
 
 _ocr_pipeline: Any = None
 _ocr_language: str | None = None
@@ -31,14 +39,17 @@ def _get_ocr_pipeline(language: str) -> Any:
 
             logger.info("PaddleOCR initialization started: language=%s", language)
             initialized = time.perf_counter()
-            _ocr_pipeline = PaddleOCR(
-                lang=language,
-                device="cpu",
-                engine="paddle",
-                use_doc_orientation_classify=False,
-                use_doc_unwarping=False,
-                use_textline_orientation=False,
-            )
+            # Suppress oneDNN / PaddlePaddle C++ stderr noise during model load.
+            devnull = StringIO()
+            with redirect_stderr(devnull):
+                _ocr_pipeline = PaddleOCR(
+                    lang=language,
+                    device="cpu",
+                    engine="paddle",
+                    use_doc_orientation_classify=False,
+                    use_doc_unwarping=False,
+                    use_textline_orientation=False,
+                )
             _ocr_language = language
             logger.info("PaddleOCR initialization completed: language=%s elapsed=%.2fs", language, time.perf_counter() - initialized)
 
