@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LogOut, X } from "lucide-react";
+import { LogOut, X, Eye, Home, File, Users, Server, Settings } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import type { Route } from "./+types/dashboard";
 import { Button, Card, Input, Loader } from "~/components/common";
@@ -397,10 +397,36 @@ export default function DashboardPage() {
   };
 
   const tabs: Array<{ id: Tab; label: React.ReactNode }> = [
-    { id: "overview", label: <Bilingual fr="Vue générale" en="Overview" /> },
-    { id: "documents", label: <Bilingual fr="Documents" en="Documents" /> },
-    ...(isAdmin ? [{ id: "users" as Tab, label: <Bilingual fr="Utilisateurs" en="Users" /> }] : []),
-    ...(isAdmin ? [{ id: "model" as Tab, label: <Bilingual fr="Modèle" en="Model" /> }] : []),
+    { id: "settings", label: (
+      <div className="flex items-center gap-2">
+        <Settings className="h-4 w-4" aria-hidden="true" />
+        <Bilingual fr="Paramètres" en="Settings" />
+      </div>
+    ) },
+    { id: "overview", label: (
+      <div className="flex items-center gap-2">
+        <Home className="h-4 w-4" aria-hidden="true" />
+        <Bilingual fr="Vue générale" en="Overview" />
+      </div>
+    ) },
+    { id: "documents", label: (
+      <div className="flex items-center gap-2">
+        <File className="h-4 w-4" aria-hidden="true" />
+        <Bilingual fr="Documents" en="Documents" />
+      </div>
+    ) },
+    ...(isAdmin ? [{ id: "users" as Tab, label: (
+      <div className="flex items-center gap-2">
+        <Users className="h-4 w-4" aria-hidden="true" />
+        <Bilingual fr="Utilisateurs" en="Users" />
+      </div>
+    ) }] : []),
+    ...(isAdmin ? [{ id: "model" as Tab, label: (
+      <div className="flex items-center gap-2">
+        <Server className="h-4 w-4" aria-hidden="true" />
+        <Bilingual fr="Modèle" en="Model" />
+      </div>
+    ) }] : []),
   ];
 
   return (
@@ -518,6 +544,7 @@ export default function DashboardPage() {
                     onClick={() => setShowHistory((current) => !current)}
                     aria-expanded={showHistory}
                   >
+                    <Eye className="h-4 w-4 mr-2" aria-hidden="true" />
                     <Bilingual fr="Historique" en="History" />
                   </Button>
                   <label className={`inline-flex h-10 cursor-pointer items-center rounded-md bg-[#b1a7a6] px-4 text-sm font-medium text-[#161a1d] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#817a79] hover:shadow-md active:translate-y-0 active:shadow-sm ${isUploading ? "pointer-events-none opacity-60" : ""}`}>
@@ -698,22 +725,23 @@ export default function DashboardPage() {
                   <label className="block text-sm font-medium text-[#62686c] mb-2">
                     <Bilingual fr="Token Hugging Face" en="Hugging Face Token" />
                   </label>
-                  <div className="flex gap-2">
+                  <div className="flex items-center gap-2">
                     <Input
-                      label={hfTokenVisible ? <Bilingual fr="Valeur du token" en="Token value" /> : <Bilingual fr="Token (masqué)" en="Token (hidden)" />}
                       type={hfTokenVisible ? "text" : "password"}
                       value={hfTokenInput}
                       onChange={(event) => setHfTokenInput(event.target.value)}
-                      placeholder="hf_..."
-                      className="flex-1"
+                      placeholder={hfTokenVisible ? "hf_..." : ""}
+                      className="flex-1 pr-12 relative"
+                      style={{paddingRight: "12px", maxWidth: "300px"}}
                     />
                     <Button
                       type="button"
                       size="sm"
                       variant="secondary"
                       onClick={() => setHfTokenVisible((prev) => !prev)}
+                      className="absolute right-0 top-1/2 -translate-y-1/2 z-10"
                     >
-                      {hfTokenVisible ? <Bilingual fr="Masquer" en="Hide" /> : <Bilingual fr="Afficher" en="Show" />}
+                      <Eye className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </div>
                   {hfToken && (
@@ -900,3 +928,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+
