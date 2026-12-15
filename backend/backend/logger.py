@@ -15,7 +15,7 @@ from backend.settings import settings
 
 logger = getLogger("api")
 logger.handlers.clear()  # remove any old handlers (prevent duplicate logs)
-logger.setLevel(logging.INFO)
+logger.setLevel(logging.DEBUG)
 
 stdout_formatter = logging.Formatter(
     "[%(asctime)s] %(levelname)s %(name)s: %(message)s",

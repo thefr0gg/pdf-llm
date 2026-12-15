@@ -75,8 +75,10 @@ def recognize_pdf_pages(
     language: str = "en",
 ) -> dict[int, str]:
     if not page_numbers:
+        logger.debug("OCR called with no page numbers: pdf=%s", pdf_path.name)
         return {}
 
+    logger.debug("OCR starting: pdf=%s pages=%d language=%s", pdf_path.name, len(page_numbers), language)
     try:
         import pypdfium2 as pdfium
     except ImportError as exc:
@@ -96,6 +98,7 @@ def recognize_pdf_pages(
                         str(image_path)
                     )
                     predictions = pipeline.predict(str(image_path))
+                    logger.debug("OCR page prediction received: pdf=%s page=%d predictions_type=%s", pdf_path.name, page_number + 1, type(predictions).__name__)
                     recognized[page_number] = _recognized_text(predictions)
                     logger.info(
                         "PDF OCR page completed: pdf=%s page=%d chars=%d elapsed=%.2fs",
@@ -106,4 +109,5 @@ def recognize_pdf_pages(
                     )
 
     logger.info("PDF page OCR completed: pdf=%s pages=%d", pdf_path.name, len(page_numbers))
+    logger.debug("OCR result summary: pdf=%s pages=%d total_chars=%d", pdf_path.name, len(recognized), sum(len(v) for v in recognized.values()))
     return recognized
