@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { LogOut, X, Eye, EyeOff, ArrowLeft, History, RefreshCw, Home, File, Users, Server, Settings } from "lucide-react";
+import { LogOut, X, Eye, EyeOff, ArrowLeft, History, RefreshCw, Home, File, Users, Server, Settings, Upload } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import type { Route } from "./+types/dashboard";
 import { Button, Card, Input, Loader } from "~/components/common";
@@ -68,6 +68,9 @@ export default function DashboardPage() {
   const [showHistory, setShowHistory] = useState(false);
   const [extraction, setExtraction] = useState<PdfExtractionResponse | null>(null);
   const [isExtracting, setIsExtracting] = useState<string | null>(null);
+  const [expandedPdfHistoryId, setExpandedPdfHistoryId] = useState<string | null>(null);
+  const [pdfExtractionHistory, setPdfExtractionHistory] = useState<Record<string, PdfExtractionResponse[]>>({});
+  const [isLoadingPdfHistory, setIsLoadingPdfHistory] = useState<string | null>(null);
   const [llmConfig, setLlmConfig] = useState<LLMConfig>({
     model_path: "",
     model_name: "qwen3.5-4b",
@@ -79,6 +82,7 @@ export default function DashboardPage() {
   const [installedModelIds, setInstalledModelIds] = useState<string[]>([]);
   const [isLoadingModelIds, setIsLoadingModelIds] = useState(false);
   const [modelIdsError, setModelIdsError] = useState<string | null>(null);
+  const [isModelUploadDialogOpen, setIsModelUploadDialogOpen] = useState(false);
   const [selectedModelFiles, setSelectedModelFiles] = useState<File[]>([]);
   const [uploadedModelFiles, setUploadedModelFiles] = useState<UploadedModelFile[]>([]);
   const [isUploadingModelFiles, setIsUploadingModelFiles] = useState(false);
@@ -237,9 +241,13 @@ export default function DashboardPage() {
     setError(null);
     setMessage(null);
     try {
-      await PdfService.upload(file);
+      const uploaded = await PdfService.upload(file);
       setDocuments(await PdfService.list());
-      setMessage("PDF téléversé.");
+      setMessage(
+        uploaded.duplicate
+          ? "Ce PDF est déjà présent dans votre historique."
+          : "PDF téléversé.",
+      );
     } catch (cause) {
       setError(formatError(cause));
     } finally {
@@ -257,6 +265,11 @@ export default function DashboardPage() {
       const result = await PdfService.extract(pdf.id);
       console.info("[PDF] Extraction completed", { pdfId: pdf.id, pages: result.page_count });
       setExtraction(result);
+      setPdfExtractionHistory((current) => {
+        const updated = { ...current };
+        delete updated[pdf.id];
+        return updated;
+      });
       setMessage("Données PDF extraites.");
     } catch (cause) {
       console.error("[PDF] Extraction failed", { pdfId: pdf.id, cause });
@@ -266,11 +279,38 @@ export default function DashboardPage() {
     }
   };
 
+  const togglePdfExtractionHistory = async (pdf: UploadedPdf) => {
+    if (expandedPdfHistoryId === pdf.id) {
+      setExpandedPdfHistoryId(null);
+      return;
+    }
+
+    setExpandedPdfHistoryId(pdf.id);
+    if (pdf.id in pdfExtractionHistory) return;
+
+    setIsLoadingPdfHistory(pdf.id);
+    try {
+      const results = await PdfService.listExtractions(pdf.id);
+      setPdfExtractionHistory((current) => ({ ...current, [pdf.id]: results }));
+    } catch (cause) {
+      setExpandedPdfHistoryId(null);
+      setError(formatError(cause));
+    } finally {
+      setIsLoadingPdfHistory(null);
+    }
+  };
+
   const removePdf = async (id: string) => {
     setError(null);
     try {
       await PdfService.delete(id);
       setDocuments((current) => current.filter((item) => item.id !== id));
+      setPdfExtractionHistory((current) => {
+        const updated = { ...current };
+        delete updated[id];
+        return updated;
+      });
+      if (expandedPdfHistoryId === id) setExpandedPdfHistoryId(null);
     } catch (cause) {
       setError(formatError(cause));
     }
@@ -569,6 +609,17 @@ export default function DashboardPage() {
                 <Bilingual fr="Retour aux téléversements" en="Back to uploads" />
               </Button>
             )}
+            {activeTab === "model" && isAdmin && (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => setIsModelUploadDialogOpen(true)}
+              >
+                <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
+                <Bilingual fr="Téléverser un modèle hors ligne" en="Upload offline model" />
+              </Button>
+            )}
           </div>
           )}
 
@@ -596,13 +647,57 @@ export default function DashboardPage() {
                     {[...documents]
                       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
                       .map((pdf) => (
-                        <div key={pdf.id} className="flex items-center justify-between gap-4 py-4">
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-[#344054]">{pdf.original_name}</p>
-                            <time className="mt-1 block text-xs text-[#98a2b3]" dateTime={pdf.created_at}>
-                              {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
-                            </time>
+                        <div key={pdf.id} className="border-b border-[#edf0f3] py-4 last:border-b-0">
+                          <div className="flex items-center justify-between gap-4">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-[#344054]">{pdf.original_name}</p>
+                              <time className="mt-1 block text-xs text-[#98a2b3]" dateTime={pdf.created_at}>
+                                {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
+                              </time>
+                            </div>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              disabled={isLoadingPdfHistory !== null}
+                              aria-expanded={expandedPdfHistoryId === pdf.id}
+                              onClick={() => void togglePdfExtractionHistory(pdf)}
+                            >
+                              {isLoadingPdfHistory === pdf.id
+                                ? <Bilingual fr="Chargement..." en="Loading..." />
+                                : expandedPdfHistoryId === pdf.id
+                                  ? <Bilingual fr="Masquer les résultats" en="Hide saved results" />
+                                  : <Bilingual fr="Résultats enregistrés" en="Saved results" />}
+                            </Button>
                           </div>
+                          {expandedPdfHistoryId === pdf.id && (
+                            <div className="mt-4 space-y-3">
+                              {isLoadingPdfHistory === pdf.id ? (
+                                <p className="text-sm text-[#667085]"><Bilingual fr="Chargement des extractions..." en="Loading extraction history..." /></p>
+                              ) : pdfExtractionHistory[pdf.id]?.length ? (
+                                pdfExtractionHistory[pdf.id].map((savedExtraction) => (
+                                  <article key={savedExtraction.id} className="rounded-md border border-[#e7e9ed] p-4">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <h3 className="text-sm font-semibold"><Bilingual fr="Résultat de l’extraction" en="Extraction result" /></h3>
+                                      <time className="text-xs text-[#98a2b3]" dateTime={savedExtraction.created_at}>
+                                        {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(savedExtraction.created_at))}
+                                      </time>
+                                    </div>
+                                    <p className="mt-1 text-xs text-[#98a2b3]">{savedExtraction.page_count} pages</p>
+                                    <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{savedExtraction.analysis}</pre>
+                                    <details className="mt-3">
+                                      <summary className="cursor-pointer text-sm font-medium text-[#667085]">
+                                        <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />
+                                      </summary>
+                                      <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{savedExtraction.extracted_text}</pre>
+                                    </details>
+                                  </article>
+                                ))
+                              ) : (
+                                <p className="text-sm text-[#667085]"><Bilingual fr="Aucune extraction enregistrée pour ce PDF." en="No saved extractions for this PDF." /></p>
+                              )}
+                            </div>
+                          )}
                         </div>
                       ))}
                   </div>
@@ -700,62 +795,6 @@ export default function DashboardPage() {
               <p className="mt-1 text-sm text-[#667085]">
                 <Bilingual fr="Sélectionnez un identifiant réellement servi par llama.cpp ou téléversez des fichiers GGUF pour une activation manuelle." en="Select a model ID currently served by llama.cpp, or upload GGUF files for manual activation." />
               </p>
-              <section className="mt-6 rounded-md border border-[#e7e9ed] p-4">
-                <h3 className="text-sm font-semibold"><Bilingual fr="Téléverser un modèle hors ligne" en="Upload an offline model" /></h3>
-                <p className="mt-1 text-sm text-[#667085]">
-                  <Bilingual
-                    fr="Sélectionnez les fichiers GGUF du modèle, ses parties et éventuellement un projecteur. Limite de 24 Go par fichier. Les fichiers ne sont pas activés automatiquement."
-                    en="Select the model GGUF file(s), shards, and optional projector. Maximum 24 GB per file. Uploads are not activated automatically."
-                  />
-                </p>
-                <label htmlFor="gguf-model-files" className="mt-4 block text-sm font-medium text-[#62686c]">
-                  <Bilingual fr="Fichiers GGUF" en="GGUF files" />
-                </label>
-                <input
-                  ref={modelFilesInputRef}
-                  id="gguf-model-files"
-                  type="file"
-                  accept=".gguf"
-                  multiple
-                  onChange={(event) => setSelectedModelFiles(Array.from(event.target.files ?? []))}
-                  className="mt-1 block w-full text-sm text-[#344054] file:mr-3 file:rounded-md file:border-0 file:bg-[#b1a7a6] file:px-3 file:py-2 file:text-sm file:font-medium file:text-[#161a1d] hover:file:bg-[#817a79]"
-                />
-                {selectedModelFiles.length > 0 && (
-                  <ul className="mt-2 space-y-1 text-xs text-[#667085]">
-                    {selectedModelFiles.map((file) => (
-                      <li key={`${file.name}-${file.lastModified}`}>
-                        {file.name} ({(file.size / 1024 ** 3).toFixed(2)} GB)
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  className="mt-3"
-                  onClick={uploadModelFiles}
-                  disabled={selectedModelFiles.length === 0}
-                  isLoading={isUploadingModelFiles}
-                >
-                  <Bilingual fr="Téléverser les fichiers" en="Upload files" />
-                </Button>
-                <p className="mt-3 text-xs text-[#667085]">
-                  <Bilingual
-                    fr="Pour les activer, configurez LLAMA_MODEL_PATH_IN_CONTAINER et redémarrez llama.cpp. Pour un projecteur, ajoutez aussi l’option --mmproj. Ensuite, actualisez la liste des identifiants."
-                    en="To activate them, set LLAMA_MODEL_PATH_IN_CONTAINER and restart llama.cpp. For a projector, also configure --mmproj. Then refresh the model IDs."
-                  />
-                </p>
-                {uploadedModelFiles.length > 0 && (
-                  <ul role="status" className="mt-3 space-y-1 border-t border-[#e7e9ed] pt-3 text-xs text-[#344054]">
-                    {uploadedModelFiles.map((file) => (
-                      <li key={file.filename}>
-                        {file.filename}: <code>{file.path}</code>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
               <form onSubmit={saveModelConfig} className="mt-6 max-w-xl space-y-4">
                 <Input
                   label={<Bilingual fr="Chemin ou dépôt du modèle" en="Model path or repository" />}
@@ -975,6 +1014,96 @@ export default function DashboardPage() {
           )}
         </div>
       </main>
+
+      {isModelUploadDialogOpen && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-[#101828]/50 p-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !isUploadingModelFiles) {
+              setIsModelUploadDialogOpen(false);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="model-upload-title"
+            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-6 shadow-xl"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="model-upload-title" className="text-base font-semibold text-[#202939]">
+                  <Bilingual fr="Téléverser un modèle hors ligne" en="Upload an offline model" />
+                </h2>
+                <p className="mt-2 text-sm text-[#667085]">
+                  <Bilingual
+                    fr="Sélectionnez les fichiers GGUF du modèle, ses parties et éventuellement un projecteur. Limite de 24 Go par fichier. Les fichiers ne sont pas activés automatiquement."
+                    en="Select the model GGUF file(s), shards, and optional projector. Maximum 24 GB per file. Uploads are not activated automatically."
+                  />
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsModelUploadDialogOpen(false)}
+                disabled={isUploadingModelFiles}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#f7f8fa] disabled:cursor-not-allowed disabled:opacity-50"
+                aria-label="Fermer"
+                title="Fermer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <label htmlFor="gguf-model-files" className="mt-5 block text-sm font-medium text-[#62686c]">
+              <Bilingual fr="Fichiers GGUF" en="GGUF files" />
+            </label>
+            <input
+              ref={modelFilesInputRef}
+              id="gguf-model-files"
+              type="file"
+              accept=".gguf"
+              multiple
+              onChange={(event) => setSelectedModelFiles(Array.from(event.target.files ?? []))}
+              className="mt-1 block w-full text-sm text-[#344054] file:mr-3 file:rounded-md file:border-0 file:bg-[#b1a7a6] file:px-3 file:py-2 file:text-sm file:font-medium file:text-[#161a1d] hover:file:bg-[#817a79]"
+            />
+            {selectedModelFiles.length > 0 && (
+              <ul className="mt-2 space-y-1 text-xs text-[#667085]">
+                {selectedModelFiles.map((file) => (
+                  <li key={`${file.name}-${file.lastModified}`}>
+                    {file.name} ({(file.size / 1024 ** 3).toFixed(2)} GB)
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="mt-3"
+              onClick={uploadModelFiles}
+              disabled={selectedModelFiles.length === 0}
+              isLoading={isUploadingModelFiles}
+            >
+              <Bilingual fr="Téléverser les fichiers" en="Upload files" />
+            </Button>
+            <p className="mt-3 text-xs text-[#667085]">
+              <Bilingual
+                fr="Pour les activer, configurez LLAMA_MODEL_PATH_IN_CONTAINER et redémarrez llama.cpp. Pour un projecteur, ajoutez aussi l’option --mmproj. Ensuite, actualisez la liste des identifiants."
+                en="To activate them, set LLAMA_MODEL_PATH_IN_CONTAINER and restart llama.cpp. For a projector, also configure --mmproj. Then refresh the model IDs."
+              />
+            </p>
+            {uploadedModelFiles.length > 0 && (
+              <ul role="status" className="mt-3 space-y-1 border-t border-[#e7e9ed] pt-3 text-xs text-[#344054]">
+                {uploadedModelFiles.map((file) => (
+                  <li key={file.filename}>
+                    {file.filename}: <code>{file.path}</code>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
 
       {sessionToRevoke && (
         <div

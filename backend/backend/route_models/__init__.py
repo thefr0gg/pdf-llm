@@ -12,7 +12,7 @@ from .user import (
     UserUpdateRequest,
     UserListResponse,
 )
-from .pdf import UploadedPdfResponse, PdfExtractionResponse
+from .pdf import UploadedPdfResponse, PdfExtractionResponse, PdfUploadResponse
 from .llm import (
     ChatCompletionRequest,
     ChatMessage,
@@ -33,6 +33,7 @@ __all__ = [
     "UserListResponse",
     "UploadedPdfResponse",
     "PdfExtractionResponse",
+    "PdfUploadResponse",
     "ChatCompletionRequest",
     "ChatMessage",
     "CompletionRequest",

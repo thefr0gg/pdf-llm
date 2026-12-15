@@ -112,6 +112,8 @@ curl http://localhost:8000/v1/chat/completions \
 
 After uploading a PDF, call `POST /api/v1/pdfs/{pdf_id}/extract` to OCR every page with PaddleOCR, then request a structured JSON analysis from the LLM. OCR is the text extraction stage for both scanned and digitally generated PDFs. Run `scripts/download_ocr_models.py` before deployment to cache PaddleX weights in Docker; otherwise, the first extraction will download and initialize them at runtime.
 
+Each successful extraction is saved with its PDF, including the OCR text, LLM analysis, page count, and timestamp. The PDF History view can reopen every saved run. Uploads are deduplicated per user by SHA-256 of the file bytes; uploading identical bytes again reuses the existing PDF record.
+
 ## Local development
 
 Run the database, backend, and frontend through devp:
@@ -144,7 +146,7 @@ The backend exposes:
 
 - `/api/v1/auth/*` for login, logout, refresh, and current-user sessions
 - `/api/v1/users/*` for account administration
-- `/api/v1/pdfs/*` for upload, list, download, delete, and extraction
+- `/api/v1/pdfs/*` for upload, list, download, delete, extraction, and extraction history (`GET /api/v1/pdfs/{pdf_id}/extractions`)
 - `/v1/models`, `/v1/chat/completions`, `/v1/completions` for OpenAI-compatible inference
 
 FastAPI documentation is available at `http://localhost:8000/docs`.

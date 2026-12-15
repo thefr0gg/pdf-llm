@@ -1,13 +1,22 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, status
+import hashlib
+import time
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile, File, status
 from fastapi.responses import FileResponse
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from backend.auth.auth import Auth
 from backend.auth.dependency import get_auth
 from backend.database.deps import get_db
-from backend.database.tables import UploadedPdf
-from backend.route_models.pdf import UploadedPdfResponse, PdfExtractionResponse
+from backend.database.tables import PdfExtraction, UploadedPdf
+from backend.route_models.pdf import (
+    PdfExtractionResponse,
+    PdfUploadResponse,
+    UploadedPdfResponse,
+)
 from backend.settings import settings
 from backend.storage.pdf_storage import PdfStorageManager
 from backend.pdf_ocr import recognize_pdf_pages
@@ -15,7 +24,6 @@ from backend.llm import chat_completion
 from backend.llm.config import get_llm_config
 from backend.logger import logger
 from pypdf import PdfReader
-import time
 
 pdf_router = APIRouter(prefix="/api/v1/pdfs", tags=["pdfs"])
 
@@ -24,9 +32,68 @@ def _storage() -> PdfStorageManager:
     return PdfStorageManager(settings.pdf_storage_dir, settings.pdf_max_bytes)
 
 
-@pdf_router.post("", response_model=UploadedPdfResponse, status_code=status.HTTP_201_CREATED)
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as pdf_file:
+        for chunk in iter(lambda: pdf_file.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _backfill_pdf_hashes(
+    db: Session,
+    user_id: str,
+    storage: PdfStorageManager,
+) -> None:
+    records = (
+        db.query(UploadedPdf)
+        .filter(
+            UploadedPdf.user_id == user_id,
+            UploadedPdf.content_sha256.is_(None),
+        )
+        .all()
+    )
+    known_hashes = {
+        digest
+        for (digest,) in db.query(UploadedPdf.content_sha256)
+        .filter(
+            UploadedPdf.user_id == user_id,
+            UploadedPdf.content_sha256.is_not(None),
+        )
+        .all()
+    }
+
+    for record in records:
+        try:
+            path = storage.get_path(record.stored_name)
+        except FileNotFoundError:
+            logger.warning(
+                "Could not backfill PDF hash because stored file is missing: pdf_id=%s",
+                record.id,
+            )
+            continue
+
+        digest = _sha256_file(path)
+        if digest not in known_hashes:
+            record.content_sha256 = digest
+            known_hashes.add(digest)
+
+
+def _find_pdf_by_hash(db: Session, user_id: str, digest: str) -> UploadedPdf | None:
+    return (
+        db.query(UploadedPdf)
+        .filter(
+            UploadedPdf.user_id == user_id,
+            UploadedPdf.content_sha256 == digest,
+        )
+        .first()
+    )
+
+
+@pdf_router.post("", response_model=PdfUploadResponse, status_code=status.HTTP_201_CREATED)
 async def upload_pdf(
     request: Request,
+    response: Response,
     file: UploadFile = File(...),
     auth: Auth = Depends(get_auth),
     db: Session = Depends(get_db),
@@ -40,6 +107,24 @@ async def upload_pdf(
 
     content = await file.read()
     storage = _storage()
+    content_sha256 = hashlib.sha256(content).hexdigest()
+
+    existing = _find_pdf_by_hash(db, current_user.matricule, content_sha256)
+    if not existing:
+        _backfill_pdf_hashes(db, current_user.matricule, storage)
+        existing = _find_pdf_by_hash(db, current_user.matricule, content_sha256)
+    if existing:
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            existing = _find_pdf_by_hash(db, current_user.matricule, content_sha256)
+            if not existing:
+                raise
+        response.status_code = status.HTTP_200_OK
+        return PdfUploadResponse.model_validate(existing).model_copy(
+            update={"duplicate": True}
+        )
 
     try:
         stored_name, _ = storage.save(file.filename, content)
@@ -52,10 +137,21 @@ async def upload_pdf(
         stored_name=stored_name,
         content_type="application/pdf",
         size_bytes=len(content),
+        content_sha256=content_sha256,
     )
     db.add(record)
     try:
         db.commit()
+    except IntegrityError:
+        db.rollback()
+        storage.delete(stored_name)
+        existing = _find_pdf_by_hash(db, current_user.matricule, content_sha256)
+        if not existing:
+            raise
+        response.status_code = status.HTTP_200_OK
+        return PdfUploadResponse.model_validate(existing).model_copy(
+            update={"duplicate": True}
+        )
     except Exception:
         db.rollback()
         storage.delete(stored_name)
@@ -177,11 +273,49 @@ async def extract_pdf_data(
 
     total_elapsed = ocr_elapsed + llm_elapsed
     logger.info("PDF extraction completed: pdf_id=%s total_elapsed=%.2fs analysis_chars=%d", pdf_id, total_elapsed, len(analysis))
-    return PdfExtractionResponse(
+    extraction = PdfExtraction(
         pdf_id=pdf_id,
         page_count=page_count,
         extracted_text=extracted_text[:16000],
         analysis=analysis,
+    )
+    db.add(extraction)
+    try:
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.exception("Could not save PDF extraction history: pdf_id=%s", pdf_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Could not save PDF extraction history.",
+        ) from exc
+    db.refresh(extraction)
+    return extraction
+
+
+@pdf_router.get(
+    "/{pdf_id}/extractions",
+    response_model=list[PdfExtractionResponse],
+)
+async def list_pdf_extractions(
+    pdf_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    auth: Auth = Depends(get_auth),
+):
+    current_user = auth.get_current_user(request)
+    record = db.query(UploadedPdf).filter(
+        UploadedPdf.id == pdf_id,
+        UploadedPdf.user_id == current_user.matricule,
+    ).first()
+    if not record:
+        raise HTTPException(status_code=404, detail="PDF not found")
+
+    return (
+        db.query(PdfExtraction)
+        .filter(PdfExtraction.pdf_id == pdf_id)
+        .order_by(PdfExtraction.created_at.desc(), PdfExtraction.id.desc())
+        .all()
     )
 
 @pdf_router.get("/{pdf_id}")

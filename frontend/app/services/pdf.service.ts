@@ -7,14 +7,18 @@ export interface UploadedPdf {
   original_name: string;
   content_type: string;
   size_bytes: number;
+  content_sha256: string | null;
+  duplicate?: boolean;
   created_at: string;
 }
 
 export interface PdfExtractionResponse {
+  id: string;
   pdf_id: string;
   page_count: number;
   extracted_text: string;
   analysis: string;
+  created_at: string;
 }
 
 export class PdfService {
@@ -44,6 +48,10 @@ export class PdfService {
 
   static async extract(id: string): Promise<PdfExtractionResponse> {
     return apiClient.post<PdfExtractionResponse>(`${API_ENDPOINTS.PDFS.DOWNLOAD(id)}/extract`);
+  }
+
+  static async listExtractions(id: string): Promise<PdfExtractionResponse[]> {
+    return apiClient.get<PdfExtractionResponse[]>(`${API_ENDPOINTS.PDFS.DOWNLOAD(id)}/extractions`);
   }
 
   static async delete(id: string): Promise<void> {
