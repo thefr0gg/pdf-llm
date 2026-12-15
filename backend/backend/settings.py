@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     db_connect_timeout: int = 5
 
     # CORS
-    cors_origins: str = "http://localhost:3000,http://localhost:5173"
+    cors_origins: str = "http://localhost:5173"
 
     # Cookies
     cookie_secure: bool = False
