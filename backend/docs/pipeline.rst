@@ -17,8 +17,11 @@ Request flow
    characters. ``extracted_text_chars`` records the full OCR character count
    before truncation.
 6. Sends a chat-completion request to ``LLM_BASE_URL`` with the configured
-   ``model_name``, extraction prompt, and a 2,048-token output limit.
-7. Saves the result and metrics as a ``pdf_extractions`` row.
+   ``model_name``, extraction prompt, a 2,048-token output limit, and a
+   constrained JSON response schema.
+7. Validates and normalizes the model response against the extraction schema.
+   Invalid or empty responses fail the request and are not saved.
+8. Saves a valid result and its metrics as a ``pdf_extractions`` row.
 
 OCR is run on every page, including digitally generated PDFs. There is no
 separate embedded-text extraction path that bypasses OCR.
@@ -30,6 +33,14 @@ The PDF extraction endpoint calls ``{LLM_BASE_URL}/chat/completions``. In the
 default Compose stack this is ``http://llama:8080/v1/chat/completions``. The
 configured ``model_name`` must be accepted by that server; use the installed
 model-ID endpoint to confirm it.
+
+PDF responses use a fixed schema with ``document_type``, ``title``, ``summary``,
+``parties``, ``dates``, ``amounts``, ``identifiers``, and ``key_values``.
+The backend sends this schema to llama.cpp as a constrained JSON response
+format, then validates and pretty-prints the result before saving it. The
+administrator's extraction prompt can guide which information to prioritize,
+but cannot change the response shape. Qwen 3 models are requested with thinking
+disabled for this extraction task.
 
 The backend's own ``/v1/chat/completions`` and ``/v1/completions`` endpoints
 instead use a lazily loaded Transformers model at ``model_path``. That path

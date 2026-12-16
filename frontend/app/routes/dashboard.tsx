@@ -8,7 +8,7 @@ import { Button, Card, Input, Loader } from "~/components/common";
 import { useAuthRequired } from "~/lib/hooks";
 import { formatError } from "~/lib/utils";
 import { AuthService, type Session } from "~/services/auth.service";
-import { PdfService, type PdfExtractionResponse, type PdfOverviewItem, type PdfOverviewResponse, type UploadedPdf } from "~/services/pdf.service";
+import { PdfService, type LlmExtractionData, type PdfExtractionResponse, type PdfOverviewItem, type PdfOverviewResponse, type UploadedPdf } from "~/services/pdf.service";
 import { UserService, type CreateUserRequest, type HfTokenResponse, type LLMConfig, type UploadedModelFile, type UserListResponse } from "~/services/user.service";
 import { SettingsPanel, type Appearance, type SettingsTab } from "~/components/dashboard/settings-panel";
 import { UsersPanel, type EditingAccount } from "~/components/dashboard/users-panel";
@@ -155,8 +155,14 @@ function CopyButton({
 
 function JsonCodeBlock({
   value,
+  contentType = "OCR JSON",
+  maxHeightClassName = "max-h-64",
+  wrap = false,
 }: {
-  value: NonNullable<PdfExtractionResponse["ocr_data"]>;
+  value: unknown;
+  contentType?: string;
+  maxHeightClassName?: "max-h-64" | "max-h-96";
+  wrap?: boolean;
 }) {
   const source = JSON.stringify(value, null, 2);
   if (source === undefined) return null;
@@ -190,10 +196,265 @@ function JsonCodeBlock({
 
   return (
     <div className="mt-2">
-      <CopyButton text={source} contentType="OCR JSON" />
-      <pre className="max-h-64 overflow-auto whitespace-pre rounded-md bg-[#f7f8fa] p-3 text-xs leading-5">
+      <CopyButton text={source} contentType={contentType} />
+      <pre className={`${maxHeightClassName} overflow-auto ${wrap ? "whitespace-pre-wrap" : "whitespace-pre"} rounded-md bg-[#f7f8fa] p-3 text-xs leading-5`}>
         <code className="font-mono">{parts}</code>
       </pre>
+    </div>
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isLlmExtractionData(value: unknown): value is LlmExtractionData {
+  if (!isRecord(value)) return false;
+  return (
+    (value.document_type === null || typeof value.document_type === "string")
+    && (value.title === null || typeof value.title === "string")
+    && (value.summary === null || typeof value.summary === "string")
+    && Array.isArray(value.parties)
+    && value.parties.every(
+      (party) =>
+        isRecord(party)
+        && typeof party.name === "string"
+        && (party.role === null || typeof party.role === "string"),
+    )
+    && Array.isArray(value.dates)
+    && value.dates.every(
+      (date) =>
+        isRecord(date)
+        && typeof date.label === "string"
+        && typeof date.value === "string",
+    )
+    && Array.isArray(value.amounts)
+    && value.amounts.every(
+      (amount) =>
+        isRecord(amount)
+        && typeof amount.label === "string"
+        && typeof amount.value === "string"
+        && (amount.currency === null || typeof amount.currency === "string"),
+    )
+    && Array.isArray(value.identifiers)
+    && value.identifiers.every(
+      (identifier) =>
+        isRecord(identifier)
+        && typeof identifier.type === "string"
+        && typeof identifier.value === "string",
+    )
+    && Array.isArray(value.key_values)
+    && value.key_values.every(
+      (item) =>
+        isRecord(item)
+        && typeof item.label === "string"
+        && typeof item.value === "string",
+    )
+  );
+}
+
+function formatJsonLabel(value: string): string {
+  return value
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
+function JsonValueView({ value }: { value: unknown }) {
+  if (value === null || value === undefined) {
+    return <span className="text-[#98a2b3]">—</span>;
+  }
+  if (Array.isArray(value)) {
+    if (value.length === 0) return <span className="text-[#98a2b3]">—</span>;
+    return (
+      <ul className="space-y-2">
+        {value.map((item, index) => (
+          <li key={index} className="rounded bg-[#f7f8fa] p-2">
+            <JsonValueView value={item} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  if (isRecord(value)) {
+    return (
+      <dl className="space-y-2">
+        {Object.entries(value).map(([key, item]) => (
+          <div key={key}>
+            <dt className="text-xs font-medium text-[#667085]">{formatJsonLabel(key)}</dt>
+            <dd className="mt-0.5 text-sm text-[#344054]"><JsonValueView value={item} /></dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
+  return <span className="break-words text-sm text-[#344054]">{String(value)}</span>;
+}
+
+function ExtractionSection({
+  title,
+  children,
+}: {
+  title: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="min-w-0 rounded-md border border-[#e7e9ed] p-3">
+      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#667085]">{title}</h4>
+      {children}
+    </section>
+  );
+}
+
+function LlmResponseBlock({
+  value,
+  maxHeightClassName,
+}: {
+  value: string;
+  maxHeightClassName: "max-h-64" | "max-h-96";
+}) {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch (cause) {
+    if (!(cause instanceof SyntaxError)) throw cause;
+    return (
+      <pre className={`mt-3 ${maxHeightClassName} overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]`}>
+        {value}
+      </pre>
+    );
+  }
+
+  if (!isLlmExtractionData(parsed)) {
+    return (
+      <div className="mt-3 space-y-3">
+        {isRecord(parsed) ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {Object.entries(parsed).map(([key, item]) => (
+              <ExtractionSection key={key} title={formatJsonLabel(key)}>
+                <JsonValueView value={item} />
+              </ExtractionSection>
+            ))}
+          </div>
+        ) : (
+          <JsonValueView value={parsed} />
+        )}
+        <details>
+          <summary className="cursor-pointer text-sm font-medium text-[#667085]">
+            <Bilingual fr="Afficher le JSON LLM brut" en="Show raw LLM JSON" />
+          </summary>
+          <JsonCodeBlock
+            value={parsed}
+            contentType="LLM response JSON"
+            maxHeightClassName={maxHeightClassName}
+            wrap
+          />
+        </details>
+      </div>
+    );
+  }
+
+  const hasExtractedValues = Boolean(
+    parsed.document_type
+    || parsed.title
+    || parsed.summary
+    || parsed.parties.length
+    || parsed.dates.length
+    || parsed.amounts.length
+    || parsed.identifiers.length
+    || parsed.key_values.length,
+  );
+
+  return (
+    <div className="mt-3 space-y-3">
+      {parsed.document_type && (
+        <span className="inline-flex rounded-full bg-[#f5f3f4] px-2.5 py-1 text-xs font-medium text-[#344054]">
+          {parsed.document_type}
+        </span>
+      )}
+      {parsed.title && <h4 className="text-base font-semibold text-[#344054]">{parsed.title}</h4>}
+      {parsed.summary && <p className="text-sm leading-6 text-[#475467]">{parsed.summary}</p>}
+
+      {hasExtractedValues ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {parsed.parties.length > 0 && (
+            <ExtractionSection title={<Bilingual fr="Parties" en="Parties" />}>
+              <ul className="space-y-2">
+                {parsed.parties.map((party, index) => (
+                  <li key={`${party.name}-${index}`} className="text-sm text-[#344054]">
+                    <span className="font-medium">{party.name}</span>
+                    {party.role && <span className="ml-2 text-[#667085]">({party.role})</span>}
+                  </li>
+                ))}
+              </ul>
+            </ExtractionSection>
+          )}
+          {parsed.dates.length > 0 && (
+            <ExtractionSection title={<Bilingual fr="Dates" en="Dates" />}>
+              <dl className="space-y-2">
+                {parsed.dates.map((date, index) => (
+                  <div key={`${date.label}-${index}`}>
+                    <dt className="text-xs text-[#667085]">{date.label}</dt>
+                    <dd className="text-sm text-[#344054]">{date.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </ExtractionSection>
+          )}
+          {parsed.amounts.length > 0 && (
+            <ExtractionSection title={<Bilingual fr="Montants" en="Amounts" />}>
+              <dl className="space-y-2">
+                {parsed.amounts.map((amount, index) => (
+                  <div key={`${amount.label}-${index}`}>
+                    <dt className="text-xs text-[#667085]">{amount.label}</dt>
+                    <dd className="text-sm font-medium text-[#344054]">{amount.value}</dd>
+                    {amount.currency && <dd className="text-xs text-[#667085]">{amount.currency}</dd>}
+                  </div>
+                ))}
+              </dl>
+            </ExtractionSection>
+          )}
+          {parsed.identifiers.length > 0 && (
+            <ExtractionSection title={<Bilingual fr="Identifiants" en="Identifiers" />}>
+              <dl className="space-y-2">
+                {parsed.identifiers.map((identifier, index) => (
+                  <div key={`${identifier.type}-${index}`}>
+                    <dt className="text-xs text-[#667085]">{identifier.type}</dt>
+                    <dd className="break-all text-sm text-[#344054]">{identifier.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </ExtractionSection>
+          )}
+          {parsed.key_values.length > 0 && (
+            <ExtractionSection title={<Bilingual fr="Autres informations" en="Other details" />}>
+              <dl className="space-y-2">
+                {parsed.key_values.map((item, index) => (
+                  <div key={`${item.label}-${index}`}>
+                    <dt className="text-xs text-[#667085]">{item.label}</dt>
+                    <dd className="text-sm text-[#344054]">{item.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </ExtractionSection>
+          )}
+        </div>
+      ) : (
+        <p className="text-sm text-[#667085]">
+          <Bilingual fr="Aucune information exploitable n’a été trouvée." en="No useful information was found." />
+        </p>
+      )}
+
+      <details>
+        <summary className="cursor-pointer text-sm font-medium text-[#667085]">
+          <Bilingual fr="Afficher le JSON LLM brut" en="Show raw LLM JSON" />
+        </summary>
+        <JsonCodeBlock
+          value={parsed}
+          contentType="LLM response JSON"
+          maxHeightClassName={maxHeightClassName}
+          wrap
+        />
+      </details>
     </div>
   );
 }
@@ -1149,7 +1410,7 @@ export default function DashboardPage() {
                                     </div>
                                     <p className="mt-1 text-xs text-[#98a2b3]">{savedExtraction.page_count} pages</p>
                                     <ExtractionMetrics extraction={savedExtraction} fallbackPdfSizeBytes={pdf.size_bytes} />
-                                    <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{savedExtraction.analysis}</pre>
+                                    <LlmResponseBlock value={savedExtraction.analysis} maxHeightClassName="max-h-64" />
                                     <details className="mt-3">
                                       <summary className="cursor-pointer text-sm font-medium text-[#667085]">
                                         <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />
@@ -1217,7 +1478,7 @@ export default function DashboardPage() {
                         extraction={extraction}
                         fallbackPdfSizeBytes={documents.find((pdf) => pdf.id === extraction.pdf_id)?.size_bytes}
                       />
-                      <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{extraction.analysis}</pre>
+                      <LlmResponseBlock value={extraction.analysis} maxHeightClassName="max-h-96" />
                       <details className="mt-3">
                         <summary className="cursor-pointer text-sm font-medium text-[#667085]">
                           <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />

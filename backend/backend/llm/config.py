@@ -8,14 +8,7 @@ from backend.settings import settings
 _config_lock = Lock()
 
 
-DEFAULT_EXTRACTION_PROMPT = """You are a PDF data extraction assistant. Extract useful structured information from the following PDF text.
-
-INSTRUCTIONS:
-1. Return ONLY valid JSON. No markdown, no explanations, no text outside the JSON.
-2. Use these keys: title, authors, dates, organizations, amounts, identifiers, and any other important fields you find.
-3. Use null for missing values.
-4. If OCR confidence is low for certain text (unclear or garbled characters), make your best prediction and include a "_ocr_confidence" field noting which fields may be unreliable.
-5. Ensure the JSON is well-formed and parseable.
+DEFAULT_EXTRACTION_PROMPT = """Extract useful information from the following PDF text. Follow the required JSON response schema exactly and use key_values for useful details that do not fit another field.
 
 PDF TEXT:
 {text}"""

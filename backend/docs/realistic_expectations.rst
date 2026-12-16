@@ -18,19 +18,27 @@ but it is not a guaranteed normalized document schema.
 LLM output
 ----------
 
-The extraction prompt requests JSON and asks the model to identify useful
-fields. The backend returns the model response as text; it does not parse,
-validate, or repair JSON. A response can be incomplete, malformed, omit fields,
-or infer facts that are not in the document. Treat results as assistance, not
-as authoritative records. Validate high-impact financial, legal, identity, or
-medical information manually.
+The backend constrains the response to a common JSON schema and validates it
+before saving. It includes ``document_type``, ``title``, ``summary``, and
+collections for ``parties``, ``dates``, ``amounts``, ``identifiers``, and
+document-specific ``key_values``. Missing scalar values are ``null``; missing
+collections are empty arrays. The interface renders these fields in grouped
+sections and keeps raw JSON available as an expandable option.
+
+Schema validation checks the response shape, not whether extracted facts are
+true. The model can still misread OCR, infer unsupported facts, or omit
+relevant details. Treat results as assistance, not authoritative records.
+Validate high-impact financial, legal, identity, or medical information
+manually. Empty or schema-invalid responses fail rather than being saved.
 
 Input length is capped at 16,000 OCR characters before the LLM call. Text after
 that limit is not sent, so a long document may have later pages or sections
 omitted. The saved ``extracted_text`` field is capped to the same length, though
-``extracted_text_chars`` reports the full OCR character count. The extraction
-call requests at most 2,048 output tokens. It does not automatically split a
-document into chunks or reconcile multiple model responses.
+``extracted_text_chars`` reports the full OCR character count. Each extraction
+request allows up to 2,048 output tokens. If the server explicitly reports
+length truncation and some visible JSON was produced, the backend makes up to
+two bounded continuation requests. It does not split the input document into
+chunks or reconcile multiple document analyses.
 
 Performance and capacity
 ------------------------

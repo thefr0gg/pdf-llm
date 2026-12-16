@@ -38,6 +38,17 @@ export interface PdfOverviewResponse {
   offset: number;
 }
 
+export interface LlmExtractionData {
+  document_type: string | null;
+  title: string | null;
+  summary: string | null;
+  parties: { name: string; role: string | null }[];
+  dates: { label: string; value: string }[];
+  amounts: { label: string; value: string; currency: string | null }[];
+  identifiers: { type: string; value: string }[];
+  key_values: { label: string; value: string }[];
+}
+
 export interface PdfExtractionResponse {
   id: string;
   pdf_id: string;

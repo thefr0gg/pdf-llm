@@ -84,6 +84,58 @@ LLM server does not report them. ``total_duration_ms`` measures PDF parsing,
 OCR, and LLM response time; it does not include writing the extraction row to
 the database.
 
+The ``analysis`` field is a pretty-printed JSON string with this fixed shape:
+
+.. code-block:: json
+
+   {
+     "document_type": "invoice",
+     "title": "Invoice 1042",
+     "summary": "Invoice for consulting services.",
+     "parties": [
+       {"name": "Example Ltd", "role": "issuer"},
+       {"name": "Taylor Smith", "role": "customer"}
+     ],
+     "dates": [
+       {"label": "Issue date", "value": "2025-02-14"}
+     ],
+     "amounts": [
+       {"label": "Total", "value": "125.00", "currency": "EUR"}
+     ],
+     "identifiers": [
+       {"type": "Invoice number", "value": "1042"}
+     ],
+     "key_values": [
+       {"label": "Payment terms", "value": "Net 30"}
+     ]
+   }
+
+``analysis`` is a string containing this JSON object; API clients should parse
+the string before reading fields. Every top-level key is required:
+
+* ``document_type``, ``title``, and ``summary`` are strings or ``null``.
+* ``parties`` is an array of objects with ``name`` (string) and ``role``
+  (string or ``null``). It can contain people and organizations.
+* ``dates`` is an array of objects with ``label`` and ``value`` strings.
+  Values preserve the date as recognized from the document; they are not
+  guaranteed to use a normalized date format.
+* ``amounts`` is an array of objects with ``label`` and ``value`` strings and
+  ``currency`` (string or ``null``). The value preserves the amount as
+  recognized; a currency is supplied when it can be identified.
+* ``identifiers`` is an array of objects with ``type`` and ``value`` strings.
+* ``key_values`` is an array of objects with ``label`` and ``value`` strings
+  for other useful facts that do not fit the dedicated collections.
+
+Collections without entries are empty arrays. Do not omit top-level keys or
+item properties, even when their value is unknown. The generation request uses
+the schema as a constrained JSON response format, and the backend validates
+the result before saving it. A response that is empty or does not match the
+schema fails the extraction instead of creating a history entry.
+
+The UI displays the parsed values in grouped sections by default. Expand
+**Show raw LLM JSON** to inspect or copy the serialized response. Older saved
+responses that predate this schema are shown as generic fields.
+
 Browse the user's PDFs and past successful extraction runs:
 
 .. code-block:: powershell
@@ -130,8 +182,8 @@ returns.
 
 The Model settings API also accepts ``model_path``, ``model_name``,
 ``max_memory_mb``, ``ocr_language``, and ``extraction_prompt``. The prompt asks
-the LLM for JSON, but the backend returns the model's response as text and does
-not validate that it is parseable JSON.
+the LLM to prioritize relevant information. The fixed extraction schema is
+enforced separately, so a custom prompt cannot alter the response structure.
 
 Manage sessions and accounts
 ----------------------------

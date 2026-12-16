@@ -6,6 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile, File, status
 from fastapi.responses import FileResponse
+from pydantic import ValidationError
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -27,6 +28,11 @@ from backend.pdf_ocr import recognize_pdf_pages
 from backend.resource_monitor import ProcessResourceMonitor
 from backend.llm import chat_completion
 from backend.llm.config import get_llm_config
+from backend.llm.extraction_schema import (
+    LLM_EXTRACTION_RESPONSE_FORMAT,
+    LLM_EXTRACTION_SYSTEM_PROMPT,
+    LLMExtractionData,
+)
 from backend.logger import logger
 from pypdf import PdfReader
 
@@ -434,11 +440,17 @@ async def extract_pdf_data(
             base_url=settings.llm_base_url,
             model=config["model_name"],
             messages=[
-                {"role": "system", "content": "You extract structured data from PDFs accurately. Return only valid JSON."},
+                {"role": "system", "content": LLM_EXTRACTION_SYSTEM_PROMPT},
                 {"role": "user", "content": extraction_prompt},
             ],
             max_tokens=2048,
             timeout_seconds=settings.llm_timeout_seconds,
+            response_format=LLM_EXTRACTION_RESPONSE_FORMAT,
+            chat_template_kwargs=(
+                {"enable_thinking": False}
+                if config["model_name"].lower().startswith("qwen3")
+                else None
+            ),
         )
     except Exception as exc:
         logger.error("PDF LLM extraction failed: pdf_id=%s model=%s error=%s", pdf_id, config["model_name"], exc, exc_info=True)
@@ -449,8 +461,42 @@ async def extract_pdf_data(
     total_duration_ms = round((time.perf_counter() - operation_started) * 1000)
     ocr_duration_ms = round(ocr_elapsed * 1000)
     llm_duration_ms = round(llm_elapsed * 1000)
-    logger.info("PDF LLM extraction completed: pdf_id=%s elapsed=%.2fs analysis_chars=%d", pdf_id, llm_elapsed, len(analysis))
+    logger.info(
+        "PDF LLM extraction completed: pdf_id=%s elapsed=%.2fs analysis_chars=%d finish_reason=%s continuations=%d",
+        pdf_id,
+        llm_elapsed,
+        len(analysis),
+        completion.finish_reason,
+        completion.continuation_count,
+    )
     logger.debug("LLM raw response: pdf_id=%s analysis=%s", pdf_id, analysis[:500] if analysis else None)
+
+    if not analysis.strip():
+        logger.error(
+            "PDF LLM returned no visible answer: pdf_id=%s finish_reason=%s completion_tokens=%s",
+            pdf_id,
+            completion.finish_reason,
+            completion.completion_tokens,
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="The LLM returned an empty answer. Check its output limit and reasoning settings.",
+        )
+
+    try:
+        structured_analysis = LLMExtractionData.model_validate_json(analysis)
+    except ValidationError as exc:
+        logger.error(
+            "PDF LLM response did not match the required schema: pdf_id=%s finish_reason=%s validation_errors=%d",
+            pdf_id,
+            completion.finish_reason,
+            exc.error_count(),
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="The LLM response did not match the required extraction JSON format.",
+        ) from exc
+    analysis = structured_analysis.model_dump_json(indent=2)
 
     logger.info("PDF extraction completed: pdf_id=%s total_elapsed=%.2fs analysis_chars=%d", pdf_id, total_duration_ms / 1000, len(analysis))
     extraction = PdfExtraction(

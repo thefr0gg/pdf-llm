@@ -16,6 +16,7 @@ from backend.database.deps import get_db
 from backend.database.tables import Base, PdfExtraction, UploadedPdf, User
 from backend.llm.client import ChatCompletionResult
 from backend.pdf_ocr import _recognized_ocr_data
+from backend.llm.extraction_schema import LLM_EXTRACTION_RESPONSE_FORMAT
 from backend.routes import pdf_route
 from backend.settings import settings
 from backend.storage.pdf_storage import PdfStorageManager
@@ -247,6 +248,16 @@ class PdfHistoryTests(unittest.TestCase):
         content = b"%PDF-1.7\nscanned sample"
         uploaded = self._upload(content)
         pdf_id = uploaded.json()["id"]
+        structured_analysis = {
+            "document_type": "invoice",
+            "title": "Sample invoice",
+            "summary": "Invoice from Example Co.",
+            "parties": [{"name": "Example Co.", "role": "issuer"}],
+            "dates": [{"label": "Issue date", "value": "2025-01-03"}],
+            "amounts": [{"label": "Total", "value": "$19.95", "currency": "USD"}],
+            "identifiers": [{"type": "Invoice number", "value": "INV-001"}],
+            "key_values": [{"label": "Payment terms", "value": "Net 30"}],
+        }
 
         with (
             patch.object(
@@ -290,18 +301,18 @@ class PdfHistoryTests(unittest.TestCase):
                 return_value={
                     "ocr_language": "en",
                     "extraction_prompt": "{text}",
-                    "model_name": "test-model",
+                    "model_name": "qwen3.5-4b-q4_k_m",
                 },
             ),
             patch.object(
                 pdf_route,
                 "chat_completion",
                 return_value=ChatCompletionResult(
-                    content="structured result",
+                    content=json.dumps(structured_analysis),
                     prompt_tokens=42,
                     completion_tokens=7,
                 ),
-            ),
+            ) as llm_mock,
         ):
             for _ in range(2):
                 result = self.client.post(f"/api/v1/pdfs/{pdf_id}/extract")
@@ -310,7 +321,10 @@ class PdfHistoryTests(unittest.TestCase):
                     result.json()["extracted_text"],
                     "scanned page one\n\nscanned page two",
                 )
-                self.assertEqual(result.json()["analysis"], "structured result")
+                self.assertEqual(
+                    json.loads(result.json()["analysis"]),
+                    structured_analysis,
+                )
                 self.assertEqual(result.json()["ocr_data"][0]["page"], 1)
                 self.assertEqual(result.json()["pdf_size_bytes"], len(content))
                 self.assertGreaterEqual(result.json()["total_duration_ms"], 0)
@@ -326,10 +340,13 @@ class PdfHistoryTests(unittest.TestCase):
                     result.json()["extracted_text_chars"],
                     len("scanned page one\n\nscanned page two"),
                 )
-                self.assertEqual(result.json()["analysis_chars"], len("structured result"))
+                self.assertEqual(
+                    result.json()["analysis_chars"],
+                    len(result.json()["analysis"]),
+                )
                 self.assertEqual(result.json()["llm_prompt_tokens"], 42)
                 self.assertEqual(result.json()["llm_completion_tokens"], 7)
-                self.assertEqual(result.json()["llm_model"], "test-model")
+                self.assertEqual(result.json()["llm_model"], "qwen3.5-4b-q4_k_m")
                 self.assertEqual(result.json()["ocr_language"], "en")
                 self.assertEqual(
                     result.json()["ocr_data"][0]["predictions"][0]["res"]["rec_scores"],
@@ -337,11 +354,24 @@ class PdfHistoryTests(unittest.TestCase):
                 )
 
             self.assertEqual(ocr_mock.call_args_list[0].args[1], [0, 1])
+            self.assertEqual(
+                llm_mock.call_args.kwargs["chat_template_kwargs"],
+                {"enable_thinking": False},
+            )
+            self.assertEqual(
+                llm_mock.call_args.kwargs["response_format"],
+                LLM_EXTRACTION_RESPONSE_FORMAT,
+            )
 
         history = self.client.get(f"/api/v1/pdfs/{pdf_id}/extractions")
         self.assertEqual(history.status_code, 200)
         self.assertEqual(len(history.json()), 2)
-        self.assertTrue(all(item["analysis"] == "structured result" for item in history.json()))
+        self.assertTrue(
+            all(
+                json.loads(item["analysis"]) == structured_analysis
+                for item in history.json()
+            )
+        )
         self.assertEqual(history.json()[0]["ocr_data"][1]["page"], 2)
         self.assertEqual(history.json()[0]["pdf_size_bytes"], len(content))
         self.assertIsNotNone(history.json()[0]["ocr_process_cpu_time_ms"])
@@ -353,6 +383,57 @@ class PdfHistoryTests(unittest.TestCase):
             headers={"x-user": "other"},
         )
         self.assertEqual(unauthorized.status_code, 404)
+
+    def test_empty_or_truncated_llm_answer_is_not_saved(self):
+        invalid_responses = [
+            ("", "length"),
+            ('{"partial":', "length"),
+            ('{"title":"Old format"}', "stop"),
+        ]
+        for content, finish_reason in invalid_responses:
+            uploaded = self._upload(b"%PDF-1.7\nscanned sample")
+            pdf_id = uploaded.json()["id"]
+
+            with (
+                patch.object(
+                    pdf_route,
+                    "PdfReader",
+                    return_value=SimpleNamespace(pages=[object()]),
+                ),
+                patch.object(
+                    pdf_route,
+                    "recognize_pdf_pages",
+                    return_value={
+                        0: {"text": "recognized text", "predictions": []}
+                    },
+                ),
+                patch.object(
+                    pdf_route,
+                    "get_llm_config",
+                    return_value={
+                        "ocr_language": "en",
+                        "extraction_prompt": "{text}",
+                        "model_name": "test-model",
+                    },
+                ),
+                patch.object(
+                    pdf_route,
+                    "chat_completion",
+                    return_value=ChatCompletionResult(
+                        content=content,
+                        prompt_tokens=42,
+                        completion_tokens=6144,
+                        finish_reason=finish_reason,
+                        continuation_count=2,
+                    ),
+                ),
+            ):
+                result = self.client.post(f"/api/v1/pdfs/{pdf_id}/extract")
+
+            self.assertEqual(result.status_code, 502)
+            history = self.client.get(f"/api/v1/pdfs/{pdf_id}/extractions")
+            self.assertEqual(history.status_code, 200)
+            self.assertEqual(history.json(), [])
 
 
 if __name__ == "__main__":
