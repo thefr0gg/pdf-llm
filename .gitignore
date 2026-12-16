@@ -204,3 +204,5 @@ cython_debug/
 #     Sphinx docs .gitignore       #
 # -------------------------------- #
 _build/
+
+archive/
