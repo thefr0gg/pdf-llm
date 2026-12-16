@@ -12,6 +12,20 @@ export interface UploadedPdf {
   created_at: string;
 }
 
+export interface PdfBatchUploadItem {
+  filename: string;
+  pdf: UploadedPdf | null;
+  error: string | null;
+}
+
+export interface PdfBatchUploadResponse {
+  results: PdfBatchUploadItem[];
+}
+
+export interface PdfUploadLimitResponse {
+  max_files_per_upload: number;
+}
+
 export interface PdfOverviewItem extends UploadedPdf {
   uploader_name: string;
   uploader_is_admin: boolean;
@@ -90,6 +104,14 @@ export class PdfService {
 
   static async upload(file: File): Promise<UploadedPdf> {
     return apiClient.upload<UploadedPdf>(API_ENDPOINTS.PDFS.UPLOAD, file);
+  }
+
+  static async uploadMany(files: File[]): Promise<PdfBatchUploadResponse> {
+    return apiClient.uploadFiles<PdfBatchUploadResponse>(API_ENDPOINTS.PDFS.BATCH_UPLOAD, files);
+  }
+
+  static async getUploadLimit(): Promise<PdfUploadLimitResponse> {
+    return apiClient.get<PdfUploadLimitResponse>(API_ENDPOINTS.PDFS.UPLOAD_LIMIT);
   }
 
   static async download(pdf: UploadedPdf): Promise<void> {

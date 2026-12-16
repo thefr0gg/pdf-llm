@@ -25,6 +25,7 @@ class LLMConfigRequest(BaseModel):
     max_memory_mb: int = Field(default=8192, ge=256, le=1048576)
     ocr_language: str = Field(default="fr", min_length=2, max_length=10)
     extraction_prompt: str = Field(default=DEFAULT_EXTRACTION_PROMPT)
+    max_pdf_files_per_upload: int = Field(default=10, ge=1, le=100)
 
 
 class InstalledModelsResponse(BaseModel):

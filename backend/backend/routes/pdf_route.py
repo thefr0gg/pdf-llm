@@ -17,9 +17,12 @@ from backend.auth.dependency import get_auth
 from backend.database.deps import get_db
 from backend.database.tables import PdfExtraction, UploadedPdf, User
 from backend.route_models.pdf import (
+    PdfBatchUploadItem,
+    PdfBatchUploadResponse,
     PdfExtractionResponse,
     PdfOverviewResponse,
     PdfUploadResponse,
+    PdfUploadLimitResponse,
     UploadedPdfResponse,
 )
 from backend.settings import settings
@@ -131,38 +134,32 @@ def _average_ocr_confidence(
     return sum(scores) / len(scores) if scores else None
 
 
-@pdf_router.post("", response_model=PdfUploadResponse, status_code=status.HTTP_201_CREATED)
-async def upload_pdf(
-    request: Request,
-    response: Response,
-    file: UploadFile = File(...),
-    auth: Auth = Depends(get_auth),
-    db: Session = Depends(get_db),
-):
-    current_user = auth.get_current_user(request)
-
+async def _upload_pdf_for_user(
+    file: UploadFile,
+    user_id: str,
+    db: Session,
+    storage: PdfStorageManager,
+) -> PdfUploadResponse:
     if not file.filename:
         raise HTTPException(status_code=400, detail="PDF filename is required")
     if not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported")
 
     content = await file.read()
-    storage = _storage()
     content_sha256 = hashlib.sha256(content).hexdigest()
 
-    existing = _find_pdf_by_hash(db, current_user.matricule, content_sha256)
+    existing = _find_pdf_by_hash(db, user_id, content_sha256)
     if not existing:
-        _backfill_pdf_hashes(db, current_user.matricule, storage)
-        existing = _find_pdf_by_hash(db, current_user.matricule, content_sha256)
+        _backfill_pdf_hashes(db, user_id, storage)
+        existing = _find_pdf_by_hash(db, user_id, content_sha256)
     if existing:
         try:
             db.commit()
         except IntegrityError:
             db.rollback()
-            existing = _find_pdf_by_hash(db, current_user.matricule, content_sha256)
+            existing = _find_pdf_by_hash(db, user_id, content_sha256)
             if not existing:
                 raise
-        response.status_code = status.HTTP_200_OK
         return PdfUploadResponse.model_validate(existing).model_copy(
             update={"duplicate": True}
         )
@@ -170,10 +167,10 @@ async def upload_pdf(
     try:
         stored_name, _ = storage.save(file.filename, content)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     record = UploadedPdf(
-        user_id=current_user.matricule,
+        user_id=user_id,
         original_name=file.filename[:255],
         stored_name=stored_name,
         content_type="application/pdf",
@@ -186,10 +183,9 @@ async def upload_pdf(
     except IntegrityError:
         db.rollback()
         storage.delete(stored_name)
-        existing = _find_pdf_by_hash(db, current_user.matricule, content_sha256)
+        existing = _find_pdf_by_hash(db, user_id, content_sha256)
         if not existing:
             raise
-        response.status_code = status.HTTP_200_OK
         return PdfUploadResponse.model_validate(existing).model_copy(
             update={"duplicate": True}
         )
@@ -198,7 +194,63 @@ async def upload_pdf(
         storage.delete(stored_name)
         raise
     db.refresh(record)
-    return record
+    return PdfUploadResponse.model_validate(record)
+
+
+@pdf_router.post("", response_model=PdfUploadResponse, status_code=status.HTTP_201_CREATED)
+async def upload_pdf(
+    request: Request,
+    response: Response,
+    file: UploadFile = File(...),
+    auth: Auth = Depends(get_auth),
+    db: Session = Depends(get_db),
+):
+    current_user = auth.get_current_user(request)
+    storage = _storage()
+    result = await _upload_pdf_for_user(file, current_user.matricule, db, storage)
+    if result.duplicate:
+        response.status_code = status.HTTP_200_OK
+    return result
+
+
+@pdf_router.get("/upload-limit", response_model=PdfUploadLimitResponse)
+async def get_pdf_upload_limit(
+    request: Request,
+    auth: Auth = Depends(get_auth),
+):
+    auth.get_current_user(request)
+    return {"max_files_per_upload": get_llm_config()["max_pdf_files_per_upload"]}
+
+
+@pdf_router.post("/batch", response_model=PdfBatchUploadResponse)
+async def upload_pdfs(
+    request: Request,
+    files: list[UploadFile] = File(...),
+    auth: Auth = Depends(get_auth),
+    db: Session = Depends(get_db),
+):
+    user_id = auth.get_current_user(request).matricule
+    max_files = get_llm_config()["max_pdf_files_per_upload"]
+    if not files:
+        raise HTTPException(status_code=400, detail="At least one PDF is required")
+    if len(files) > max_files:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Upload no more than {max_files} PDFs at a time",
+        )
+
+    storage = _storage()
+    results: list[PdfBatchUploadItem] = []
+    for file in files:
+        filename = file.filename or ""
+        try:
+            uploaded_pdf = await _upload_pdf_for_user(file, user_id, db, storage)
+            results.append(PdfBatchUploadItem(filename=filename, pdf=uploaded_pdf))
+        except HTTPException as exc:
+            detail = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
+            results.append(PdfBatchUploadItem(filename=filename, error=detail))
+
+    return PdfBatchUploadResponse(results=results)
 
 
 @pdf_router.get("", response_model=list[UploadedPdfResponse])

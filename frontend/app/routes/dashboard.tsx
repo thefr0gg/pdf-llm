@@ -485,7 +485,10 @@ export default function DashboardPage() {
   const [showRevokeAllConfirmation, setShowRevokeAllConfirmation] = useState(false);
   const [editingAccount, setEditingAccount] = useState<EditingAccount | null>(null);
   const [documents, setDocuments] = useState<UploadedPdf[]>([]);
+  const [sessionPdfIds, setSessionPdfIds] = useState<Set<string>>(() => new Set());
   const [isLoadingDocuments, setIsLoadingDocuments] = useState(false);
+  const [maxPdfFilesPerUpload, setMaxPdfFilesPerUpload] = useState(10);
+  const [isUploadLimitLoaded, setIsUploadLimitLoaded] = useState(false);
   const [pdfOverview, setPdfOverview] = useState<PdfOverviewResponse | null>(null);
   const [selectedOverviewPdf, setSelectedOverviewPdf] = useState<PdfOverviewItem | null>(null);
   const [isLoadingOverview, setIsLoadingOverview] = useState(false);
@@ -499,6 +502,8 @@ export default function DashboardPage() {
   const [showHistory, setShowHistory] = useState(false);
   const [extraction, setExtraction] = useState<PdfExtractionResponse | null>(null);
   const [isExtracting, setIsExtracting] = useState<string | null>(null);
+  const [isBatchExtracting, setIsBatchExtracting] = useState(false);
+  const [batchExtractionProgress, setBatchExtractionProgress] = useState<{ current: number; total: number; name: string } | null>(null);
   const [expandedPdfHistoryId, setExpandedPdfHistoryId] = useState<string | null>(null);
   const [pdfExtractionHistory, setPdfExtractionHistory] = useState<Record<string, PdfExtractionResponse[]>>({});
   const [isLoadingPdfHistory, setIsLoadingPdfHistory] = useState<string | null>(null);
@@ -508,6 +513,7 @@ export default function DashboardPage() {
     max_memory_mb: 8192,
     ocr_language: "fr",
     extraction_prompt: "",
+    max_pdf_files_per_upload: 10,
   });
   const [isSavingModel, setIsSavingModel] = useState(false);
   const [installedModelIds, setInstalledModelIds] = useState<string[]>([]);
@@ -534,6 +540,7 @@ export default function DashboardPage() {
     is_active: true,
     is_admin: false,
   });
+  const sessionDocuments = documents.filter((pdf) => sessionPdfIds.has(pdf.id));
 
   const refreshInstalledModelIds = async () => {
     setIsLoadingModelIds(true);
@@ -571,14 +578,14 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (isExtracting) {
+      if (isExtracting || isBatchExtracting) {
         event.preventDefault();
         event.returnValue = "";
       }
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [isExtracting]);
+  }, [isExtracting, isBatchExtracting]);
 
   useEffect(() => {
     const segments = location.pathname.split("/").filter(Boolean);
@@ -636,6 +643,7 @@ export default function DashboardPage() {
     let isCurrent = true;
     if (activeTab === "documents") {
       setIsLoadingDocuments(true);
+      setIsUploadLimitLoaded(false);
       PdfService.list()
         .then((result) => {
           if (isCurrent) setDocuments(result);
@@ -646,6 +654,16 @@ export default function DashboardPage() {
         .finally(() => {
           if (isCurrent) setIsLoadingDocuments(false);
         });
+      PdfService.getUploadLimit()
+        .then((result) => {
+          if (isCurrent) {
+            setMaxPdfFilesPerUpload(result.max_files_per_upload);
+            setIsUploadLimitLoaded(true);
+          }
+        })
+        .catch((cause) => {
+          if (isCurrent) setError(formatError(cause));
+        })
     }
     if (activeTab === "overview") {
       setIsLoadingOverview(true);
@@ -692,29 +710,44 @@ export default function DashboardPage() {
     setUsers(result);
   };
 
-  const uploadPdf = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  const uploadPdfs = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (files.length === 0) return;
+    if (files.length > maxPdfFilesPerUpload) {
+      setError(`Sélectionnez au maximum ${maxPdfFilesPerUpload} PDF à la fois.`);
+      return;
+    }
+
     setIsUploading(true);
     setError(null);
     setMessage(null);
     try {
-      const uploaded = await PdfService.upload(file);
+      const { results } = await PdfService.uploadMany(files);
+      const successfulUploads = results.filter((result) => result.pdf !== null);
+      const failedUploads = results.filter((result) => result.error !== null);
+      setSessionPdfIds((current) => {
+        const updated = new Set(current);
+        successfulUploads.forEach((result) => {
+          if (result.pdf) updated.add(result.pdf.id);
+        });
+        return updated;
+      });
       setDocuments(await PdfService.list());
-      setMessage(
-        uploaded.duplicate
-          ? "Ce PDF est déjà présent dans votre historique."
-          : "PDF téléversé.",
-      );
+      if (successfulUploads.length > 0) {
+        setMessage(`${successfulUploads.length} PDF sur ${files.length} téléversés ou déjà présents dans l’historique.`);
+      }
+      if (failedUploads.length > 0) {
+        setError(failedUploads.map((result) => `${result.filename}: ${result.error}`).join("; "));
+      }
     } catch (cause) {
       setError(formatError(cause));
     } finally {
       setIsUploading(false);
-      event.target.value = "";
     }
   };
 
-  const extractPdf = async (pdf: UploadedPdf) => {
+  const extractPdf = async (pdf: UploadedPdf): Promise<string | null> => {
     console.info("[PDF] Extraction started", { pdfId: pdf.id, name: pdf.original_name });
     setIsExtracting(pdf.id);
     setError(null);
@@ -729,11 +762,44 @@ export default function DashboardPage() {
         return updated;
       });
       setMessage("Données PDF extraites.");
+      return null;
     } catch (cause) {
       console.error("[PDF] Extraction failed", { pdfId: pdf.id, cause });
-      setError(formatError(cause));
+      const errorMessage = formatError(cause);
+      setError(errorMessage);
+      return errorMessage;
     } finally {
       setIsExtracting(null);
+    }
+  };
+
+  const extractAllSessionPdfs = async () => {
+    if (sessionDocuments.length === 0) return;
+    setIsBatchExtracting(true);
+    setError(null);
+    setMessage(null);
+    const failures: string[] = [];
+    try {
+      for (let index = 0; index < sessionDocuments.length; index += 1) {
+        const pdf = sessionDocuments[index];
+        setBatchExtractionProgress({
+          current: index + 1,
+          total: sessionDocuments.length,
+          name: pdf.original_name,
+        });
+        const errorMessage = await extractPdf(pdf);
+        if (errorMessage) failures.push(`${pdf.original_name}: ${errorMessage}`);
+      }
+      if (failures.length > 0) {
+        const completedCount = sessionDocuments.length - failures.length;
+        setMessage(`Extraction terminée pour ${completedCount} PDF sur ${sessionDocuments.length}.`);
+        setError(failures.join("; "));
+      } else {
+        setMessage(`Extraction terminée pour les ${sessionDocuments.length} PDF.`);
+      }
+    } finally {
+      setIsBatchExtracting(false);
+      setBatchExtractionProgress(null);
     }
   };
 
@@ -763,6 +829,11 @@ export default function DashboardPage() {
     try {
       await PdfService.delete(id);
       setDocuments((current) => current.filter((item) => item.id !== id));
+      setSessionPdfIds((current) => {
+        const updated = new Set(current);
+        updated.delete(id);
+        return updated;
+      });
       setPdfExtractionHistory((current) => {
         const updated = { ...current };
         delete updated[id];
@@ -992,7 +1063,7 @@ export default function DashboardPage() {
             <button
               key={tab.id}
               type="button"
-              disabled={!!isExtracting}
+              disabled={!!isExtracting || isBatchExtracting}
               onClick={() => { navigate(`/${tab.id}`); setMessage(null); setError(null); }}
               className={`w-full rounded-md px-3 py-2.5 text-left text-sm font-medium cursor-pointer transition-all duration-200 hover:translate-x-0.5 hover:shadow-sm ${
                 activeTab === tab.id
@@ -1048,7 +1119,7 @@ export default function DashboardPage() {
               <button
                 key={tab.id}
                 type="button"
-                disabled={!!isExtracting}
+                disabled={!!isExtracting || isBatchExtracting}
                 onClick={() => { navigate(`/${tab.id}`); setMessage(null); setError(null); }}
                 className={`shrink-0 rounded-md px-3 py-2 text-sm font-medium ${activeTab === tab.id ? "bg-[#edf4ff] text-[#175cd3]" : "text-[#667085]"}} ${isExtracting ? "opacity-50 cursor-not-allowed" : ""}`}
               >
@@ -1061,6 +1132,16 @@ export default function DashboardPage() {
           {activeTab !== "users" && (
           <div className="mb-8 flex items-end justify-between">
             <div className={activeTab === "documents" && showHistory ? "flex flex-col items-start gap-3" : "flex items-end gap-3"}>
+              {activeTab === "documents" && showHistory && (
+                <button
+                  type="button"
+                  onClick={() => setShowHistory(false)}
+                  className="inline-flex items-center gap-2 text-sm font-medium text-[#344054] hover:text-[#161a1d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b1a7a6]"
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <Bilingual fr="Retour aux téléversements" en="Back to uploads" />
+                </button>
+              )}
               <h1 className="text-2xl font-semibold text-[#202939]">
                 {activeTab === "overview" && (selectedOverviewPdf?.original_name ?? <Bilingual fr="Vue générale" en="Overview" />)}
                 {activeTab === "documents" && (
@@ -1071,12 +1152,6 @@ export default function DashboardPage() {
                 {activeTab === "settings" && <Bilingual fr="Paramètres" en="Settings" />}
                 {activeTab === "model" && <Bilingual fr="Configuration du modèle" en="Model configuration" />}
               </h1>
-              {activeTab === "documents" && showHistory && (
-                <Button type="button" onClick={() => setShowHistory(false)}>
-                  <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
-                  <Bilingual fr="Retour aux téléversements" en="Back to uploads" />
-                </Button>
-              )}
             </div>
             {activeTab === "model" && isAdmin && (
               <Button
@@ -1330,6 +1405,7 @@ export default function DashboardPage() {
                           type="button"
                           size="sm"
                           variant="secondary"
+                          className="rounded-md border border-[#817a79] bg-[#b1a7a6] text-[#161a1d] shadow-sm transition-colors hover:bg-[#9f9695] disabled:opacity-60"
                           disabled={isLoadingOverview || overviewOffset === 0}
                           onClick={() => setOverviewOffset((current) => Math.max(0, current - overviewPageSize))}
                         >
@@ -1342,6 +1418,7 @@ export default function DashboardPage() {
                           type="button"
                           size="sm"
                           variant="secondary"
+                          className="rounded-md border border-[#817a79] bg-[#b1a7a6] text-[#161a1d] shadow-sm transition-colors hover:bg-[#9f9695] disabled:opacity-60"
                           disabled={isLoadingOverview || overviewOffset + overviewPageSize >= overviewTotal}
                           onClick={() => setOverviewOffset((current) => current + overviewPageSize)}
                         >
@@ -1455,17 +1532,48 @@ export default function DashboardPage() {
                         type="button"
                         size="sm"
                         variant="secondary"
+                        disabled={sessionDocuments.length === 0 || isUploading || isBatchExtracting || !!isExtracting}
+                        onClick={() => void extractAllSessionPdfs()}
+                      >
+                        {batchExtractionProgress ? (
+                          <Bilingual
+                            fr={`Extraction ${batchExtractionProgress.current}/${batchExtractionProgress.total} : ${batchExtractionProgress.name}`}
+                            en={`Extracting ${batchExtractionProgress.current}/${batchExtractionProgress.total}: ${batchExtractionProgress.name}`}
+                          />
+                        ) : (
+                          <Bilingual fr={`Tout extraire (${sessionDocuments.length})`} en={`Extract all (${sessionDocuments.length})`} />
+                        )}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={isUploading || isBatchExtracting || !!isExtracting}
                         onClick={() => setShowHistory(true)}
                       >
                         <History className="mr-2 h-4 w-4" aria-hidden="true" />
                         <Bilingual fr="Historique" en="History" />
                       </Button>
-                      <label className={`inline-flex h-10 cursor-pointer items-center rounded-md bg-[#b1a7a6] px-4 text-sm font-medium text-[#161a1d] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#817a79] hover:shadow-md active:translate-y-0 active:shadow-sm ${isUploading ? "pointer-events-none opacity-60" : ""}`}>
-                        {isUploading ? <Bilingual fr="Téléversement..." en="Uploading..." /> : <Bilingual fr="Téléverser un PDF" en="Upload PDF" />}
-                        <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={uploadPdf} disabled={isUploading} />
+                      <label className={`inline-flex h-10 cursor-pointer items-center rounded-md bg-[#b1a7a6] px-4 text-sm font-medium text-[#161a1d] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#817a79] hover:shadow-md active:translate-y-0 active:shadow-sm ${isUploading || isBatchExtracting || !!isExtracting || !isUploadLimitLoaded ? "pointer-events-none opacity-60" : ""}`}>
+                        {isUploading ? <Bilingual fr="Téléversement..." en="Uploading PDFs..." /> : <Bilingual fr="Téléverser des PDF" en="Upload PDFs" />}
+                        <input type="file" accept="application/pdf,.pdf" className="hidden" multiple onChange={uploadPdfs} disabled={isUploading || isBatchExtracting || !!isExtracting || !isUploadLimitLoaded} />
                       </label>
                     </div>
                   </div>
+                  <p className="mb-4 text-xs text-[#667085]">
+                    <Bilingual
+                      fr={`Sélectionnez jusqu’à ${maxPdfFilesPerUpload} PDF à la fois.`}
+                      en={`Select up to ${maxPdfFilesPerUpload} PDFs at once.`}
+                    />
+                  </p>
+                  {batchExtractionProgress && (
+                    <p className="mb-4 text-sm text-[#667085]" role="status">
+                      <Bilingual
+                        fr={`Extraction ${batchExtractionProgress.current} sur ${batchExtractionProgress.total} : ${batchExtractionProgress.name}`}
+                        en={`Extracting ${batchExtractionProgress.current} of ${batchExtractionProgress.total}: ${batchExtractionProgress.name}`}
+                      />
+                    </p>
+                  )}
 
                   {extraction && (
                     <div className="mb-5 rounded-md border border-[#e7e9ed] p-4">
@@ -1503,23 +1611,23 @@ export default function DashboardPage() {
                     </div>
                   )}
 
-                  {documents.length === 0 ? (
+                  {sessionDocuments.length === 0 ? (
                     <div className="rounded-md border border-dashed border-[#d0d5dd] py-12 text-center">
                       <p className="text-sm font-medium text-[#344054]"><Bilingual fr="Aucun PDF téléversé" en="No PDFs uploaded" /></p>
                       <p className="mt-1 text-sm text-[#98a2b3]"><Bilingual fr="Choisissez un PDF pour commencer." en="Choose a PDF to begin." /></p>
                     </div>
                   ) : (
                     <div className="divide-y divide-[#edf0f3] border-t border-[#edf0f3]">
-                      {documents.map((pdf) => (
+                      {sessionDocuments.map((pdf) => (
                         <div key={pdf.id} className="flex items-center justify-between gap-4 py-4">
                           <div className="min-w-0">
                             <p className="truncate text-sm font-medium text-[#344054]">{pdf.original_name}</p>
                             <p className="mt-1 text-xs text-[#98a2b3]">{Math.max(1, Math.round(pdf.size_bytes / 1024))} KB</p>
                           </div>
                           <div className="flex shrink-0 gap-2">
-                            <Button size="sm" variant="secondary" className="hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none" onClick={() => extractPdf(pdf)} isLoading={isExtracting === pdf.id}><Bilingual fr="Extraire" en="Extract" /></Button>
+                            <Button size="sm" variant="secondary" className="hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none" onClick={() => extractPdf(pdf)} disabled={isUploading || isBatchExtracting || (!!isExtracting && isExtracting !== pdf.id)} isLoading={isExtracting === pdf.id}><Bilingual fr="Extraire" en="Extract" /></Button>
                             <Button size="sm" variant="secondary" className="hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none" onClick={() => PdfService.download(pdf).catch((cause) => setError(formatError(cause)))}><Bilingual fr="Télécharger" en="Download" /></Button>
-                            <Button size="sm" variant="danger" className="hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none" onClick={() => removePdf(pdf.id)}><Bilingual fr="Supprimer" en="Delete" /></Button>
+                            <Button size="sm" variant="danger" className="hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none" onClick={() => removePdf(pdf.id)} disabled={isBatchExtracting || !!isExtracting}><Bilingual fr="Supprimer" en="Delete" /></Button>
                           </div>
                         </div>
                       ))}
@@ -1616,6 +1724,15 @@ export default function DashboardPage() {
                   max={1048576}
                   value={llmConfig.max_memory_mb}
                   onChange={(event) => setLlmConfig((current) => ({ ...current, max_memory_mb: Number(event.target.value) }))}
+                  required
+                />
+                <Input
+                  label={<Bilingual fr="Nombre maximal de PDF par téléversement" en="Maximum PDFs per upload" />}
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={llmConfig.max_pdf_files_per_upload}
+                  onChange={(event) => setLlmConfig((current) => ({ ...current, max_pdf_files_per_upload: Number(event.target.value) }))}
                   required
                 />
                 <div className="mt-4">

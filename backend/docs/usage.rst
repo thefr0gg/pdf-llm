@@ -52,6 +52,22 @@ SHA-256, upload timestamp, and a ``duplicate`` flag. Save the returned ``id``
 as ``<pdf_id>``. Uploading the same bytes again for the same user returns the
 existing record instead of storing a second copy.
 
+The Documents page also supports selecting multiple PDFs at once. Its default
+batch limit is 10; administrators can change the maximum in the Models tab.
+The API accepts repeated multipart ``files`` fields:
+
+.. code-block:: powershell
+
+   curl.exe -b .cookies.txt -c .cookies.txt `
+     -F "files=@C:\path\to\first.pdf" `
+     -F "files=@C:\path\to\second.pdf" `
+     http://localhost:8000/api/v1/pdfs/batch
+
+The batch response reports success or an error for each file, so a failed file
+does not discard other successful uploads. In the Documents page, use
+**Extract all** to process the PDFs uploaded during the current page session.
+They are extracted sequentially and each successful result is saved in history.
+
 Run OCR and LLM extraction:
 
 .. code-block:: powershell

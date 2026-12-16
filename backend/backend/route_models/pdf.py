@@ -53,6 +53,20 @@ class PdfUploadResponse(UploadedPdfResponse):
     duplicate: bool = False
 
 
+class PdfBatchUploadItem(BaseModel):
+    filename: str
+    pdf: PdfUploadResponse | None = None
+    error: str | None = None
+
+
+class PdfBatchUploadResponse(BaseModel):
+    results: list[PdfBatchUploadItem]
+
+
+class PdfUploadLimitResponse(BaseModel):
+    max_files_per_upload: int
+
+
 class PdfOverviewItem(BaseModel):
     id: str
     user_id: str

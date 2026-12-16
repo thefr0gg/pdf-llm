@@ -29,6 +29,7 @@ export interface LLMConfig {
   max_memory_mb: number;
   ocr_language: string;
   extraction_prompt: string;
+  max_pdf_files_per_upload: number;
 }
 
 export interface HfTokenResponse {

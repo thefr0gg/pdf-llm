@@ -2,7 +2,7 @@
 
 A local PDF workspace built with FastAPI, React Router, PostgreSQL, Alembic, and llama.cpp.
 
-Users upload PDFs, extract readable text, and send bounded PDF context to a local GGUF model. Administrators can manage accounts and runtime model settings.
+Users can upload PDFs in batches, extract readable text, and send bounded PDF context to a local GGUF model. Administrators can manage accounts and runtime model settings, including the per-batch PDF limit.
 
 ## Requirements
 

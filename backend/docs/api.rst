@@ -109,6 +109,14 @@ uploads.
      - Multipart ``file``
      - Stores a PDF. Returns 201 for a new upload or 200 with
        ``duplicate=true`` when that user already uploaded identical bytes.
+   * - ``POST /batch``
+     - Multipart ``files`` (up to the configured per-upload maximum)
+     - Uploads multiple PDFs and returns an individual success or error result
+       for each file. The default maximum is 10 and administrators can change
+       it in the Models tab.
+   * - ``GET /upload-limit``
+     - —
+     - Returns the current maximum number of PDFs accepted by ``POST /batch``.
    * - ``GET /``
      - —
      - Lists the current user's uploaded PDFs.

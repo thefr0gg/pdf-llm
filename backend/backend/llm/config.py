@@ -20,12 +20,16 @@ def get_llm_config() -> dict:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(data, dict):
+                max_pdf_files_per_upload = int(data.get("max_pdf_files_per_upload", 10))
+                if not 1 <= max_pdf_files_per_upload <= 100:
+                    max_pdf_files_per_upload = 10
                 return {
                     "model_path": str(data.get("model_path", settings.llm_model_path)),
                     "model_name": str(data.get("model_name", settings.llm_model_name)),
                     "max_memory_mb": int(data.get("max_memory_mb", settings.llm_max_memory_mb)),
                     "ocr_language": str(data.get("ocr_language", "fr")),
                     "extraction_prompt": str(data.get("extraction_prompt", DEFAULT_EXTRACTION_PROMPT)),
+                    "max_pdf_files_per_upload": max_pdf_files_per_upload,
                 }
         except (OSError, json.JSONDecodeError, ValueError, TypeError):
             pass
@@ -36,6 +40,7 @@ def get_llm_config() -> dict:
         "max_memory_mb": settings.llm_max_memory_mb,
         "ocr_language": "fr",
         "extraction_prompt": DEFAULT_EXTRACTION_PROMPT,
+        "max_pdf_files_per_upload": 10,
     }
 
 
@@ -45,6 +50,7 @@ def set_llm_config(
     max_memory_mb: int,
     ocr_language: str = "fr",
     extraction_prompt: str = DEFAULT_EXTRACTION_PROMPT,
+    max_pdf_files_per_upload: int = 10,
 ) -> dict:
     model_path = model_path.strip()
     model_name = model_name.strip()
@@ -60,6 +66,8 @@ def set_llm_config(
         raise ValueError("OCR language is required")
     if not extraction_prompt:
         raise ValueError("Extraction prompt is required")
+    if not 1 <= max_pdf_files_per_upload <= 100:
+        raise ValueError("Maximum PDFs per upload must be between 1 and 100")
 
     config = {
         "model_path": model_path,
@@ -67,6 +75,7 @@ def set_llm_config(
         "max_memory_mb": max_memory_mb,
         "ocr_language": ocr_language,
         "extraction_prompt": extraction_prompt,
+        "max_pdf_files_per_upload": max_pdf_files_per_upload,
     }
     path = Path(settings.llm_config_path)
 

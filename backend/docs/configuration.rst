@@ -112,7 +112,8 @@ PDF, OCR, and model settings
    * - ``LLM_CONFIG_PATH``
      - ``data/llm-config.json``
      - Persistent model configuration, including the PDF extraction prompt and
-       OCR language.
+       OCR language and the maximum PDFs per upload batch (10 by default,
+       configurable from 1 to 100 in the Models tab).
    * - ``LLM_BASE_URL``
      - ``http://llama:8080/v1``
      - OpenAI-compatible endpoint used by PDF extraction and model discovery.

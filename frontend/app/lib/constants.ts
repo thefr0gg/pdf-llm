@@ -26,6 +26,8 @@ export const API_ENDPOINTS = {
   PDFS: {
     LIST: `${API_V1}/pdfs`,
     UPLOAD: `${API_V1}/pdfs`,
+    BATCH_UPLOAD: `${API_V1}/pdfs/batch`,
+    UPLOAD_LIMIT: `${API_V1}/pdfs/upload-limit`,
     DOWNLOAD: (id: string) => `${API_V1}/pdfs/${id}`,
     DELETE: (id: string) => `${API_V1}/pdfs/${id}`,
   },

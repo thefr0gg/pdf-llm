@@ -334,6 +334,7 @@ async def update_model_config(
             payload.max_memory_mb,
             payload.ocr_language,
             payload.extraction_prompt,
+            payload.max_pdf_files_per_upload,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
