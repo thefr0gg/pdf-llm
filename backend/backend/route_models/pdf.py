@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -34,6 +34,20 @@ class PdfExtractionResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class PdfExtractionProgressResponse(BaseModel):
+    status: Literal["idle", "running"]
+    stage: Literal[
+        "reading_pdf",
+        "initializing_ocr",
+        "ocr",
+        "preparing_text",
+        "llm",
+        "saving",
+    ] | None = None
+    current_page: int | None = None
+    total_pages: int | None = None
 
 
 class UploadedPdfResponse(BaseModel):

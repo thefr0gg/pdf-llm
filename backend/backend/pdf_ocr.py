@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
-from typing import Any, TypedDict
+from typing import Any, Callable, TypedDict
 
 from backend.logger import logger
 
@@ -102,6 +102,7 @@ def recognize_pdf_pages(
     page_numbers: list[int],
     *,
     language: str = "en",
+    progress_callback: Callable[[int, int], None] | None = None,
 ) -> dict[int, OcrPageResult]:
     if not page_numbers:
         logger.debug("OCR called with no page numbers: pdf=%s", pdf_path.name)
@@ -133,6 +134,8 @@ def recognize_pdf_pages(
                         "text": text,
                         "predictions": raw_predictions,
                     }
+                    if progress_callback:
+                        progress_callback(page_number + 1, len(page_numbers))
                     logger.info(
                         "PDF OCR page completed: pdf=%s page=%d chars=%d elapsed=%.2fs",
                         pdf_path.name,

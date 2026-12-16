@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { LogOut, X, Eye, EyeOff, ArrowLeft, History, RefreshCw, Home, File, Users, Server, Settings, Upload, Copy, Check } from "lucide-react";
+import { LogOut, X, Eye, EyeOff, ArrowLeft, History, RefreshCw, Home, File, FileSearch, Download, Trash2, Users, Server, Settings, Upload, Copy, Check } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import type { Route } from "./+types/dashboard";
 import { Button, Card, Input, Loader } from "~/components/common";
 import { useAuthRequired } from "~/lib/hooks";
 import { formatError } from "~/lib/utils";
 import { AuthService, type Session } from "~/services/auth.service";
-import { PdfService, type LlmExtractionData, type PdfExtractionResponse, type PdfOverviewItem, type PdfOverviewResponse, type UploadedPdf } from "~/services/pdf.service";
+import { PdfService, type LlmExtractionData, type PdfExtractionProgress, type PdfExtractionResponse, type PdfOverviewItem, type PdfOverviewResponse, type UploadedPdf } from "~/services/pdf.service";
 import { UserService, type CreateUserRequest, type HfTokenResponse, type LLMConfig, type UploadedModelFile, type UserListResponse } from "~/services/user.service";
 import { SettingsPanel, type Appearance, type SettingsTab } from "~/components/dashboard/settings-panel";
 import { UsersPanel, type EditingAccount } from "~/components/dashboard/users-panel";
@@ -101,6 +101,30 @@ function ExtractionMetrics({
       ))}
     </dl>
   );
+}
+
+function ExtractionProgressLabel({ progress }: { progress: PdfExtractionProgress | null }) {
+  switch (progress?.stage) {
+    case "reading_pdf":
+      return <Bilingual fr="Lecture du PDF" en="Reading PDF" />;
+    case "initializing_ocr":
+      return <Bilingual fr="Initialisation de l’OCR" en="Starting OCR" />;
+    case "ocr":
+      return (
+        <Bilingual
+          fr={`OCR page ${progress.current_page ?? 0} sur ${progress.total_pages ?? 0}`}
+          en={`OCR page ${progress.current_page ?? 0} of ${progress.total_pages ?? 0}`}
+        />
+      );
+    case "preparing_text":
+      return <Bilingual fr="Préparation du texte OCR" en="Preparing OCR text" />;
+    case "llm":
+      return <Bilingual fr="Analyse par le modèle" en="Analyzing with the model" />;
+    case "saving":
+      return <Bilingual fr="Enregistrement du résultat" en="Saving results" />;
+    default:
+      return <Bilingual fr="Démarrage de l’extraction" en="Starting extraction" />;
+  }
 }
 
 function CopyButton({
@@ -500,11 +524,12 @@ export default function DashboardPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
-  const [extraction, setExtraction] = useState<PdfExtractionResponse | null>(null);
+  const [historySearchQuery, setHistorySearchQuery] = useState("");
   const [isExtracting, setIsExtracting] = useState<string | null>(null);
+  const [extractionProgress, setExtractionProgress] = useState<PdfExtractionProgress | null>(null);
+  const [selectedResultPdfId, setSelectedResultPdfId] = useState<string | null>(null);
   const [isBatchExtracting, setIsBatchExtracting] = useState(false);
   const [batchExtractionProgress, setBatchExtractionProgress] = useState<{ current: number; total: number; name: string } | null>(null);
-  const [expandedPdfHistoryId, setExpandedPdfHistoryId] = useState<string | null>(null);
   const [pdfExtractionHistory, setPdfExtractionHistory] = useState<Record<string, PdfExtractionResponse[]>>({});
   const [isLoadingPdfHistory, setIsLoadingPdfHistory] = useState<string | null>(null);
   const [llmConfig, setLlmConfig] = useState<LLMConfig>({
@@ -541,6 +566,12 @@ export default function DashboardPage() {
     is_admin: false,
   });
   const sessionDocuments = documents.filter((pdf) => sessionPdfIds.has(pdf.id));
+  const filteredHistoryDocuments = [...documents]
+    .filter((pdf) => pdf.original_name.toLowerCase().includes(historySearchQuery.trim().toLowerCase()))
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  const selectedExtraction = selectedResultPdfId
+    ? pdfExtractionHistory[selectedResultPdfId]?.[0] ?? null
+    : null;
 
   const refreshInstalledModelIds = async () => {
     setIsLoadingModelIds(true);
@@ -750,16 +781,43 @@ export default function DashboardPage() {
   const extractPdf = async (pdf: UploadedPdf): Promise<string | null> => {
     console.info("[PDF] Extraction started", { pdfId: pdf.id, name: pdf.original_name });
     setIsExtracting(pdf.id);
+    setExtractionProgress({
+      status: "running",
+      stage: "reading_pdf",
+      current_page: null,
+      total_pages: null,
+    });
     setError(null);
     setMessage(null);
+    let shouldPoll = true;
+    const pollProgress = async () => {
+      while (shouldPoll) {
+        try {
+          const progress = await PdfService.getExtractionProgress(pdf.id);
+          if (!shouldPoll) return;
+          if (progress.status === "running") {
+            setExtractionProgress(progress);
+          }
+        } catch (cause) {
+          if (shouldPoll) {
+            console.error("[PDF] Failed to retrieve extraction progress", { pdfId: pdf.id, cause });
+            setError(`Could not retrieve extraction progress: ${formatError(cause)}`);
+          }
+          return;
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 750));
+      }
+    };
+    const progressPolling = pollProgress();
     try {
       const result = await PdfService.extract(pdf.id);
       console.info("[PDF] Extraction completed", { pdfId: pdf.id, pages: result.page_count });
-      setExtraction(result);
       setPdfExtractionHistory((current) => {
-        const updated = { ...current };
-        delete updated[pdf.id];
-        return updated;
+        const previous = current[pdf.id] ?? [];
+        return {
+          ...current,
+          [pdf.id]: [result, ...previous.filter((item) => item.id !== result.id)],
+        };
       });
       setMessage("Données PDF extraites.");
       return null;
@@ -769,6 +827,9 @@ export default function DashboardPage() {
       setError(errorMessage);
       return errorMessage;
     } finally {
+      shouldPoll = false;
+      await progressPolling;
+      setExtractionProgress(null);
       setIsExtracting(null);
     }
   };
@@ -803,13 +864,13 @@ export default function DashboardPage() {
     }
   };
 
-  const togglePdfExtractionHistory = async (pdf: UploadedPdf) => {
-    if (expandedPdfHistoryId === pdf.id) {
-      setExpandedPdfHistoryId(null);
+  const togglePdfResult = async (pdf: UploadedPdf) => {
+    if (selectedResultPdfId === pdf.id) {
+      setSelectedResultPdfId(null);
       return;
     }
 
-    setExpandedPdfHistoryId(pdf.id);
+    setSelectedResultPdfId(pdf.id);
     if (pdf.id in pdfExtractionHistory) return;
 
     setIsLoadingPdfHistory(pdf.id);
@@ -817,7 +878,7 @@ export default function DashboardPage() {
       const results = await PdfService.listExtractions(pdf.id);
       setPdfExtractionHistory((current) => ({ ...current, [pdf.id]: results }));
     } catch (cause) {
-      setExpandedPdfHistoryId(null);
+      setSelectedResultPdfId(null);
       setError(formatError(cause));
     } finally {
       setIsLoadingPdfHistory(null);
@@ -834,12 +895,12 @@ export default function DashboardPage() {
         updated.delete(id);
         return updated;
       });
+      if (selectedResultPdfId === id) setSelectedResultPdfId(null);
       setPdfExtractionHistory((current) => {
         const updated = { ...current };
         delete updated[id];
         return updated;
       });
-      if (expandedPdfHistoryId === id) setExpandedPdfHistoryId(null);
     } catch (cause) {
       setError(formatError(cause));
     }
@@ -1135,18 +1196,30 @@ export default function DashboardPage() {
               {activeTab === "documents" && showHistory && (
                 <button
                   type="button"
-                  onClick={() => setShowHistory(false)}
+                  onClick={() => {
+                    if (selectedResultPdfId) {
+                      setSelectedResultPdfId(null);
+                    } else {
+                      setShowHistory(false);
+                      setHistorySearchQuery("");
+                    }
+                  }}
                   className="inline-flex items-center gap-2 text-sm font-medium text-[#344054] hover:text-[#161a1d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b1a7a6]"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                  <Bilingual fr="Retour aux téléversements" en="Back to uploads" />
+                  <Bilingual
+                    fr={selectedResultPdfId ? "Retour à l’historique" : "Retour aux téléversements"}
+                    en={selectedResultPdfId ? "Back to upload history" : "Back to uploads"}
+                  />
                 </button>
               )}
               <h1 className="text-2xl font-semibold text-[#202939]">
                 {activeTab === "overview" && (selectedOverviewPdf?.original_name ?? <Bilingual fr="Vue générale" en="Overview" />)}
                 {activeTab === "documents" && (
-                  showHistory
-                    ? <Bilingual fr="Historique des téléversements" en="Upload history" />
+                  showHistory && selectedResultPdfId
+                    ? documents.find((pdf) => pdf.id === selectedResultPdfId)?.original_name
+                    : showHistory
+                      ? <Bilingual fr="Historique des téléversements" en="Upload history" />
                     : <Bilingual fr="Documents" en="Documents" />
                 )}
                 {activeTab === "settings" && <Bilingual fr="Paramètres" en="Settings" />}
@@ -1440,85 +1513,102 @@ export default function DashboardPage() {
                   <Loader size="sm" />
                 </div>
               ) : showHistory ? (
-                documents.length === 0 ? (
-                  <p className="rounded-md border border-dashed border-[#d0d5dd] py-12 text-center text-sm text-[#98a2b3]">
-                    <Bilingual fr="Aucun historique de téléversement." en="No upload history." />
-                  </p>
-                ) : (
-                  <div className="divide-y divide-[#edf0f3] border-t border-[#edf0f3]">
-                    {[...documents]
-                      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-                      .map((pdf) => (
-                        <div key={pdf.id} className="border-b border-[#edf0f3] py-4 last:border-b-0">
-                          <div className="flex items-center justify-between gap-4">
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-medium text-[#344054]">{pdf.original_name}</p>
-                              <time className="mt-1 block text-xs text-[#98a2b3]" dateTime={pdf.created_at}>
-                                {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
-                              </time>
-                            </div>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="secondary"
-                              disabled={isLoadingPdfHistory !== null}
-                              aria-expanded={expandedPdfHistoryId === pdf.id}
-                              onClick={() => void togglePdfExtractionHistory(pdf)}
-                            >
-                              {isLoadingPdfHistory === pdf.id
-                                ? <Bilingual fr="Chargement..." en="Loading..." />
-                                : expandedPdfHistoryId === pdf.id
-                                  ? <Bilingual fr="Masquer les résultats" en="Hide saved results" />
-                                  : <Bilingual fr="Résultats enregistrés" en="Saved results" />}
-                            </Button>
+                selectedResultPdfId ? (
+                  isLoadingPdfHistory === selectedResultPdfId ? (
+                    <div className="flex items-center justify-center gap-2 py-12 text-sm text-[#667085]" role="status">
+                      <Loader size="sm" />
+                      <Bilingual fr="Chargement des résultats enregistrés..." en="Loading saved results..." />
+                    </div>
+                  ) : pdfExtractionHistory[selectedResultPdfId]?.length ? (
+                    <div className="space-y-4">
+                      {pdfExtractionHistory[selectedResultPdfId].map((savedExtraction) => (
+                        <article key={savedExtraction.id} className="rounded-md border border-[#e7e9ed] p-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h2 className="text-sm font-semibold"><Bilingual fr="Résultat de l’extraction" en="Extraction result" /></h2>
+                            <time className="text-xs text-[#98a2b3]" dateTime={savedExtraction.created_at}>
+                              {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(savedExtraction.created_at))}
+                            </time>
                           </div>
-                          {expandedPdfHistoryId === pdf.id && (
-                            <div className="mt-4 space-y-3">
-                              {isLoadingPdfHistory === pdf.id ? (
-                                <p className="text-sm text-[#667085]"><Bilingual fr="Chargement des extractions..." en="Loading extraction history..." /></p>
-                              ) : pdfExtractionHistory[pdf.id]?.length ? (
-                                pdfExtractionHistory[pdf.id].map((savedExtraction) => (
-                                  <article key={savedExtraction.id} className="rounded-md border border-[#e7e9ed] p-4">
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                      <h3 className="text-sm font-semibold"><Bilingual fr="Résultat de l’extraction" en="Extraction result" /></h3>
-                                      <time className="text-xs text-[#98a2b3]" dateTime={savedExtraction.created_at}>
-                                        {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(savedExtraction.created_at))}
-                                      </time>
-                                    </div>
-                                    <p className="mt-1 text-xs text-[#98a2b3]">{savedExtraction.page_count} pages</p>
-                                    <ExtractionMetrics extraction={savedExtraction} fallbackPdfSizeBytes={pdf.size_bytes} />
-                                    <LlmResponseBlock value={savedExtraction.analysis} maxHeightClassName="max-h-64" />
-                                    <details className="mt-3">
-                                      <summary className="cursor-pointer text-sm font-medium text-[#667085]">
-                                        <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />
-                                      </summary>
-                                      <div className="mt-2">
-                                        <CopyButton text={savedExtraction.extracted_text} contentType="OCR text" />
-                                        <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{savedExtraction.extracted_text}</pre>
-                                      </div>
-                                    </details>
-                                    <details className="mt-3">
-                                      <summary className="cursor-pointer text-sm font-medium text-[#667085]">
-                                        <Bilingual fr="Afficher les données OCR JSON brutes" en="Show raw OCR JSON" />
-                                      </summary>
-                                      {savedExtraction.ocr_data ? (
-                                        <JsonCodeBlock value={savedExtraction.ocr_data} />
-                                      ) : (
-                                        <p className="mt-2 text-xs text-[#667085]">
-                                          <Bilingual fr="Les données OCR brutes ne sont pas disponibles pour cette ancienne extraction." en="Raw OCR data is unavailable for this older extraction." />
-                                        </p>
-                                      )}
-                                    </details>
-                                  </article>
-                                ))
-                              ) : (
-                                <p className="text-sm text-[#667085]"><Bilingual fr="Aucune extraction enregistrée pour ce PDF." en="No saved extractions for this PDF." /></p>
-                              )}
+                          <p className="mt-1 text-xs text-[#98a2b3]">{savedExtraction.page_count} pages</p>
+                          <ExtractionMetrics
+                            extraction={savedExtraction}
+                            fallbackPdfSizeBytes={documents.find((pdf) => pdf.id === selectedResultPdfId)?.size_bytes}
+                          />
+                          <LlmResponseBlock value={savedExtraction.analysis} maxHeightClassName="max-h-96" />
+                          <details className="mt-3">
+                            <summary className="cursor-pointer text-sm font-medium text-[#667085]">
+                              <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />
+                            </summary>
+                            <div className="mt-2">
+                              <CopyButton text={savedExtraction.extracted_text} contentType="OCR text" />
+                              <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{savedExtraction.extracted_text}</pre>
                             </div>
-                          )}
-                        </div>
+                          </details>
+                          <details className="mt-3">
+                            <summary className="cursor-pointer text-sm font-medium text-[#667085]">
+                              <Bilingual fr="Afficher les données OCR JSON brutes" en="Show raw OCR JSON" />
+                            </summary>
+                            {savedExtraction.ocr_data ? (
+                              <JsonCodeBlock value={savedExtraction.ocr_data} />
+                            ) : (
+                              <p className="mt-2 text-xs text-[#667085]">
+                                <Bilingual fr="Les données OCR brutes ne sont pas disponibles pour cette ancienne extraction." en="Raw OCR data is unavailable for this older extraction." />
+                              </p>
+                            )}
+                          </details>
+                        </article>
                       ))}
-                  </div>
+                    </div>
+                  ) : (
+                    <p className="rounded-md border border-dashed border-[#d0d5dd] py-12 text-center text-sm text-[#98a2b3]">
+                      <Bilingual fr="Aucun résultat enregistré pour ce PDF." en="No saved results for this PDF." />
+                    </p>
+                  )
+                ) : (
+                  <>
+                    {documents.length === 0 ? (
+                      <p className="rounded-md border border-dashed border-[#d0d5dd] py-12 text-center text-sm text-[#98a2b3]">
+                        <Bilingual fr="Aucun historique de téléversement." en="No upload history." />
+                      </p>
+                    ) : (
+                      <>
+                        <div className="mb-5 max-w-md">
+                          <Input
+                            label={<Bilingual fr="Rechercher un PDF" en="Search PDFs" />}
+                            type="search"
+                            value={historySearchQuery}
+                            onChange={(event) => setHistorySearchQuery(event.target.value)}
+                            placeholder="Search by filename"
+                          />
+                        </div>
+                        {filteredHistoryDocuments.length === 0 ? (
+                          <p className="rounded-md border border-dashed border-[#d0d5dd] py-12 text-center text-sm text-[#98a2b3]">
+                            <Bilingual fr="Aucun PDF ne correspond à cette recherche." en="No PDFs match your search." />
+                          </p>
+                        ) : (
+                          <div className="divide-y divide-[#edf0f3] border-t border-[#edf0f3]">
+                            {filteredHistoryDocuments.map((pdf) => (
+                              <button
+                                key={pdf.id}
+                                type="button"
+                                disabled={isLoadingPdfHistory !== null}
+                                onClick={() => void togglePdfResult(pdf)}
+                                className="flex w-full items-center justify-between gap-4 px-3 py-4 text-left transition-colors hover:bg-[#f5f3f4] disabled:cursor-wait disabled:opacity-60"
+                              >
+                                <span className="min-w-0">
+                                  <span className="block truncate text-sm font-medium text-[#344054]">{pdf.original_name}</span>
+                                  <time className="mt-1 block text-xs text-[#98a2b3]" dateTime={pdf.created_at}>
+                                    {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
+                                  </time>
+                                </span>
+                                {isLoadingPdfHistory === pdf.id && <Loader size="sm" />}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </>
                 )
               ) : (
                 <>
@@ -1535,21 +1625,18 @@ export default function DashboardPage() {
                         disabled={sessionDocuments.length === 0 || isUploading || isBatchExtracting || !!isExtracting}
                         onClick={() => void extractAllSessionPdfs()}
                       >
-                        {batchExtractionProgress ? (
-                          <Bilingual
-                            fr={`Extraction ${batchExtractionProgress.current}/${batchExtractionProgress.total} : ${batchExtractionProgress.name}`}
-                            en={`Extracting ${batchExtractionProgress.current}/${batchExtractionProgress.total}: ${batchExtractionProgress.name}`}
-                          />
-                        ) : (
-                          <Bilingual fr={`Tout extraire (${sessionDocuments.length})`} en={`Extract all (${sessionDocuments.length})`} />
-                        )}
+                        <Bilingual fr={`Tout extraire (${sessionDocuments.length})`} en={`Extract all (${sessionDocuments.length})`} />
                       </Button>
                       <Button
                         type="button"
                         size="sm"
                         variant="secondary"
                         disabled={isUploading || isBatchExtracting || !!isExtracting}
-                        onClick={() => setShowHistory(true)}
+                        onClick={() => {
+                          setSelectedResultPdfId(null);
+                          setHistorySearchQuery("");
+                          setShowHistory(true);
+                        }}
                       >
                         <History className="mr-2 h-4 w-4" aria-hidden="true" />
                         <Bilingual fr="Historique" en="History" />
@@ -1560,54 +1647,86 @@ export default function DashboardPage() {
                       </label>
                     </div>
                   </div>
+                  {(isExtracting || isBatchExtracting) && (
+                    <div className="mb-4 flex flex-wrap items-center gap-2 rounded-md border border-[#bfc0c1] bg-[#f5f3f4] px-3 py-2 text-sm text-[#344054]" role="status">
+                      <Loader size="sm" />
+                      {batchExtractionProgress ? (
+                        <span>
+                          <Bilingual
+                            fr={`PDF ${batchExtractionProgress.current} sur ${batchExtractionProgress.total} : ${batchExtractionProgress.name}`}
+                            en={`PDF ${batchExtractionProgress.current} of ${batchExtractionProgress.total}: ${batchExtractionProgress.name}`}
+                          />
+                          {" · "}
+                        </span>
+                      ) : isExtracting ? (
+                        <span>{documents.find((pdf) => pdf.id === isExtracting)?.original_name}{" · "}</span>
+                      ) : null}
+                      <span className="font-medium"><ExtractionProgressLabel progress={extractionProgress} /></span>
+                    </div>
+                  )}
                   <p className="mb-4 text-xs text-[#667085]">
                     <Bilingual
                       fr={`Sélectionnez jusqu’à ${maxPdfFilesPerUpload} PDF à la fois.`}
                       en={`Select up to ${maxPdfFilesPerUpload} PDFs at once.`}
                     />
                   </p>
-                  {batchExtractionProgress && (
-                    <p className="mb-4 text-sm text-[#667085]" role="status">
-                      <Bilingual
-                        fr={`Extraction ${batchExtractionProgress.current} sur ${batchExtractionProgress.total} : ${batchExtractionProgress.name}`}
-                        en={`Extracting ${batchExtractionProgress.current} of ${batchExtractionProgress.total}: ${batchExtractionProgress.name}`}
-                      />
-                    </p>
-                  )}
 
-                  {extraction && (
+                  {selectedResultPdfId && (
                     <div className="mb-5 rounded-md border border-[#e7e9ed] p-4">
-                      <div className="flex items-center justify-between gap-3">
-                        <h3 className="text-sm font-semibold"><Bilingual fr="Résultat de l’analyse LLM" en="LLM analysis result" /></h3>
-                        <button type="button" className="text-xs font-medium text-[#667085]" onClick={() => setExtraction(null)}><Bilingual fr="Fermer" en="Close" /></button>
-                      </div>
-                      <p className="mt-2 text-xs text-[#98a2b3]">{extraction.page_count} pages</p>
-                      <ExtractionMetrics
-                        extraction={extraction}
-                        fallbackPdfSizeBytes={documents.find((pdf) => pdf.id === extraction.pdf_id)?.size_bytes}
-                      />
-                      <LlmResponseBlock value={extraction.analysis} maxHeightClassName="max-h-96" />
-                      <details className="mt-3">
-                        <summary className="cursor-pointer text-sm font-medium text-[#667085]">
-                          <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />
-                        </summary>
-                        <div className="mt-2">
-                          <CopyButton text={extraction.extracted_text} contentType="OCR text" />
-                          <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{extraction.extracted_text}</pre>
-                        </div>
-                      </details>
-                      <details className="mt-3">
-                        <summary className="cursor-pointer text-sm font-medium text-[#667085]">
-                          <Bilingual fr="Afficher les données OCR JSON brutes" en="Show raw OCR JSON" />
-                        </summary>
-                        {extraction.ocr_data ? (
-                          <JsonCodeBlock value={extraction.ocr_data} />
-                        ) : (
-                          <p className="mt-2 text-xs text-[#667085]">
-                            <Bilingual fr="Les données OCR brutes ne sont pas disponibles." en="Raw OCR data is unavailable." />
-                          </p>
-                        )}
-                      </details>
+                      {isLoadingPdfHistory === selectedResultPdfId ? (
+                        <p role="status" className="text-sm text-[#667085]">
+                          <Bilingual fr="Récupération du résultat enregistré..." en="Fetching saved result..." />
+                        </p>
+                      ) : selectedExtraction ? (
+                        <>
+                          <div className="flex items-center justify-between gap-3">
+                            <h3 className="text-sm font-semibold">
+                              <Bilingual fr="Résultat de l’analyse LLM" en="LLM analysis result" />
+                              {" · "}{documents.find((pdf) => pdf.id === selectedResultPdfId)?.original_name}
+                            </h3>
+                            <button
+                              type="button"
+                              aria-label="Close result"
+                              title="Close result"
+                              className="rounded p-1 text-[#667085] hover:bg-[#edf0f3]"
+                              onClick={() => setSelectedResultPdfId(null)}
+                            >
+                              <X className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                          <p className="mt-2 text-xs text-[#98a2b3]">{selectedExtraction.page_count} pages</p>
+                          <ExtractionMetrics
+                            extraction={selectedExtraction}
+                            fallbackPdfSizeBytes={documents.find((pdf) => pdf.id === selectedResultPdfId)?.size_bytes}
+                          />
+                          <LlmResponseBlock value={selectedExtraction.analysis} maxHeightClassName="max-h-96" />
+                          <details className="mt-3">
+                            <summary className="cursor-pointer text-sm font-medium text-[#667085]">
+                              <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />
+                            </summary>
+                            <div className="mt-2">
+                              <CopyButton text={selectedExtraction.extracted_text} contentType="OCR text" />
+                              <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{selectedExtraction.extracted_text}</pre>
+                            </div>
+                          </details>
+                          <details className="mt-3">
+                            <summary className="cursor-pointer text-sm font-medium text-[#667085]">
+                              <Bilingual fr="Afficher les données OCR JSON brutes" en="Show raw OCR JSON" />
+                            </summary>
+                            {selectedExtraction.ocr_data ? (
+                              <JsonCodeBlock value={selectedExtraction.ocr_data} />
+                            ) : (
+                              <p className="mt-2 text-xs text-[#667085]">
+                                <Bilingual fr="Les données OCR brutes ne sont pas disponibles." en="Raw OCR data is unavailable." />
+                              </p>
+                            )}
+                          </details>
+                        </>
+                      ) : (
+                        <p className="text-sm text-[#667085]">
+                          <Bilingual fr="Aucun résultat d’extraction enregistré pour ce PDF." en="No saved extraction result for this PDF." />
+                        </p>
+                      )}
                     </div>
                   )}
 
@@ -1621,13 +1740,49 @@ export default function DashboardPage() {
                       {sessionDocuments.map((pdf) => (
                         <div key={pdf.id} className="flex items-center justify-between gap-4 py-4">
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-[#344054]">{pdf.original_name}</p>
+                            <button
+                              type="button"
+                              className="truncate text-left text-sm font-medium text-[#344054] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b1a7a6]"
+                              aria-expanded={selectedResultPdfId === pdf.id}
+                              onClick={() => void togglePdfResult(pdf)}
+                            >
+                              {pdf.original_name}
+                            </button>
                             <p className="mt-1 text-xs text-[#98a2b3]">{Math.max(1, Math.round(pdf.size_bytes / 1024))} KB</p>
                           </div>
                           <div className="flex shrink-0 gap-2">
-                            <Button size="sm" variant="secondary" className="hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none" onClick={() => extractPdf(pdf)} disabled={isUploading || isBatchExtracting || (!!isExtracting && isExtracting !== pdf.id)} isLoading={isExtracting === pdf.id}><Bilingual fr="Extraire" en="Extract" /></Button>
-                            <Button size="sm" variant="secondary" className="hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none" onClick={() => PdfService.download(pdf).catch((cause) => setError(formatError(cause)))}><Bilingual fr="Télécharger" en="Download" /></Button>
-                            <Button size="sm" variant="danger" className="hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none" onClick={() => removePdf(pdf.id)} disabled={isBatchExtracting || !!isExtracting}><Bilingual fr="Supprimer" en="Delete" /></Button>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              className="h-8 w-8 shrink-0 p-0 hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none"
+                              onClick={() => void extractPdf(pdf)}
+                              disabled={isUploading || isBatchExtracting || (!!isExtracting && isExtracting !== pdf.id)}
+                              aria-label="Extract PDF"
+                              title="Extract PDF"
+                            >
+                              <FileSearch className="h-4 w-4" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              className="h-8 w-8 shrink-0 p-0 hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none"
+                              onClick={() => PdfService.download(pdf).catch((cause) => setError(formatError(cause)))}
+                              aria-label="Download PDF"
+                              title="Download PDF"
+                            >
+                              <Download className="h-4 w-4" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              className="h-8 w-8 shrink-0 p-0 hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none"
+                              onClick={() => removePdf(pdf.id)}
+                              disabled={isBatchExtracting || !!isExtracting}
+                              aria-label="Delete PDF"
+                              title="Delete PDF"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </Button>
                           </div>
                         </div>
                       ))}

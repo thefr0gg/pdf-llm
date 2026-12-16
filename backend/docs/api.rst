@@ -131,6 +131,10 @@ uploads.
    * - ``POST /{pdf_id}/extract``
      - —
      - OCRs the PDF, calls the configured LLM, and saves a successful run.
+   * - ``GET /{pdf_id}/extraction-progress``
+     - —
+     - Reports the current pipeline stage and OCR page progress for an
+       extraction in progress.
    * - ``GET /{pdf_id}/extractions``
      - —
      - Lists successful extraction-history entries, newest first.

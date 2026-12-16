@@ -26,6 +26,13 @@ export interface PdfUploadLimitResponse {
   max_files_per_upload: number;
 }
 
+export interface PdfExtractionProgress {
+  status: "idle" | "running";
+  stage: "reading_pdf" | "initializing_ocr" | "ocr" | "preparing_text" | "llm" | "saving" | null;
+  current_page: number | null;
+  total_pages: number | null;
+}
+
 export interface PdfOverviewItem extends UploadedPdf {
   uploader_name: string;
   uploader_is_admin: boolean;
@@ -132,6 +139,10 @@ export class PdfService {
 
   static async extract(id: string): Promise<PdfExtractionResponse> {
     return apiClient.post<PdfExtractionResponse>(`${API_ENDPOINTS.PDFS.DOWNLOAD(id)}/extract`);
+  }
+
+  static async getExtractionProgress(id: string): Promise<PdfExtractionProgress> {
+    return apiClient.get<PdfExtractionProgress>(API_ENDPOINTS.PDFS.EXTRACTION_PROGRESS(id));
   }
 
   static async listExtractions(id: string): Promise<PdfExtractionResponse[]> {

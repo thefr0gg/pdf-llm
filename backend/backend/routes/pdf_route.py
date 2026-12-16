@@ -2,7 +2,8 @@ import hashlib
 import math
 import time
 from pathlib import Path
-from typing import Any
+from threading import Lock
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile, File, status
 from fastapi.responses import FileResponse
@@ -19,16 +20,15 @@ from backend.database.tables import PdfExtraction, UploadedPdf, User
 from backend.route_models.pdf import (
     PdfBatchUploadItem,
     PdfBatchUploadResponse,
+    PdfExtractionProgressResponse,
     PdfExtractionResponse,
     PdfOverviewResponse,
-    PdfUploadResponse,
     PdfUploadLimitResponse,
+    PdfUploadResponse,
     UploadedPdfResponse,
 )
 from backend.settings import settings
 from backend.storage.pdf_storage import PdfStorageManager
-from backend.pdf_ocr import recognize_pdf_pages
-from backend.resource_monitor import ProcessResourceMonitor
 from backend.llm import chat_completion
 from backend.llm.config import get_llm_config
 from backend.llm.extraction_schema import (
@@ -37,9 +37,39 @@ from backend.llm.extraction_schema import (
     LLMExtractionData,
 )
 from backend.logger import logger
+from backend.pdf_ocr import recognize_pdf_pages
+from backend.resource_monitor import ProcessResourceMonitor
 from pypdf import PdfReader
 
 pdf_router = APIRouter(prefix="/api/v1/pdfs", tags=["pdfs"])
+_extraction_progress_lock = Lock()
+_extraction_progress: dict[str, PdfExtractionProgressResponse] = {}
+
+
+def _set_extraction_progress(
+    pdf_id: str,
+    status: Literal["running", "completed", "failed"],
+    stage: Literal[
+        "reading_pdf",
+        "initializing_ocr",
+        "ocr",
+        "preparing_text",
+        "llm",
+        "saving",
+    ] | None = None,
+    current_page: int | None = None,
+    total_pages: int | None = None,
+) -> None:
+    with _extraction_progress_lock:
+        if status == "running":
+            _extraction_progress[pdf_id] = PdfExtractionProgressResponse(
+                status="running",
+                stage=stage,
+                current_page=current_page,
+                total_pages=total_pages,
+            )
+        else:
+            _extraction_progress.pop(pdf_id, None)
 
 
 def _storage() -> PdfStorageManager:
@@ -410,10 +440,12 @@ async def extract_pdf_data(
         raise HTTPException(status_code=404, detail="PDF not found")
 
     logger.debug("PDF record found: pdf_id=%s stored_name=%s size_bytes=%d", pdf_id, record.stored_name, record.size_bytes)
+    _set_extraction_progress(pdf_id, "running", "reading_pdf")
 
     try:
         path = _storage().get_path(record.stored_name)
     except FileNotFoundError:
+        _set_extraction_progress(pdf_id, "failed", "reading_pdf")
         logger.warning("PDF extraction rejected: pdf_id=%s reason=file_missing stored_name=%s", pdf_id, record.stored_name)
         raise HTTPException(status_code=404, detail="PDF file not found")
 
@@ -426,14 +458,32 @@ async def extract_pdf_data(
         logger.info("PDF extraction file ready: pdf_id=%s pages=%d size_bytes=%d", pdf_id, page_count, record.size_bytes)
         logger.debug("PDF pages: pdf_id=%s page_count=%d", pdf_id, page_count)
     except Exception as exc:
+        _set_extraction_progress(pdf_id, "failed", "reading_pdf")
         logger.error("PDF extraction failed while reading PDF: pdf_id=%s error=%s", pdf_id, exc, exc_info=True)
         raise HTTPException(status_code=422, detail=f"Could not read PDF: {exc}") from exc
 
     config = get_llm_config()
     ocr_language = config["ocr_language"]
     ocr_started = time.perf_counter()
+    _set_extraction_progress(
+        pdf_id,
+        "running",
+        "initializing_ocr",
+        current_page=0,
+        total_pages=page_count,
+    )
     logger.info("PDF OCR started: pdf_id=%s language=%s pages=%d", pdf_id, ocr_language, page_count)
     logger.debug("OCR input: pdf_id=%s path=%s page_numbers=%s language=%s", pdf_id, str(path), list(range(page_count)), ocr_language)
+
+    def report_ocr_progress(current_page: int, total_pages: int) -> None:
+        _set_extraction_progress(
+            pdf_id,
+            "running",
+            "ocr",
+            current_page=current_page,
+            total_pages=total_pages,
+        )
+
     with ProcessResourceMonitor() as resource_monitor:
         try:
             ocr_results = await run_in_threadpool(
@@ -441,8 +491,10 @@ async def extract_pdf_data(
                 path,
                 list(range(page_count)),
                 language=ocr_language,
+                progress_callback=report_ocr_progress,
             )
         except Exception as exc:
+            _set_extraction_progress(pdf_id, "failed", "initializing_ocr")
             logger.error("PDF OCR failed: pdf_id=%s error=%s", pdf_id, exc, exc_info=True)
             raise HTTPException(status_code=502, detail=f"PDF OCR failed: {exc}") from exc
 
@@ -458,6 +510,13 @@ async def extract_pdf_data(
     )
     logger.debug("OCR raw result: pdf_id=%s pages_returned=%d keys=%s", pdf_id, len(ocr_results), list(ocr_results.keys()))
 
+    _set_extraction_progress(
+        pdf_id,
+        "running",
+        "preparing_text",
+        current_page=page_count,
+        total_pages=page_count,
+    )
     ocr_data = [
         {
             "page": page_number + 1,
@@ -476,6 +535,7 @@ async def extract_pdf_data(
     logger.debug("Combined extracted text: pdf_id=%s total_chars=%d", pdf_id, len(extracted_text))
 
     if not extracted_text:
+        _set_extraction_progress(pdf_id, "failed", "preparing_text")
         logger.warning("PDF OCR found no text: pdf_id=%s pages=%d", pdf_id, page_count)
         raise HTTPException(
             status_code=422,
@@ -485,6 +545,13 @@ async def extract_pdf_data(
     bounded_text = extracted_text[:16000]
     extraction_prompt = config["extraction_prompt"].replace("{text}", bounded_text)
     llm_started = time.perf_counter()
+    _set_extraction_progress(
+        pdf_id,
+        "running",
+        "llm",
+        current_page=page_count,
+        total_pages=page_count,
+    )
     logger.info("PDF LLM extraction started: pdf_id=%s model=%s text_chars=%d base_url=%s", pdf_id, config["model_name"], len(extracted_text), settings.llm_base_url)
 
     try:
@@ -505,6 +572,7 @@ async def extract_pdf_data(
             ),
         )
     except Exception as exc:
+        _set_extraction_progress(pdf_id, "failed", "llm")
         logger.error("PDF LLM extraction failed: pdf_id=%s model=%s error=%s", pdf_id, config["model_name"], exc, exc_info=True)
         raise HTTPException(status_code=502, detail=f"LLM inference failed: {exc}") from exc
 
@@ -524,6 +592,7 @@ async def extract_pdf_data(
     logger.debug("LLM raw response: pdf_id=%s analysis=%s", pdf_id, analysis[:500] if analysis else None)
 
     if not analysis.strip():
+        _set_extraction_progress(pdf_id, "failed", "llm")
         logger.error(
             "PDF LLM returned no visible answer: pdf_id=%s finish_reason=%s completion_tokens=%s",
             pdf_id,
@@ -538,6 +607,7 @@ async def extract_pdf_data(
     try:
         structured_analysis = LLMExtractionData.model_validate_json(analysis)
     except ValidationError as exc:
+        _set_extraction_progress(pdf_id, "failed", "llm")
         logger.error(
             "PDF LLM response did not match the required schema: pdf_id=%s finish_reason=%s validation_errors=%d",
             pdf_id,
@@ -551,6 +621,13 @@ async def extract_pdf_data(
     analysis = structured_analysis.model_dump_json(indent=2)
 
     logger.info("PDF extraction completed: pdf_id=%s total_elapsed=%.2fs analysis_chars=%d", pdf_id, total_duration_ms / 1000, len(analysis))
+    _set_extraction_progress(
+        pdf_id,
+        "running",
+        "saving",
+        current_page=page_count,
+        total_pages=page_count,
+    )
     extraction = PdfExtraction(
         pdf_id=pdf_id,
         page_count=page_count,
@@ -576,13 +653,44 @@ async def extract_pdf_data(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
+        _set_extraction_progress(pdf_id, "failed", "saving")
         logger.exception("Could not save PDF extraction history: pdf_id=%s", pdf_id)
         raise HTTPException(
             status_code=500,
             detail="Could not save PDF extraction history.",
         ) from exc
     db.refresh(extraction)
+    _set_extraction_progress(
+        pdf_id,
+        "completed",
+        "saving",
+        current_page=page_count,
+        total_pages=page_count,
+    )
     return extraction
+
+
+@pdf_router.get(
+    "/{pdf_id}/extraction-progress",
+    response_model=PdfExtractionProgressResponse,
+)
+async def get_pdf_extraction_progress(
+    pdf_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    auth: Auth = Depends(get_auth),
+):
+    current_user = auth.get_current_user(request)
+    record = db.query(UploadedPdf).filter(
+        UploadedPdf.id == pdf_id,
+        UploadedPdf.user_id == current_user.matricule,
+    ).first()
+    if not record:
+        raise HTTPException(status_code=404, detail="PDF not found")
+
+    with _extraction_progress_lock:
+        progress = _extraction_progress.get(pdf_id)
+    return progress or PdfExtractionProgressResponse(status="idle")
 
 
 @pdf_router.get(
@@ -659,3 +767,5 @@ async def delete_pdf(
 
     db.delete(record)
     db.commit()
+    with _extraction_progress_lock:
+        _extraction_progress.pop(pdf_id, None)
