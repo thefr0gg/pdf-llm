@@ -1,0 +1,202 @@
+HTTP API
+========
+
+Interactive schema
+------------------
+
+The backend publishes the complete generated schema at ``/openapi.json`` and
+Swagger UI at ``/docs``. Use these endpoints to inspect exact response schemas
+for the version currently running.
+
+Unless noted otherwise, protected routes require the HTTP-only
+``access_token`` cookie established by ``POST /api/v1/auth/login``. The backend
+does not accept a bearer token in place of that cookie.
+
+Health and status
+-----------------
+
+``GET /api/v1/`` returns ``{"status_code": 200}``. This route is rate-limited to
+10 requests every 5 seconds per client/path. It is a basic process response,
+not a full dependency-readiness check.
+
+Authentication: ``/api/v1/auth``
+--------------------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 25 40
+
+   * - Method and path
+     - Access
+     - Behavior
+   * - ``POST /register``
+     - Public
+     - Creates a regular user; limited to 5 requests per minute.
+   * - ``POST /login``
+     - Public
+     - Checks credentials and sets access/refresh cookies; limited to 10
+       requests per minute.
+   * - ``POST /logout``
+     - Public
+     - Revokes the refresh token when possible and clears cookies.
+   * - ``POST /refresh``
+     - Refresh cookie
+     - Rotates the refresh token and issues new cookies.
+   * - ``POST /password``
+     - Signed-in user
+     - Changes the current user's password and invalidates their sessions.
+   * - ``GET /me``
+     - Signed-in user
+     - Returns the current account.
+   * - ``GET /sessions``
+     - Signed-in user
+     - Lists the current user's active sessions.
+   * - ``DELETE /sessions/{token_id}``
+     - Signed-in user
+     - Revokes one of the current user's sessions.
+   * - ``DELETE /sessions``
+     - Signed-in user
+     - Revokes all of the current user's sessions.
+
+Registration requires a ``matricule`` and a password of 8 to 128 characters.
+Registration creates a non-admin account.
+
+Users: ``/api/v1/users``
+------------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 25 40
+
+   * - Method and path
+     - Access
+     - Behavior
+   * - ``POST /``
+     - Administrator
+     - Creates an account. ``is_admin`` optionally grants administrator scope.
+   * - ``GET /?limit=20&offset=0``
+     - Administrator
+     - Returns paginated accounts.
+   * - ``GET /{matricule}``
+     - Account owner or administrator
+     - Returns one account.
+   * - ``PATCH /{matricule}``
+     - Account owner or administrator
+     - Updates allowed account fields. Sensitive account changes are
+       administrator-only; use the auth password route for self-service password
+       changes.
+   * - ``DELETE /{matricule}``
+     - Administrator
+     - Deletes the account and dependent database records. Uploaded PDF files
+       may remain in ``PDF_STORAGE_DIR``; delete a user's PDFs before deleting
+       the account if those files must also be removed.
+
+PDFs: ``/api/v1/pdfs``
+----------------------
+
+All PDF endpoints require a signed-in user and operate only on that user's
+records.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 25 40
+
+   * - Method and path
+     - Body
+     - Behavior
+   * - ``POST /``
+     - Multipart ``file``
+     - Stores a PDF. Returns 201 for a new upload or 200 with
+       ``duplicate=true`` when that user already uploaded identical bytes.
+   * - ``GET /``
+     - —
+     - Lists the current user's uploaded PDFs.
+   * - ``POST /{pdf_id}/extract``
+     - —
+     - OCRs the PDF, calls the configured LLM, and saves a successful run.
+   * - ``GET /{pdf_id}/extractions``
+     - —
+     - Lists successful extraction-history entries, newest first.
+   * - ``GET /{pdf_id}``
+     - —
+     - Downloads the original PDF.
+   * - ``DELETE /{pdf_id}``
+     - —
+     - Deletes the original PDF and its extraction history.
+
+An upload must have a ``.pdf`` filename, start with the PDF signature, and not
+exceed ``PDF_MAX_BYTES`` (25 MiB by default). Duplicate detection is based on
+the SHA-256 of exact file bytes and is scoped to the uploading user.
+
+LLM discovery and administration
+--------------------------------
+
+``GET /v1/models`` queries ``LLM_BASE_URL`` and returns the model IDs reported
+by that OpenAI-compatible server.
+
+The following configuration and file-management endpoints require an
+administrator cookie:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 25 35
+
+   * - Method and path
+     - Body
+     - Behavior
+   * - ``GET /api/v1/llm/installed-models``
+     - —
+     - Lists model IDs returned by the configured llama.cpp endpoint.
+   * - ``POST /api/v1/llm/model-files``
+     - Multipart ``files``
+     - Stores 1 to 32 GGUF files. Per-file size is limited by
+       ``LLM_MODEL_UPLOAD_MAX_GB`` (24 GiB by default).
+   * - ``GET /api/v1/llm/config``
+     - —
+     - Reads persisted runtime model configuration.
+   * - ``PUT /api/v1/llm/config``
+     - JSON
+     - Updates model path/name, memory setting, OCR language, and extraction
+       prompt.
+   * - ``GET /api/v1/llm/hf-token``
+     - —
+     - Reads the configured Hugging Face token.
+   * - ``PUT /api/v1/llm/hf-token``
+     - JSON ``{"hf_token":"..."}``
+     - Updates the runtime token and attempts to update a local ``.env`` file.
+
+Model files must have a plain ``.gguf`` filename, start with the GGUF magic
+header, and not conflict with an existing filename. Uploading does not restart
+llama.cpp or select a model. See :doc:`usage`.
+
+OpenAI-compatible generation routes
+------------------------------------
+
+The backend also exposes:
+
+* ``POST /v1/chat/completions``
+* ``POST /v1/completions``
+
+These routes load the in-process Transformers model configured by
+``model_path``. They are distinct from the PDF pipeline, which sends requests
+to ``LLM_BASE_URL``. No authentication dependency is attached to these
+generation routes or to ``GET /v1/models``. Restrict access at the network
+boundary if they must not be public.
+
+Common error responses
+----------------------
+
+Errors use FastAPI's JSON ``detail`` response. Common status codes include:
+
+* ``400``: invalid upload, duplicate matricule, or invalid configuration.
+* ``401``: missing/invalid login cookie or credentials.
+* ``403``: inactive account or insufficient permissions.
+* ``404``: PDF, account, or session not found (or not owned by the caller).
+* ``409``: a GGUF filename already exists.
+* ``413``: a GGUF file exceeds its configured per-file limit.
+* ``422``: invalid request data, unreadable PDF, or OCR found no text.
+* ``429``: a rate limit was exceeded; check the ``Retry-After`` header.
+* ``500``: local LLM generation or database persistence failure.
+* ``502``: PDF OCR or the configured external LLM endpoint failed.
+* ``503``: local model is not configured.
+* ``507``: model files could not be stored, commonly because disk space is low.

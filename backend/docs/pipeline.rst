@@ -1,0 +1,86 @@
+PDF Extraction Pipeline
+=======================
+
+Request flow
+------------
+
+``POST /api/v1/pdfs/{pdf_id}/extract`` performs these steps:
+
+1. Verifies that the authenticated user owns the PDF record and that the file
+   still exists in ``PDF_STORAGE_DIR``.
+2. Reads the PDF page count with ``pypdf``.
+3. Renders each page to an image with ``pypdfium2`` and runs PaddleOCR.
+4. Stores each page's recognized text and raw PaddleOCR prediction JSON in the
+   result. Temporary image paths are removed from stored prediction JSON.
+5. Joins the OCR text in page order. The text passed to the LLM and the
+   ``extracted_text`` stored in history are limited to the first 16,000
+   characters. ``extracted_text_chars`` records the full OCR character count
+   before truncation.
+6. Sends a chat-completion request to ``LLM_BASE_URL`` with the configured
+   ``model_name``, extraction prompt, and a 2,048-token output limit.
+7. Saves the result and metrics as a ``pdf_extractions`` row.
+
+OCR is run on every page, including digitally generated PDFs. There is no
+separate embedded-text extraction path that bypasses OCR.
+
+LLM routing
+-----------
+
+The PDF extraction endpoint calls ``{LLM_BASE_URL}/chat/completions``. In the
+default Compose stack this is ``http://llama:8080/v1/chat/completions``. The
+configured ``model_name`` must be accepted by that server; use the installed
+model-ID endpoint to confirm it.
+
+The backend's own ``/v1/chat/completions`` and ``/v1/completions`` endpoints
+instead use a lazily loaded Transformers model at ``model_path``. That path
+must be accessible to the backend process or resolvable as a model repository.
+Changing ``model_path`` does not change the GGUF loaded by the separate
+llama.cpp container.
+
+Stored records
+--------------
+
+Uploaded PDF bytes are stored in ``PDF_STORAGE_DIR``. Their database records
+include the owner, original name, byte size, content type, SHA-256 digest, and
+upload timestamp. The SHA-256 uniqueness check is per user; identical bytes
+uploaded by different users create different records.
+
+Each successful extraction is saved independently. Re-running extraction
+creates another history row rather than replacing an earlier result. Rows
+include:
+
+* OCR text, raw per-page OCR JSON, LLM response text, page count, and timestamp.
+* PDF byte size and total, OCR, and LLM processing durations in milliseconds.
+* OCR language, configured LLM model name, text/output character counts, and
+  prompt/completion token counts when the LLM server returns usage metadata.
+
+The total duration starts before PDF parsing and ends after the LLM response;
+it excludes the database write. The OCR duration includes OCR pipeline startup
+on the first call for a language. Later calls may be faster when the pipeline
+is already initialized.
+
+Only successful extractions are stored in history. If parsing, OCR, LLM
+inference, or persistence fails, the request returns an error and does not
+create a completed extraction record. Existing history rows created before
+metrics were added have ``null`` metric values; the UI can still display the
+PDF size from the parent upload record.
+
+Migrations and persistence
+--------------------------
+
+At startup, ``DatabaseHandler`` connects to PostgreSQL, detects the legacy
+schema when necessary, and runs Alembic migrations through ``head`` before the
+application accepts requests. The migration files are in ``backend/alembic``.
+Do not delete or edit the PostgreSQL data volume to apply a migration.
+
+In Compose:
+
+* ``pgdata`` stores PostgreSQL data.
+* ``pdf_uploads`` stores uploaded PDF bytes.
+* ``llm_data`` stores the runtime LLM configuration.
+* ``paddleocr_cache`` stores PaddleX/PaddleOCR weights.
+* ``models/gguf`` on the host stores uploaded/downloaded GGUF files.
+
+Back up both PostgreSQL and the PDF storage volume. The database references
+files by stored name; a database backup without the corresponding files is not
+a complete backup.

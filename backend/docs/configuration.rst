@@ -1,0 +1,225 @@
+Configuration
+=============
+
+Configuration sources
+---------------------
+
+The backend reads environment variables and ``.env`` files. In the Docker
+deployment, the repository-root ``.env`` is supplied to the backend container.
+For local development, the backend also checks ``backend/.env`` and the
+repository-root ``.env``. Process environment variables take precedence.
+
+Compose networking uses service DNS names: ``DB_HOST=db`` and
+``LLM_BASE_URL=http://llama:8080/v1``. A backend running directly on the host
+normally needs ``DB_HOST=localhost`` and ``LLM_BASE_URL=http://localhost:8080/v1``.
+
+Backend environment variables
+-----------------------------
+
+Authentication and cookies
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 24 48
+
+   * - Variable
+     - Default
+     - Purpose
+   * - ``SECRET_KEY``
+     - ``CHANGE_ME``
+     - JWT signing key. Set a random, private value before deployment.
+   * - ``ALGORITHM``
+     - ``HS256``
+     - JWT signing algorithm.
+   * - ``ACCESS_TOKEN_EXPIRE_MINUTES``
+     - ``15``
+     - Access-cookie lifetime.
+   * - ``REFRESH_TOKEN_EXPIRE_DAYS``
+     - ``30``
+     - Refresh-cookie lifetime.
+   * - ``BOOTSTRAP_ADMIN_MATRICULE``
+     - empty
+     - If both bootstrap settings are set, this account is created or promoted
+       to an active administrator during startup.
+   * - ``BOOTSTRAP_ADMIN_PASSWORD``
+     - empty
+     - Password used only when creating the bootstrap account. Existing
+       bootstrap users are not reset to this password.
+   * - ``COOKIE_SECURE``
+     - ``false``
+     - Set to ``true`` when the application is accessed over HTTPS. Secure
+       cookies will not be sent over plain HTTP.
+
+Database
+~~~~~~~~
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 24 48
+
+   * - Variable
+     - Default
+     - Purpose
+   * - ``DB_HOST``
+     - ``localhost``
+     - PostgreSQL host; Compose overrides it to ``db`` for the backend.
+   * - ``DB_PORT``
+     - ``5432``
+     - PostgreSQL port.
+   * - ``DB_NAME``
+     - ``webapp``
+     - Database name.
+   * - ``DB_USER``
+     - ``webapp``
+     - Database user.
+   * - ``DB_PASSWORD``
+     - ``webapp``
+     - Database password. Use a unique secret outside development.
+   * - ``DB_CONNECT_TIMEOUT``
+     - ``5``
+     - Connection timeout in seconds.
+
+PDF, OCR, and model settings
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 30 42
+
+   * - Variable
+     - Default
+     - Purpose
+   * - ``PDF_STORAGE_DIR``
+     - ``data/pdfs``
+     - Directory for uploaded PDF files. Compose mounts the ``pdf_uploads``
+       volume at ``/app/data/pdfs``.
+   * - ``PDF_MAX_BYTES``
+     - ``26214400`` (25 MiB)
+     - Maximum accepted PDF upload size.
+   * - ``LLM_MODEL_PATH``
+     - ``models/Qwen3.5-4B``
+     - Local model path used by the backend's in-process Transformers inference
+       endpoints.
+   * - ``LLM_MODEL_NAME``
+     - ``qwen3.5-4b``
+     - Default model name in the saved LLM configuration.
+   * - ``LLM_MAX_MEMORY_MB``
+     - ``8192``
+     - Stored with the in-process model configuration. The current Transformers
+       loader does not enforce this cap; model placement uses
+       ``device_map="auto"`` and available hardware.
+   * - ``LLM_CONFIG_PATH``
+     - ``data/llm-config.json``
+     - Persistent model configuration, including the PDF extraction prompt and
+       OCR language.
+   * - ``LLM_BASE_URL``
+     - ``http://llama:8080/v1``
+     - OpenAI-compatible endpoint used by PDF extraction and model discovery.
+   * - ``LLM_TIMEOUT_SECONDS``
+     - ``120``
+     - Timeout for the PDF pipeline's chat-completion request.
+   * - ``LLM_MODELS_DIR``
+     - ``<repository>/models/gguf``
+     - Directory for admin-uploaded GGUF files. Compose overrides it to
+       ``/models``.
+   * - ``LLM_MODEL_UPLOAD_MAX_GB``
+     - ``24``
+     - Per-file GGUF upload limit in GiB.
+   * - ``HF_TOKEN``
+     - empty
+     - Hugging Face token for model downloads that require authentication.
+
+For Compose deployments, set ``HF_TOKEN`` in the root ``.env`` and restart the
+backend when necessary. The admin token endpoint attempts to update a local
+``.env`` file if one exists, but Compose normally injects environment values
+without mounting that file into the backend container; an API update may
+therefore not survive a container restart.
+
+Logging and CORS
+~~~~~~~~~~~~~~~~
+
+``CORS_ORIGINS`` is a comma-separated list of exact browser origins, including
+scheme and port, for example ``http://localhost:3000,http://localhost:5173``.
+The backend enables credentialed CORS requests, so do not use ``*`` as an
+origin.
+
+``ENABLE_FILE_LOGGING`` defaults to ``false``. When enabled, the backend also
+writes a rotating ``webapp-template-backend.log`` in its current working
+directory. Standard output logging is always enabled and is usually the
+preferred choice for Docker.
+
+PDF OCR language is taken from ``ocr_language`` in ``LLM_CONFIG_PATH``, which
+is changed in the administrator Model settings. If no saved configuration
+exists, the current application default is ``fr``. Do not rely on
+``PDF_OCR_LANGUAGE`` in a deployment environment to select the runtime
+language; use the Model settings and warm the same OCR language.
+
+Docker Compose variables
+------------------------
+
+These variables control published ports and the service images/arguments. The
+defaults are defined in ``docker-compose.yml``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 28 37
+
+   * - Variable
+     - Default
+     - Purpose
+   * - ``DB_EXTERNAL_PORT``
+     - ``5432``
+     - Host port published for PostgreSQL.
+   * - ``BACKEND_EXTERNAL_PORT``
+     - ``8000``
+     - Host port published for FastAPI.
+   * - ``FRONTEND_EXTERNAL_PORT``
+     - ``3000``
+     - Host port published for the frontend.
+   * - ``LLAMA_EXTERNAL_PORT``
+     - ``8080``
+     - Host port published for llama.cpp.
+   * - ``POSTGRES_IMAGE``
+     - ``postgres:16-alpine``
+     - PostgreSQL image.
+   * - ``LLAMA_IMAGE``
+     - ``ghcr.io/ggml-org/llama.cpp:server``
+     - llama.cpp image. Select the CUDA variant for a compatible GPU host.
+   * - ``LLAMA_MODEL_PATH_IN_CONTAINER``
+     - ``/models/qwen3.5-4b-q4_k_m.gguf``
+     - GGUF path passed to llama.cpp.
+   * - ``LLAMA_CTX_SIZE``
+     - ``8192``
+     - llama.cpp context size.
+   * - ``LLAMA_N_GPU_LAYERS``
+     - ``0``
+     - Number of model layers offloaded to the GPU.
+   * - ``BACKEND_IMAGE`` / ``FRONTEND_IMAGE``
+     - Local ``pdf-llm-*-latest`` tags
+     - Image names used by Compose.
+
+The frontend API URL is compiled into the browser bundle at build time. The
+deployment script writes ``frontend/.env.local`` from the configured public
+backend URL. If building manually for a remote deployment, set
+``VITE_API_URL`` in ``frontend/.env.local`` before ``docker compose build``.
+
+Runtime model configuration
+---------------------------
+
+The administrator Model settings are stored as JSON at ``LLM_CONFIG_PATH``.
+They include:
+
+* ``model_path`` and ``max_memory_mb`` for the backend's local Transformers
+  inference endpoints.
+* ``model_name`` for requests sent by PDF extraction to ``LLM_BASE_URL``.
+  Configure this to an ID returned by the installed-models endpoint.
+* ``ocr_language`` and ``extraction_prompt`` for PDF processing.
+
+These are related but distinct LLM paths. The PDF extraction pipeline sends
+requests to the configured OpenAI-compatible ``LLM_BASE_URL`` (llama.cpp in
+the default Compose stack). The backend's public ``/v1/chat/completions`` and
+``/v1/completions`` routes use the in-process model loaded from ``model_path``.
+
+The GGUF upload endpoint only stores files; it does not change the running
+llama.cpp model. See :doc:`api` and :doc:`usage` for activation steps.

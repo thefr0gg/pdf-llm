@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { LogOut, X, Eye, EyeOff, ArrowLeft, History, RefreshCw, Home, File, Users, Server, Settings, Upload } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { LogOut, X, Eye, EyeOff, ArrowLeft, History, RefreshCw, Home, File, Users, Server, Settings, Upload, Copy, Check } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import type { Route } from "./+types/dashboard";
 import { Button, Card, Input, Loader } from "~/components/common";
@@ -85,6 +85,101 @@ function ExtractionMetrics({
         </div>
       ))}
     </dl>
+  );
+}
+
+function CopyButton({
+  text,
+  contentType,
+}: {
+  text: string;
+  contentType: string;
+}) {
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
+
+  useEffect(() => {
+    setCopyStatus("idle");
+  }, [text]);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyStatus("copied");
+    } catch (cause) {
+      console.error(`[PDF] Failed to copy ${contentType}`, cause);
+      setCopyStatus("failed");
+    }
+  };
+
+  return (
+    <div className="mb-1 flex items-center justify-end gap-2">
+      {copyStatus === "failed" && (
+        <span role="alert" className="text-xs text-[#b42318]">
+          <Bilingual fr="Échec de la copie dans le presse-papiers." en="Could not copy to clipboard." />
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={() => void copy()}
+        className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-[#667085] hover:bg-[#edf0f3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b1a7a6]"
+      >
+        {copyStatus === "copied" ? (
+          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+        ) : (
+          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+        )}
+        {copyStatus === "copied" ? (
+          <Bilingual fr="Copié" en="Copied" />
+        ) : (
+          <Bilingual fr="Copier" en="Copy" />
+        )}
+      </button>
+    </div>
+  );
+}
+
+function JsonCodeBlock({
+  value,
+}: {
+  value: NonNullable<PdfExtractionResponse["ocr_data"]>;
+}) {
+  const source = JSON.stringify(value, null, 2);
+  if (source === undefined) return null;
+
+  const tokenPattern = /"(?:\\.|[^"\\])*"|true|false|null|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[{}\[\],:]/g;
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  let match: RegExpExecArray | null;
+  while ((match = tokenPattern.exec(source)) !== null) {
+    const token = match[0];
+    if (match.index > cursor) parts.push(source.slice(cursor, match.index));
+
+    const nextCharacter = source.slice(match.index + token.length).match(/\S/)?.[0];
+    const colorClass = token.startsWith('"')
+      ? nextCharacter === ":"
+        ? "text-[#6941c6]"
+        : "text-[#027a48]"
+      : token === "true" || token === "false" || token === "null"
+        ? "font-semibold text-[#b54708]"
+        : /[0-9-]/.test(token[0])
+          ? "text-[#175cd3]"
+          : "text-[#667085]";
+    parts.push(
+      <span key={match.index} className={colorClass}>
+        {token}
+      </span>,
+    );
+    cursor = tokenPattern.lastIndex;
+  }
+  if (cursor < source.length) parts.push(source.slice(cursor));
+
+  return (
+    <div className="mt-2">
+      <CopyButton text={source} contentType="OCR JSON" />
+      <pre className="max-h-64 overflow-auto whitespace-pre rounded-md bg-[#f7f8fa] p-3 text-xs leading-5">
+        <code className="font-mono">{parts}</code>
+      </pre>
+    </div>
   );
 }
 
@@ -743,14 +838,17 @@ export default function DashboardPage() {
                                       <summary className="cursor-pointer text-sm font-medium text-[#667085]">
                                         <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />
                                       </summary>
-                                      <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{savedExtraction.extracted_text}</pre>
+                                      <div className="mt-2">
+                                        <CopyButton text={savedExtraction.extracted_text} contentType="OCR text" />
+                                        <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{savedExtraction.extracted_text}</pre>
+                                      </div>
                                     </details>
                                     <details className="mt-3">
                                       <summary className="cursor-pointer text-sm font-medium text-[#667085]">
                                         <Bilingual fr="Afficher les données OCR JSON brutes" en="Show raw OCR JSON" />
                                       </summary>
                                       {savedExtraction.ocr_data ? (
-                                        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{JSON.stringify(savedExtraction.ocr_data, null, 2)}</pre>
+                                        <JsonCodeBlock value={savedExtraction.ocr_data} />
                                       ) : (
                                         <p className="mt-2 text-xs text-[#667085]">
                                           <Bilingual fr="Les données OCR brutes ne sont pas disponibles pour cette ancienne extraction." en="Raw OCR data is unavailable for this older extraction." />
@@ -808,14 +906,17 @@ export default function DashboardPage() {
                         <summary className="cursor-pointer text-sm font-medium text-[#667085]">
                           <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />
                         </summary>
-                        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{extraction.extracted_text}</pre>
+                        <div className="mt-2">
+                          <CopyButton text={extraction.extracted_text} contentType="OCR text" />
+                          <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{extraction.extracted_text}</pre>
+                        </div>
                       </details>
                       <details className="mt-3">
                         <summary className="cursor-pointer text-sm font-medium text-[#667085]">
                           <Bilingual fr="Afficher les données OCR JSON brutes" en="Show raw OCR JSON" />
                         </summary>
                         {extraction.ocr_data ? (
-                          <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{JSON.stringify(extraction.ocr_data, null, 2)}</pre>
+                          <JsonCodeBlock value={extraction.ocr_data} />
                         ) : (
                           <p className="mt-2 text-xs text-[#667085]">
                             <Bilingual fr="Les données OCR brutes ne sont pas disponibles." en="Raw OCR data is unavailable." />
