@@ -2,6 +2,9 @@
 **/*.pyc
 **/.venv
 backend/docs
+backend/data/
+data/
+models/
 **/*.log
 .env
 **/.env

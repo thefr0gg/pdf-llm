@@ -112,7 +112,7 @@ curl http://localhost:8000/v1/chat/completions \
 
 After uploading a PDF, call `POST /api/v1/pdfs/{pdf_id}/extract` to OCR every page with PaddleOCR, then request a structured JSON analysis from the LLM. OCR is the text extraction stage for both scanned and digitally generated PDFs. Run `scripts/download_ocr_models.py` before deployment to cache PaddleX weights in Docker; otherwise, the first extraction will download and initialize them at runtime.
 
-Each successful extraction is saved with its PDF, including the OCR text, LLM analysis, page count, and timestamp. The PDF History view can reopen every saved run. Uploads are deduplicated per user by SHA-256 of the file bytes; uploading identical bytes again reuses the existing PDF record.
+Each successful extraction is saved with its PDF, including the OCR text, raw per-page PaddleOCR prediction JSON (recognized text, confidence scores, and coordinates), LLM analysis, page count, and timestamp. Extraction history also records the PDF size, total/OCR/LLM processing times, OCR language, selected model, text/output character counts, and token counts when reported by the LLM server. The PDF History view can reopen every saved run and its metrics. Uploads are deduplicated per user by SHA-256 of the file bytes; uploading identical bytes again reuses the existing PDF record.
 
 ## Local development
 

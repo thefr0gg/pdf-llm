@@ -1,4 +1,5 @@
 import hashlib
+import json
 import unittest
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -13,6 +14,8 @@ from sqlalchemy.pool import StaticPool
 from backend.auth.dependency import get_auth
 from backend.database.deps import get_db
 from backend.database.tables import Base, UploadedPdf, User
+from backend.llm.client import ChatCompletionResult
+from backend.pdf_ocr import _recognized_ocr_data
 from backend.routes import pdf_route
 from backend.settings import settings
 from backend.storage.pdf_storage import PdfStorageManager
@@ -113,6 +116,26 @@ class PdfHistoryTests(unittest.TestCase):
                 hashlib.sha256(content).hexdigest(),
             )
 
+    def test_ocr_conversion_preserves_json_predictions(self):
+        prediction = SimpleNamespace(
+            json={
+                "input_path": "C:/temporary/page.png",
+                "res": {
+                    "rec_texts": [" recognized text "],
+                    "rec_scores": [0.98],
+                    "rec_boxes": [[1, 2, 30, 40]],
+                },
+            }
+        )
+
+        text, predictions = _recognized_ocr_data([prediction])
+
+        self.assertEqual(text, "recognized text")
+        self.assertEqual(predictions[0]["res"]["rec_scores"], [0.98])
+        self.assertEqual(predictions[0]["res"]["rec_boxes"], [[1, 2, 30, 40]])
+        self.assertNotIn("input_path", predictions[0])
+        json.dumps(predictions)
+
     def test_each_scanned_pdf_extraction_is_saved_in_history(self):
         content = b"%PDF-1.7\nscanned sample"
         uploaded = self._upload(content)
@@ -127,7 +150,32 @@ class PdfHistoryTests(unittest.TestCase):
             patch.object(
                 pdf_route,
                 "recognize_pdf_pages",
-                return_value={0: "scanned page one", 1: "scanned page two"},
+                return_value={
+                    0: {
+                        "text": "scanned page one",
+                        "predictions": [
+                            {
+                                "res": {
+                                    "rec_texts": ["scanned page one"],
+                                    "rec_scores": [0.98],
+                                    "rec_boxes": [[1, 2, 30, 40]],
+                                }
+                            }
+                        ],
+                    },
+                    1: {
+                        "text": "scanned page two",
+                        "predictions": [
+                            {
+                                "res": {
+                                    "rec_texts": ["scanned page two"],
+                                    "rec_scores": [0.97],
+                                    "rec_boxes": [[2, 3, 40, 50]],
+                                }
+                            }
+                        ],
+                    },
+                },
             ) as ocr_mock,
             patch.object(
                 pdf_route,
@@ -138,7 +186,15 @@ class PdfHistoryTests(unittest.TestCase):
                     "model_name": "test-model",
                 },
             ),
-            patch.object(pdf_route, "chat_completion", return_value="structured result"),
+            patch.object(
+                pdf_route,
+                "chat_completion",
+                return_value=ChatCompletionResult(
+                    content="structured result",
+                    prompt_tokens=42,
+                    completion_tokens=7,
+                ),
+            ),
         ):
             for _ in range(2):
                 result = self.client.post(f"/api/v1/pdfs/{pdf_id}/extract")
@@ -148,6 +204,24 @@ class PdfHistoryTests(unittest.TestCase):
                     "scanned page one\n\nscanned page two",
                 )
                 self.assertEqual(result.json()["analysis"], "structured result")
+                self.assertEqual(result.json()["ocr_data"][0]["page"], 1)
+                self.assertEqual(result.json()["pdf_size_bytes"], len(content))
+                self.assertGreaterEqual(result.json()["total_duration_ms"], 0)
+                self.assertGreaterEqual(result.json()["ocr_duration_ms"], 0)
+                self.assertGreaterEqual(result.json()["llm_duration_ms"], 0)
+                self.assertEqual(
+                    result.json()["extracted_text_chars"],
+                    len("scanned page one\n\nscanned page two"),
+                )
+                self.assertEqual(result.json()["analysis_chars"], len("structured result"))
+                self.assertEqual(result.json()["llm_prompt_tokens"], 42)
+                self.assertEqual(result.json()["llm_completion_tokens"], 7)
+                self.assertEqual(result.json()["llm_model"], "test-model")
+                self.assertEqual(result.json()["ocr_language"], "en")
+                self.assertEqual(
+                    result.json()["ocr_data"][0]["predictions"][0]["res"]["rec_scores"],
+                    [0.98],
+                )
 
             self.assertEqual(ocr_mock.call_args_list[0].args[1], [0, 1])
 
@@ -155,6 +229,9 @@ class PdfHistoryTests(unittest.TestCase):
         self.assertEqual(history.status_code, 200)
         self.assertEqual(len(history.json()), 2)
         self.assertTrue(all(item["analysis"] == "structured result" for item in history.json()))
+        self.assertEqual(history.json()[0]["ocr_data"][1]["page"], 2)
+        self.assertEqual(history.json()[0]["pdf_size_bytes"], len(content))
+        self.assertEqual(history.json()[0]["llm_prompt_tokens"], 42)
 
         unauthorized = self.client.get(
             f"/api/v1/pdfs/{pdf_id}/extractions",

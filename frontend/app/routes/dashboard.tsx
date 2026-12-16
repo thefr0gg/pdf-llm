@@ -33,6 +33,61 @@ const OCR_LANGUAGES = [
   { code: "japanese", label: <Bilingual fr="Japonais" en="Japanese" /> },
 ];
 
+function formatFileSize(bytes: number | null | undefined): string {
+  if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return "—";
+  const units = ["B", "KB", "MB", "GB"];
+  let value = bytes;
+  let unitIndex = 0;
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024;
+    unitIndex += 1;
+  }
+  return `${value.toFixed(unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`;
+}
+
+function formatDuration(milliseconds: number | null): string {
+  if (milliseconds == null) return "—";
+  if (milliseconds < 1000) return `${milliseconds} ms`;
+  if (milliseconds < 60_000) return `${(milliseconds / 1000).toFixed(2)} s`;
+  return `${Math.floor(milliseconds / 60_000)} min ${((milliseconds % 60_000) / 1000).toFixed(1)} s`;
+}
+
+function formatCount(value: number | null): string {
+  return value == null ? "—" : new Intl.NumberFormat().format(value);
+}
+
+function ExtractionMetrics({
+  extraction,
+  fallbackPdfSizeBytes,
+}: {
+  extraction: PdfExtractionResponse;
+  fallbackPdfSizeBytes?: number;
+}) {
+  const metrics = [
+    { key: "size", label: <Bilingual fr="Taille du PDF" en="PDF size" />, value: formatFileSize(extraction.pdf_size_bytes ?? fallbackPdfSizeBytes) },
+    { key: "total", label: <Bilingual fr="Durée totale" en="Total time" />, value: formatDuration(extraction.total_duration_ms) },
+    { key: "ocr", label: <Bilingual fr="Temps OCR" en="OCR time" />, value: formatDuration(extraction.ocr_duration_ms) },
+    { key: "llm", label: <Bilingual fr="Temps LLM" en="LLM time" />, value: formatDuration(extraction.llm_duration_ms) },
+    { key: "language", label: <Bilingual fr="Langue OCR" en="OCR language" />, value: extraction.ocr_language ?? "—" },
+    { key: "model", label: <Bilingual fr="Modèle LLM" en="LLM model" />, value: extraction.llm_model ?? "—" },
+    { key: "ocr-chars", label: <Bilingual fr="Caractères OCR" en="OCR characters" />, value: formatCount(extraction.extracted_text_chars) },
+    { key: "analysis-chars", label: <Bilingual fr="Caractères de sortie" en="Output characters" />, value: formatCount(extraction.analysis_chars) },
+    { key: "prompt-tokens", label: <Bilingual fr="Tokens d’entrée" en="Prompt tokens" />, value: formatCount(extraction.llm_prompt_tokens) },
+    { key: "completion-tokens", label: <Bilingual fr="Tokens de sortie" en="Completion tokens" />, value: formatCount(extraction.llm_completion_tokens) },
+  ];
+
+  return (
+    <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      {metrics.map((metric) => (
+        <div key={metric.key} className="min-w-0 rounded-md bg-[#f7f8fa] px-3 py-2">
+          <dt className="text-xs text-[#667085]">{metric.label}</dt>
+          <dd className="mt-1 break-words text-xs font-medium text-[#344054]">{metric.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export default function DashboardPage() {
   const { isAuthenticated, isChecking, user } = useAuthRequired();
   const navigate = useNavigate();
@@ -591,7 +646,7 @@ export default function DashboardPage() {
         <div className="mx-auto max-w-[1120px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {activeTab !== "users" && (
           <div className="mb-8 flex items-end justify-between">
-            <div>
+            <div className={activeTab === "documents" && showHistory ? "flex flex-col items-start gap-3" : "flex items-end gap-3"}>
               <h1 className="text-2xl font-semibold text-[#202939]">
                 {activeTab === "overview" && <Bilingual fr="Vue générale" en="Overview" />}
                 {activeTab === "documents" && (
@@ -602,18 +657,16 @@ export default function DashboardPage() {
                 {activeTab === "settings" && <Bilingual fr="Paramètres" en="Settings" />}
                 {activeTab === "model" && <Bilingual fr="Configuration du modèle" en="Model configuration" />}
               </h1>
+              {activeTab === "documents" && showHistory && (
+                <Button type="button" onClick={() => setShowHistory(false)}>
+                  <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
+                  <Bilingual fr="Retour aux téléversements" en="Back to uploads" />
+                </Button>
+              )}
             </div>
-            {activeTab === "documents" && showHistory && (
-              <Button type="button" size="sm" variant="secondary" onClick={() => setShowHistory(false)}>
-                <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
-                <Bilingual fr="Retour aux téléversements" en="Back to uploads" />
-              </Button>
-            )}
             {activeTab === "model" && isAdmin && (
               <Button
                 type="button"
-                size="sm"
-                variant="secondary"
                 onClick={() => setIsModelUploadDialogOpen(true)}
               >
                 <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -684,12 +737,25 @@ export default function DashboardPage() {
                                       </time>
                                     </div>
                                     <p className="mt-1 text-xs text-[#98a2b3]">{savedExtraction.page_count} pages</p>
+                                    <ExtractionMetrics extraction={savedExtraction} fallbackPdfSizeBytes={pdf.size_bytes} />
                                     <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{savedExtraction.analysis}</pre>
                                     <details className="mt-3">
                                       <summary className="cursor-pointer text-sm font-medium text-[#667085]">
                                         <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />
                                       </summary>
                                       <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{savedExtraction.extracted_text}</pre>
+                                    </details>
+                                    <details className="mt-3">
+                                      <summary className="cursor-pointer text-sm font-medium text-[#667085]">
+                                        <Bilingual fr="Afficher les données OCR JSON brutes" en="Show raw OCR JSON" />
+                                      </summary>
+                                      {savedExtraction.ocr_data ? (
+                                        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{JSON.stringify(savedExtraction.ocr_data, null, 2)}</pre>
+                                      ) : (
+                                        <p className="mt-2 text-xs text-[#667085]">
+                                          <Bilingual fr="Les données OCR brutes ne sont pas disponibles pour cette ancienne extraction." en="Raw OCR data is unavailable for this older extraction." />
+                                        </p>
+                                      )}
                                     </details>
                                   </article>
                                 ))
@@ -733,12 +799,28 @@ export default function DashboardPage() {
                         <button type="button" className="text-xs font-medium text-[#667085]" onClick={() => setExtraction(null)}><Bilingual fr="Fermer" en="Close" /></button>
                       </div>
                       <p className="mt-2 text-xs text-[#98a2b3]">{extraction.page_count} pages</p>
+                      <ExtractionMetrics
+                        extraction={extraction}
+                        fallbackPdfSizeBytes={documents.find((pdf) => pdf.id === extraction.pdf_id)?.size_bytes}
+                      />
                       <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{extraction.analysis}</pre>
                       <details className="mt-3">
                         <summary className="cursor-pointer text-sm font-medium text-[#667085]">
                           <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />
                         </summary>
                         <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{extraction.extracted_text}</pre>
+                      </details>
+                      <details className="mt-3">
+                        <summary className="cursor-pointer text-sm font-medium text-[#667085]">
+                          <Bilingual fr="Afficher les données OCR JSON brutes" en="Show raw OCR JSON" />
+                        </summary>
+                        {extraction.ocr_data ? (
+                          <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{JSON.stringify(extraction.ocr_data, null, 2)}</pre>
+                        ) : (
+                          <p className="mt-2 text-xs text-[#667085]">
+                            <Bilingual fr="Les données OCR brutes ne sont pas disponibles." en="Raw OCR data is unavailable." />
+                          </p>
+                        )}
                       </details>
                     </div>
                   )}
@@ -790,12 +872,12 @@ export default function DashboardPage() {
           )}
 
           {activeTab === "model" && isAdmin && (
-            <Card className="max-w-2xl rounded-lg shadow-none">
+            <Card className="rounded-lg shadow-none">
               <h2 className="text-base font-semibold"><Bilingual fr="Modèle LLM local" en="Local LLM model" /></h2>
               <p className="mt-1 text-sm text-[#667085]">
                 <Bilingual fr="Sélectionnez un identifiant réellement servi par llama.cpp ou téléversez des fichiers GGUF pour une activation manuelle." en="Select a model ID currently served by llama.cpp, or upload GGUF files for manual activation." />
               </p>
-              <form onSubmit={saveModelConfig} className="mt-6 max-w-xl space-y-4">
+              <form onSubmit={saveModelConfig} className="mt-6 space-y-4">
                 <Input
                   label={<Bilingual fr="Chemin ou dépôt du modèle" en="Model path or repository" />}
                   type="text"

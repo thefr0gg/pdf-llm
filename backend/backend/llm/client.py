@@ -1,4 +1,22 @@
+from dataclasses import dataclass
+
 import httpx
+
+
+@dataclass(frozen=True)
+class ChatCompletionResult:
+    content: str
+    prompt_tokens: int | None
+    completion_tokens: int | None
+
+
+def _usage_token_count(usage: object, key: str) -> int | None:
+    if not isinstance(usage, dict):
+        return None
+    value = usage.get(key)
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    return value
 
 
 async def list_model_ids(base_url: str) -> list[str]:
@@ -27,7 +45,7 @@ async def chat_completion(
     temperature: float = 0.1,
     max_tokens: int = 1024,
     timeout_seconds: int = 120,
-) -> str:
+) -> ChatCompletionResult:
     url = f"{base_url.rstrip('/')}/chat/completions"
     async with httpx.AsyncClient(timeout=timeout_seconds) as client:
         response = await client.post(
@@ -43,4 +61,9 @@ async def chat_completion(
         response.raise_for_status()
 
     payload = response.json()
-    return payload["choices"][0]["message"]["content"]
+    usage = payload.get("usage")
+    return ChatCompletionResult(
+        content=payload["choices"][0]["message"]["content"],
+        prompt_tokens=_usage_token_count(usage, "prompt_tokens"),
+        completion_tokens=_usage_token_count(usage, "completion_tokens"),
+    )

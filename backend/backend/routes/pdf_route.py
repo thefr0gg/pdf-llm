@@ -203,6 +203,7 @@ async def extract_pdf_data(
 
     logger.debug("PDF file path resolved: pdf_id=%s path=%s", pdf_id, str(path))
 
+    operation_started = time.perf_counter()
     try:
         reader = PdfReader(str(path))
         page_count = len(reader.pages)
@@ -212,13 +213,13 @@ async def extract_pdf_data(
         logger.error("PDF extraction failed while reading PDF: pdf_id=%s error=%s", pdf_id, exc, exc_info=True)
         raise HTTPException(status_code=422, detail=f"Could not read PDF: {exc}") from exc
 
+    config = get_llm_config()
+    ocr_language = config["ocr_language"]
     ocr_started = time.perf_counter()
-    llm_config = get_llm_config()
-    ocr_language = llm_config["ocr_language"]
     logger.info("PDF OCR started: pdf_id=%s language=%s pages=%d", pdf_id, ocr_language, page_count)
     logger.debug("OCR input: pdf_id=%s path=%s page_numbers=%s language=%s", pdf_id, str(path), list(range(page_count)), ocr_language)
     try:
-        ocr_text = await run_in_threadpool(
+        ocr_results = await run_in_threadpool(
             recognize_pdf_pages,
             path,
             list(range(page_count)),
@@ -230,9 +231,19 @@ async def extract_pdf_data(
 
     ocr_elapsed = time.perf_counter() - ocr_started
     logger.info("PDF OCR completed: pdf_id=%s elapsed=%.2fs", pdf_id, ocr_elapsed)
-    logger.debug("OCR raw result: pdf_id=%s pages_returned=%d keys=%s", pdf_id, len(ocr_text), list(ocr_text.keys()))
+    logger.debug("OCR raw result: pdf_id=%s pages_returned=%d keys=%s", pdf_id, len(ocr_results), list(ocr_results.keys()))
 
-    pages = [ocr_text.get(page_number, "") for page_number in range(page_count)]
+    ocr_data = [
+        {
+            "page": page_number + 1,
+            **ocr_results.get(
+                page_number,
+                {"text": "", "predictions": []},
+            ),
+        }
+        for page_number in range(page_count)
+    ]
+    pages = [page["text"] for page in ocr_data]
     for page_number in range(page_count):
         logger.debug("OCR page %d: pdf_id=%s chars=%d", page_number + 1, pdf_id, len(pages[page_number]))
 
@@ -247,13 +258,12 @@ async def extract_pdf_data(
         )
 
     bounded_text = extracted_text[:16000]
-    config = get_llm_config()
     extraction_prompt = config["extraction_prompt"].replace("{text}", bounded_text)
     llm_started = time.perf_counter()
     logger.info("PDF LLM extraction started: pdf_id=%s model=%s text_chars=%d base_url=%s", pdf_id, config["model_name"], len(extracted_text), settings.llm_base_url)
 
     try:
-        analysis = await chat_completion(
+        completion = await chat_completion(
             base_url=settings.llm_base_url,
             model=config["model_name"],
             messages=[
@@ -268,16 +278,30 @@ async def extract_pdf_data(
         raise HTTPException(status_code=502, detail=f"LLM inference failed: {exc}") from exc
 
     llm_elapsed = time.perf_counter() - llm_started
+    analysis = completion.content
+    total_duration_ms = round((time.perf_counter() - operation_started) * 1000)
+    ocr_duration_ms = round(ocr_elapsed * 1000)
+    llm_duration_ms = round(llm_elapsed * 1000)
     logger.info("PDF LLM extraction completed: pdf_id=%s elapsed=%.2fs analysis_chars=%d", pdf_id, llm_elapsed, len(analysis))
     logger.debug("LLM raw response: pdf_id=%s analysis=%s", pdf_id, analysis[:500] if analysis else None)
 
-    total_elapsed = ocr_elapsed + llm_elapsed
-    logger.info("PDF extraction completed: pdf_id=%s total_elapsed=%.2fs analysis_chars=%d", pdf_id, total_elapsed, len(analysis))
+    logger.info("PDF extraction completed: pdf_id=%s total_elapsed=%.2fs analysis_chars=%d", pdf_id, total_duration_ms / 1000, len(analysis))
     extraction = PdfExtraction(
         pdf_id=pdf_id,
         page_count=page_count,
         extracted_text=extracted_text[:16000],
         analysis=analysis,
+        ocr_data=ocr_data,
+        pdf_size_bytes=record.size_bytes,
+        total_duration_ms=total_duration_ms,
+        ocr_duration_ms=ocr_duration_ms,
+        llm_duration_ms=llm_duration_ms,
+        extracted_text_chars=len(extracted_text),
+        analysis_chars=len(analysis),
+        llm_prompt_tokens=completion.prompt_tokens,
+        llm_completion_tokens=completion.completion_tokens,
+        llm_model=config["model_name"],
+        ocr_language=ocr_language,
     )
     db.add(extraction)
     try:

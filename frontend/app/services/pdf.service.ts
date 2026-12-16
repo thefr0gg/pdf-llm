@@ -18,7 +18,24 @@ export interface PdfExtractionResponse {
   page_count: number;
   extracted_text: string;
   analysis: string;
+  ocr_data: PdfOcrPageData[] | null;
+  pdf_size_bytes: number | null;
+  total_duration_ms: number | null;
+  ocr_duration_ms: number | null;
+  llm_duration_ms: number | null;
+  extracted_text_chars: number | null;
+  analysis_chars: number | null;
+  llm_prompt_tokens: number | null;
+  llm_completion_tokens: number | null;
+  llm_model: string | null;
+  ocr_language: string | null;
   created_at: string;
+}
+
+export interface PdfOcrPageData {
+  page: number;
+  text: string;
+  predictions: Record<string, unknown>[];
 }
 
 export class PdfService {

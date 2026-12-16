@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
-from typing import Any
+from typing import Any, TypedDict
 
 from backend.logger import logger
 
@@ -20,6 +20,11 @@ _ocr_pipeline: Any = None
 _ocr_language: str | None = None
 _ocr_init_lock = Lock()
 _pipeline_lock = Lock()
+
+
+class OcrPageResult(TypedDict):
+    text: str
+    predictions: list[dict[str, Any]]
 
 
 def _get_ocr_pipeline(language: str) -> Any:
@@ -59,8 +64,11 @@ def _get_ocr_pipeline(language: str) -> Any:
         return _ocr_pipeline
 
 
-def _recognized_text(predictions: Any) -> str:
+def _recognized_ocr_data(
+    predictions: Any,
+) -> tuple[str, list[dict[str, Any]]]:
     lines: list[str] = []
+    raw_predictions: list[dict[str, Any]] = []
     for prediction in predictions:
         payload = getattr(prediction, "json", prediction)
         if callable(payload):
@@ -69,6 +77,13 @@ def _recognized_text(predictions: Any) -> str:
             payload = json.loads(payload)
         if not isinstance(payload, dict):
             continue
+
+        stored_payload = {
+            key: value for key, value in payload.items() if key != "input_path"
+        }
+        raw_predictions.append(
+            json.loads(json.dumps(stored_payload, ensure_ascii=False))
+        )
 
         result = payload.get("res", payload)
         if not isinstance(result, dict):
@@ -79,7 +94,7 @@ def _recognized_text(predictions: Any) -> str:
             if isinstance(text, str) and text.strip()
         )
 
-    return "\n".join(lines)
+    return "\n".join(lines), raw_predictions
 
 
 def recognize_pdf_pages(
@@ -87,7 +102,7 @@ def recognize_pdf_pages(
     page_numbers: list[int],
     *,
     language: str = "en",
-) -> dict[int, str]:
+) -> dict[int, OcrPageResult]:
     if not page_numbers:
         logger.debug("OCR called with no page numbers: pdf=%s", pdf_path.name)
         return {}
@@ -100,7 +115,7 @@ def recognize_pdf_pages(
 
     logger.info("PDF page OCR started: pdf=%s pages=%d language=%s", pdf_path.name, len(page_numbers), language)
     pipeline = _get_ocr_pipeline(language)
-    recognized: dict[int, str] = {}
+    recognized: dict[int, OcrPageResult] = {}
     with TemporaryDirectory(prefix="pdf-ocr-") as temp_dir:
         with _pipeline_lock:
             with pdfium.PdfDocument(str(pdf_path)) as document:
@@ -113,15 +128,19 @@ def recognize_pdf_pages(
                     )
                     predictions = pipeline.predict(str(image_path))
                     logger.debug("OCR page prediction received: pdf=%s page=%d predictions_type=%s", pdf_path.name, page_number + 1, type(predictions).__name__)
-                    recognized[page_number] = _recognized_text(predictions)
+                    text, raw_predictions = _recognized_ocr_data(predictions)
+                    recognized[page_number] = {
+                        "text": text,
+                        "predictions": raw_predictions,
+                    }
                     logger.info(
                         "PDF OCR page completed: pdf=%s page=%d chars=%d elapsed=%.2fs",
                         pdf_path.name,
                         page_number + 1,
-                        len(recognized[page_number]),
+                        len(text),
                         time.perf_counter() - page_started,
                     )
 
     logger.info("PDF page OCR completed: pdf=%s pages=%d", pdf_path.name, len(page_numbers))
-    logger.debug("OCR result summary: pdf=%s pages=%d total_chars=%d", pdf_path.name, len(recognized), sum(len(v) for v in recognized.values()))
+    logger.debug("OCR result summary: pdf=%s pages=%d total_chars=%d", pdf_path.name, len(recognized), sum(len(page["text"]) for page in recognized.values()))
     return recognized

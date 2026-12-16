@@ -70,7 +70,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--language",
-        default="fr",
+        default="en",
         help="Comma-separated PaddleOCR languages to warm (default: en)",
     )
     parser.add_argument(

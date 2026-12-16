@@ -1,6 +1,13 @@
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel
+
+
+class PdfOcrPageData(BaseModel):
+    page: int
+    text: str
+    predictions: list[dict[str, Any]]
 
 
 class PdfExtractionResponse(BaseModel):
@@ -9,6 +16,17 @@ class PdfExtractionResponse(BaseModel):
     page_count: int
     extracted_text: str
     analysis: str
+    ocr_data: list[PdfOcrPageData] | None = None
+    pdf_size_bytes: int | None = None
+    total_duration_ms: int | None = None
+    ocr_duration_ms: int | None = None
+    llm_duration_ms: int | None = None
+    extracted_text_chars: int | None = None
+    analysis_chars: int | None = None
+    llm_prompt_tokens: int | None = None
+    llm_completion_tokens: int | None = None
+    llm_model: str | None = None
+    ocr_language: str | None = None
     created_at: datetime
 
     class Config:
