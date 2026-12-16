@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import BigInteger, JSON, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.database.tables.base import Base
@@ -30,6 +30,13 @@ class PdfExtraction(Base):
     pdf_size_bytes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     total_duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     ocr_duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    ocr_process_cpu_time_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    ocr_process_peak_rss_bytes: Mapped[int | None] = mapped_column(
+        BigInteger, nullable=True
+    )
+    ocr_process_peak_rss_delta_bytes: Mapped[int | None] = mapped_column(
+        BigInteger, nullable=True
+    )
     llm_duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     extracted_text_chars: Mapped[int | None] = mapped_column(Integer, nullable=True)
     analysis_chars: Mapped[int | None] = mapped_column(Integer, nullable=True)

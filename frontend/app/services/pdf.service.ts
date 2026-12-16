@@ -12,6 +12,32 @@ export interface UploadedPdf {
   created_at: string;
 }
 
+export interface PdfOverviewItem extends UploadedPdf {
+  uploader_name: string;
+  uploader_is_admin: boolean;
+  ocr_duration_ms: number | null;
+  ocr_process_cpu_time_ms: number | null;
+  ocr_process_peak_rss_bytes: number | null;
+  ocr_process_peak_rss_delta_bytes: number | null;
+  average_ocr_confidence: number | null;
+}
+
+export interface PdfUploadsByUser {
+  user_id: string;
+  display_name: string;
+  is_admin: boolean;
+  upload_count: number;
+}
+
+export interface PdfOverviewResponse {
+  items: PdfOverviewItem[];
+  uploads_by_user: PdfUploadsByUser[];
+  total: number;
+  total_size_bytes: number;
+  limit: number;
+  offset: number;
+}
+
 export interface PdfExtractionResponse {
   id: string;
   pdf_id: string;
@@ -22,6 +48,9 @@ export interface PdfExtractionResponse {
   pdf_size_bytes: number | null;
   total_duration_ms: number | null;
   ocr_duration_ms: number | null;
+  ocr_process_cpu_time_ms: number | null;
+  ocr_process_peak_rss_bytes: number | null;
+  ocr_process_peak_rss_delta_bytes: number | null;
   llm_duration_ms: number | null;
   extracted_text_chars: number | null;
   analysis_chars: number | null;
@@ -41,6 +70,11 @@ export interface PdfOcrPageData {
 export class PdfService {
   static async list(): Promise<UploadedPdf[]> {
     return apiClient.get<UploadedPdf[]>(API_ENDPOINTS.PDFS.LIST);
+  }
+
+  static async getOverview(limit: number, offset: number): Promise<PdfOverviewResponse> {
+    const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    return apiClient.get<PdfOverviewResponse>(`${API_ENDPOINTS.PDFS.LIST}/overview?${query}`);
   }
 
   static async upload(file: File): Promise<UploadedPdf> {

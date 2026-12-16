@@ -94,8 +94,9 @@ Users: ``/api/v1/users``
 PDFs: ``/api/v1/pdfs``
 ----------------------
 
-All PDF endpoints require a signed-in user and operate only on that user's
-records.
+All PDF endpoints require a signed-in user. Standard users see only their own
+PDF records. Administrators can use the overview endpoint to view all users'
+uploads.
 
 .. list-table::
    :header-rows: 1
@@ -111,6 +112,14 @@ records.
    * - ``GET /``
      - —
      - Lists the current user's uploaded PDFs.
+   * - ``GET /overview``
+     - Query: ``limit`` (1–100, default 10), ``offset`` (default 0)
+     - Returns a paginated upload overview, total PDF count and storage, and
+       per-user upload counts. Administrators see all users; standard users
+       see only their own uploads. Each row includes uploader identity and
+       admin status, plus metrics from the latest extraction: OCR duration and
+       average PaddleOCR recognition confidence (the mean of available
+       ``rec_scores``), process CPU time, and peak RSS memory.
    * - ``POST /{pdf_id}/extract``
      - —
      - OCRs the PDF, calls the configured LLM, and saves a successful run.

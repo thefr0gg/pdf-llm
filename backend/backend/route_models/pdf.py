@@ -20,6 +20,9 @@ class PdfExtractionResponse(BaseModel):
     pdf_size_bytes: int | None = None
     total_duration_ms: int | None = None
     ocr_duration_ms: int | None = None
+    ocr_process_cpu_time_ms: int | None = None
+    ocr_process_peak_rss_bytes: int | None = None
+    ocr_process_peak_rss_delta_bytes: int | None = None
     llm_duration_ms: int | None = None
     extracted_text_chars: int | None = None
     analysis_chars: int | None = None
@@ -48,3 +51,36 @@ class UploadedPdfResponse(BaseModel):
 
 class PdfUploadResponse(UploadedPdfResponse):
     duplicate: bool = False
+
+
+class PdfOverviewItem(BaseModel):
+    id: str
+    user_id: str
+    uploader_name: str
+    uploader_is_admin: bool
+    original_name: str
+    content_type: str
+    size_bytes: int
+    content_sha256: str | None
+    created_at: datetime
+    ocr_duration_ms: int | None = None
+    ocr_process_cpu_time_ms: int | None = None
+    ocr_process_peak_rss_bytes: int | None = None
+    ocr_process_peak_rss_delta_bytes: int | None = None
+    average_ocr_confidence: float | None = None
+
+
+class PdfUploadsByUser(BaseModel):
+    user_id: str
+    display_name: str
+    is_admin: bool
+    upload_count: int
+
+
+class PdfOverviewResponse(BaseModel):
+    items: list[PdfOverviewItem]
+    uploads_by_user: list[PdfUploadsByUser]
+    total: int
+    total_size_bytes: int
+    limit: int
+    offset: int

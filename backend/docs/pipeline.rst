@@ -53,11 +53,19 @@ include:
 * PDF byte size and total, OCR, and LLM processing durations in milliseconds.
 * OCR language, configured LLM model name, text/output character counts, and
   prompt/completion token counts when the LLM server returns usage metadata.
+* OCR-stage backend process CPU time, sampled peak resident memory (RSS), and
+  the increase from the process memory baseline at OCR start.
 
 The total duration starts before PDF parsing and ends after the LLM response;
 it excludes the database write. The OCR duration includes OCR pipeline startup
 on the first call for a language. Later calls may be faster when the pipeline
 is already initialized.
+
+Resource values describe the backend process during the OCR stage, not total
+host usage or resources consumed by the separately configured LLM server.
+Peak RSS is sampled every 100 milliseconds, so very brief memory spikes may be
+missed. CPU time is process-wide; concurrent requests in the same worker can
+contribute to it. Older extraction rows have null resource metrics.
 
 Only successful extractions are stored in history. If parsing, OCR, LLM
 inference, or persistence fails, the request returns an error and does not

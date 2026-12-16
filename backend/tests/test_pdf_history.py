@@ -13,7 +13,7 @@ from sqlalchemy.pool import StaticPool
 
 from backend.auth.dependency import get_auth
 from backend.database.deps import get_db
-from backend.database.tables import Base, UploadedPdf, User
+from backend.database.tables import Base, PdfExtraction, UploadedPdf, User
 from backend.llm.client import ChatCompletionResult
 from backend.pdf_ocr import _recognized_ocr_data
 from backend.routes import pdf_route
@@ -23,7 +23,10 @@ from backend.storage.pdf_storage import PdfStorageManager
 
 class FakeAuth:
     def get_current_user(self, request):
-        return SimpleNamespace(matricule=request.headers.get("x-user", "tester"))
+        return SimpleNamespace(
+            matricule=request.headers.get("x-user", "tester"),
+            scopes=request.headers.get("x-scopes", ""),
+        )
 
 
 class PdfHistoryTests(unittest.TestCase):
@@ -41,8 +44,25 @@ class PdfHistoryTests(unittest.TestCase):
         with self.session_factory() as db:
             db.add_all(
                 [
-                    User(matricule="tester", password_hash="test"),
-                    User(matricule="other", password_hash="test"),
+                    User(
+                        matricule="tester",
+                        first_name="Test",
+                        family_name="User",
+                        password_hash="test",
+                    ),
+                    User(
+                        matricule="other",
+                        first_name="Other",
+                        family_name="User",
+                        password_hash="test",
+                    ),
+                    User(
+                        matricule="administrator",
+                        first_name="Admin",
+                        family_name="Account",
+                        password_hash="test",
+                        scopes="admin",
+                    ),
                 ]
             )
             db.commit()
@@ -115,6 +135,93 @@ class PdfHistoryTests(unittest.TestCase):
                 db.get(UploadedPdf, legacy_id).content_sha256,
                 hashlib.sha256(content).hexdigest(),
             )
+
+    def test_pdf_overview_is_paginated_scoped_and_includes_latest_ocr_metrics(self):
+        tester_pdf = self._upload(b"%PDF-1.7\ntester scan").json()
+        other_pdf = self._upload(b"%PDF-1.7\nother scan", user="other").json()
+        with self.session_factory() as db:
+            db.add(
+                PdfExtraction(
+                    pdf_id=tester_pdf["id"],
+                    page_count=1,
+                    extracted_text="recognized",
+                    analysis="result",
+                    ocr_data=[
+                        {
+                            "page": 1,
+                            "text": "recognized",
+                            "predictions": [
+                                {"res": {"rec_scores": [0.8, 0.9, 1.0, 1.2]}}
+                            ],
+                        }
+                    ],
+                    ocr_duration_ms=1234,
+                )
+            )
+            db.commit()
+
+        admin_headers = {"x-user": "tester", "x-scopes": "admin"}
+        first_page = self.client.get(
+            "/api/v1/pdfs/overview?limit=1&offset=0",
+            headers=admin_headers,
+        )
+        second_page = self.client.get(
+            "/api/v1/pdfs/overview?limit=1&offset=1",
+            headers=admin_headers,
+        )
+        self.assertEqual(first_page.status_code, 200, first_page.text)
+        self.assertEqual(second_page.status_code, 200, second_page.text)
+        self.assertEqual(first_page.json()["total"], 2)
+        self.assertEqual(len(first_page.json()["items"]), 1)
+        self.assertEqual(len(second_page.json()["items"]), 1)
+        self.assertNotEqual(
+            first_page.json()["items"][0]["id"],
+            second_page.json()["items"][0]["id"],
+        )
+        self.assertEqual(
+            {item["display_name"]: item["upload_count"] for item in first_page.json()["uploads_by_user"]},
+            {"Test User": 1, "Other User": 1},
+        )
+        tester_entry = next(
+            item
+            for item in self.client.get(
+                "/api/v1/pdfs/overview?limit=10",
+                headers=admin_headers,
+            ).json()["items"]
+            if item["id"] == tester_pdf["id"]
+        )
+        self.assertEqual(tester_entry["uploader_name"], "Test User")
+        self.assertEqual(tester_entry["ocr_duration_ms"], 1234)
+        self.assertAlmostEqual(tester_entry["average_ocr_confidence"], 0.9)
+
+        user_view = self.client.get(
+            "/api/v1/pdfs/overview",
+            headers={"x-user": "tester"},
+        )
+        self.assertEqual(user_view.status_code, 200, user_view.text)
+        self.assertEqual(user_view.json()["total"], 1)
+        self.assertEqual(user_view.json()["items"][0]["id"], tester_pdf["id"])
+        self.assertEqual(len(user_view.json()["uploads_by_user"]), 1)
+
+    def test_pdf_overview_marks_admin_uploaders(self):
+        uploaded = self._upload(
+            b"%PDF-1.7\nadmin scan",
+            user="administrator",
+        ).json()
+
+        response = self.client.get(
+            "/api/v1/pdfs/overview",
+            headers={"x-user": "tester", "x-scopes": "admin"},
+        )
+
+        self.assertEqual(response.status_code, 200, response.text)
+        admin_pdf = next(item for item in response.json()["items"] if item["id"] == uploaded["id"])
+        self.assertTrue(admin_pdf["uploader_is_admin"])
+        admin_count = next(
+            item for item in response.json()["uploads_by_user"]
+            if item["user_id"] == "administrator"
+        )
+        self.assertTrue(admin_count["is_admin"])
 
     def test_ocr_conversion_preserves_json_predictions(self):
         prediction = SimpleNamespace(
@@ -208,6 +315,12 @@ class PdfHistoryTests(unittest.TestCase):
                 self.assertEqual(result.json()["pdf_size_bytes"], len(content))
                 self.assertGreaterEqual(result.json()["total_duration_ms"], 0)
                 self.assertGreaterEqual(result.json()["ocr_duration_ms"], 0)
+                self.assertGreaterEqual(result.json()["ocr_process_cpu_time_ms"], 0)
+                self.assertGreater(result.json()["ocr_process_peak_rss_bytes"], 0)
+                self.assertGreaterEqual(
+                    result.json()["ocr_process_peak_rss_delta_bytes"],
+                    0,
+                )
                 self.assertGreaterEqual(result.json()["llm_duration_ms"], 0)
                 self.assertEqual(
                     result.json()["extracted_text_chars"],
@@ -231,6 +344,8 @@ class PdfHistoryTests(unittest.TestCase):
         self.assertTrue(all(item["analysis"] == "structured result" for item in history.json()))
         self.assertEqual(history.json()[0]["ocr_data"][1]["page"], 2)
         self.assertEqual(history.json()[0]["pdf_size_bytes"], len(content))
+        self.assertIsNotNone(history.json()[0]["ocr_process_cpu_time_ms"])
+        self.assertIsNotNone(history.json()[0]["ocr_process_peak_rss_bytes"])
         self.assertEqual(history.json()[0]["llm_prompt_tokens"], 42)
 
         unauthorized = self.client.get(

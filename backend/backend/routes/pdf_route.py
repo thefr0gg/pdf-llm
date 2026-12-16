@@ -1,9 +1,12 @@
 import hashlib
+import math
 import time
 from pathlib import Path
+from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile, File, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile, File, status
 from fastapi.responses import FileResponse
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -11,15 +14,17 @@ from starlette.concurrency import run_in_threadpool
 from backend.auth.auth import Auth
 from backend.auth.dependency import get_auth
 from backend.database.deps import get_db
-from backend.database.tables import PdfExtraction, UploadedPdf
+from backend.database.tables import PdfExtraction, UploadedPdf, User
 from backend.route_models.pdf import (
     PdfExtractionResponse,
+    PdfOverviewResponse,
     PdfUploadResponse,
     UploadedPdfResponse,
 )
 from backend.settings import settings
 from backend.storage.pdf_storage import PdfStorageManager
 from backend.pdf_ocr import recognize_pdf_pages
+from backend.resource_monitor import ProcessResourceMonitor
 from backend.llm import chat_completion
 from backend.llm.config import get_llm_config
 from backend.logger import logger
@@ -88,6 +93,36 @@ def _find_pdf_by_hash(db: Session, user_id: str, digest: str) -> UploadedPdf | N
         )
         .first()
     )
+
+
+def _average_ocr_confidence(
+    ocr_data: list[dict[str, Any]] | None,
+) -> float | None:
+    scores: list[float] = []
+    for page in ocr_data or []:
+        if not isinstance(page, dict):
+            continue
+        predictions = page.get("predictions")
+        if not isinstance(predictions, list):
+            continue
+        for prediction in predictions:
+            if not isinstance(prediction, dict):
+                continue
+            result = prediction.get("res", prediction)
+            if not isinstance(result, dict):
+                continue
+            raw_scores = result.get("rec_scores")
+            if not isinstance(raw_scores, list):
+                continue
+            scores.extend(
+                float(score)
+                for score in raw_scores
+                if isinstance(score, (int, float))
+                and not isinstance(score, bool)
+                and math.isfinite(score)
+                and 0 <= score <= 1
+            )
+    return sum(scores) / len(scores) if scores else None
 
 
 @pdf_router.post("", response_model=PdfUploadResponse, status_code=status.HTTP_201_CREATED)
@@ -175,6 +210,129 @@ async def list_pdfs(
     )
 
 
+@pdf_router.get("/overview", response_model=PdfOverviewResponse)
+async def get_pdf_overview(
+    request: Request,
+    limit: int = Query(default=10, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    auth: Auth = Depends(get_auth),
+):
+    current_user = auth.get_current_user(request)
+    is_admin = "admin" in current_user.scopes.split(",")
+
+    pdf_query = db.query(UploadedPdf, User).join(
+        User, User.matricule == UploadedPdf.user_id
+    )
+    stats_query = db.query(
+        func.count(UploadedPdf.id),
+        func.coalesce(func.sum(UploadedPdf.size_bytes), 0),
+    )
+    counts_query = db.query(
+        User.matricule,
+        User.first_name,
+        User.family_name,
+        User.scopes,
+        func.count(UploadedPdf.id).label("upload_count"),
+    ).join(UploadedPdf, UploadedPdf.user_id == User.matricule)
+
+    if not is_admin:
+        pdf_query = pdf_query.filter(UploadedPdf.user_id == current_user.matricule)
+        stats_query = stats_query.filter(UploadedPdf.user_id == current_user.matricule)
+        counts_query = counts_query.filter(UploadedPdf.user_id == current_user.matricule)
+
+    total, total_size_bytes = stats_query.one()
+    user_counts = (
+        counts_query
+        .group_by(User.matricule, User.first_name, User.family_name, User.scopes)
+        .order_by(func.count(UploadedPdf.id).desc(), User.matricule.asc())
+        .all()
+    )
+    pdf_rows = (
+        pdf_query
+        .order_by(UploadedPdf.created_at.desc(), UploadedPdf.id.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+    pdf_ids = [pdf.id for pdf, _ in pdf_rows]
+    latest_extractions: dict[str, PdfExtraction] = {}
+    if pdf_ids:
+        ranked_extractions = (
+            db.query(
+                PdfExtraction.id.label("id"),
+                func.row_number()
+                .over(
+                    partition_by=PdfExtraction.pdf_id,
+                    order_by=(PdfExtraction.created_at.desc(), PdfExtraction.id.desc()),
+                )
+                .label("position"),
+            )
+            .filter(PdfExtraction.pdf_id.in_(pdf_ids))
+            .subquery()
+        )
+        extractions = (
+            db.query(PdfExtraction)
+            .join(ranked_extractions, PdfExtraction.id == ranked_extractions.c.id)
+            .filter(ranked_extractions.c.position == 1)
+            .all()
+        )
+        latest_extractions = {extraction.pdf_id: extraction for extraction in extractions}
+
+    items = []
+    for pdf, uploader in pdf_rows:
+        latest = latest_extractions.get(pdf.id)
+        display_name = " ".join(
+            name for name in (uploader.first_name, uploader.family_name) if name
+        ) or uploader.matricule
+        items.append(
+            {
+                "id": pdf.id,
+                "user_id": pdf.user_id,
+                "uploader_name": display_name,
+                "uploader_is_admin": "admin" in uploader.scopes.split(","),
+                "original_name": pdf.original_name,
+                "content_type": pdf.content_type,
+                "size_bytes": pdf.size_bytes,
+                "content_sha256": pdf.content_sha256,
+                "created_at": pdf.created_at,
+                "ocr_duration_ms": latest.ocr_duration_ms if latest else None,
+                "ocr_process_cpu_time_ms": (
+                    latest.ocr_process_cpu_time_ms if latest else None
+                ),
+                "ocr_process_peak_rss_bytes": (
+                    latest.ocr_process_peak_rss_bytes if latest else None
+                ),
+                "ocr_process_peak_rss_delta_bytes": (
+                    latest.ocr_process_peak_rss_delta_bytes if latest else None
+                ),
+                "average_ocr_confidence": (
+                    _average_ocr_confidence(latest.ocr_data) if latest else None
+                ),
+            }
+        )
+
+    return {
+        "items": items,
+        "uploads_by_user": [
+            {
+                "user_id": matricule,
+                "display_name": " ".join(
+                    name for name in (first_name, family_name) if name
+                ) or matricule,
+                "is_admin": "admin" in scopes.split(","),
+                "upload_count": upload_count,
+            }
+            for matricule, first_name, family_name, scopes, upload_count in user_counts
+        ],
+        "total": total,
+        "total_size_bytes": total_size_bytes,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
 @pdf_router.post("/{pdf_id}/extract", response_model=PdfExtractionResponse)
 async def extract_pdf_data(
     pdf_id: str,
@@ -218,19 +376,28 @@ async def extract_pdf_data(
     ocr_started = time.perf_counter()
     logger.info("PDF OCR started: pdf_id=%s language=%s pages=%d", pdf_id, ocr_language, page_count)
     logger.debug("OCR input: pdf_id=%s path=%s page_numbers=%s language=%s", pdf_id, str(path), list(range(page_count)), ocr_language)
-    try:
-        ocr_results = await run_in_threadpool(
-            recognize_pdf_pages,
-            path,
-            list(range(page_count)),
-            language=ocr_language,
-        )
-    except Exception as exc:
-        logger.error("PDF OCR failed: pdf_id=%s error=%s", pdf_id, exc, exc_info=True)
-        raise HTTPException(status_code=502, detail=f"PDF OCR failed: {exc}") from exc
+    with ProcessResourceMonitor() as resource_monitor:
+        try:
+            ocr_results = await run_in_threadpool(
+                recognize_pdf_pages,
+                path,
+                list(range(page_count)),
+                language=ocr_language,
+            )
+        except Exception as exc:
+            logger.error("PDF OCR failed: pdf_id=%s error=%s", pdf_id, exc, exc_info=True)
+            raise HTTPException(status_code=502, detail=f"PDF OCR failed: {exc}") from exc
 
     ocr_elapsed = time.perf_counter() - ocr_started
+    resource_usage = resource_monitor.usage
     logger.info("PDF OCR completed: pdf_id=%s elapsed=%.2fs", pdf_id, ocr_elapsed)
+    logger.info(
+        "PDF OCR resource usage: pdf_id=%s process_cpu_time_ms=%s peak_rss_bytes=%s peak_rss_delta_bytes=%s",
+        pdf_id,
+        resource_usage.cpu_time_ms,
+        resource_usage.peak_rss_bytes,
+        resource_usage.peak_rss_delta_bytes,
+    )
     logger.debug("OCR raw result: pdf_id=%s pages_returned=%d keys=%s", pdf_id, len(ocr_results), list(ocr_results.keys()))
 
     ocr_data = [
@@ -295,6 +462,9 @@ async def extract_pdf_data(
         pdf_size_bytes=record.size_bytes,
         total_duration_ms=total_duration_ms,
         ocr_duration_ms=ocr_duration_ms,
+        ocr_process_cpu_time_ms=resource_usage.cpu_time_ms,
+        ocr_process_peak_rss_bytes=resource_usage.peak_rss_bytes,
+        ocr_process_peak_rss_delta_bytes=resource_usage.peak_rss_delta_bytes,
         llm_duration_ms=llm_duration_ms,
         extracted_text_chars=len(extracted_text),
         analysis_chars=len(analysis),

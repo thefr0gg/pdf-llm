@@ -8,7 +8,7 @@ import { Button, Card, Input, Loader } from "~/components/common";
 import { useAuthRequired } from "~/lib/hooks";
 import { formatError } from "~/lib/utils";
 import { AuthService, type Session } from "~/services/auth.service";
-import { PdfService, type PdfExtractionResponse, type UploadedPdf } from "~/services/pdf.service";
+import { PdfService, type PdfExtractionResponse, type PdfOverviewItem, type PdfOverviewResponse, type UploadedPdf } from "~/services/pdf.service";
 import { UserService, type CreateUserRequest, type HfTokenResponse, type LLMConfig, type UploadedModelFile, type UserListResponse } from "~/services/user.service";
 import { SettingsPanel, type Appearance, type SettingsTab } from "~/components/dashboard/settings-panel";
 import { UsersPanel, type EditingAccount } from "~/components/dashboard/users-panel";
@@ -52,8 +52,20 @@ function formatDuration(milliseconds: number | null): string {
   return `${Math.floor(milliseconds / 60_000)} min ${((milliseconds % 60_000) / 1000).toFixed(1)} s`;
 }
 
+function formatConfidence(value: number | null): string {
+  return value == null ? "—" : `${(value * 100).toFixed(1)}%`;
+}
+
 function formatCount(value: number | null): string {
   return value == null ? "—" : new Intl.NumberFormat().format(value);
+}
+
+function AdminBadge() {
+  return (
+    <span className="inline-flex items-center rounded-full border border-[#817a79] bg-[#f5f3f4] px-2 py-0.5 text-xs font-medium text-[#161a1d]">
+      Admin
+    </span>
+  );
 }
 
 function ExtractionMetrics({
@@ -67,6 +79,9 @@ function ExtractionMetrics({
     { key: "size", label: <Bilingual fr="Taille du PDF" en="PDF size" />, value: formatFileSize(extraction.pdf_size_bytes ?? fallbackPdfSizeBytes) },
     { key: "total", label: <Bilingual fr="Durée totale" en="Total time" />, value: formatDuration(extraction.total_duration_ms) },
     { key: "ocr", label: <Bilingual fr="Temps OCR" en="OCR time" />, value: formatDuration(extraction.ocr_duration_ms) },
+    { key: "ocr-cpu", label: <Bilingual fr="Temps CPU OCR" en="OCR CPU time" />, value: formatDuration(extraction.ocr_process_cpu_time_ms) },
+    { key: "ocr-peak-memory", label: <Bilingual fr="Mémoire maximale du processus" en="Peak process memory" />, value: formatFileSize(extraction.ocr_process_peak_rss_bytes) },
+    { key: "ocr-memory-increase", label: <Bilingual fr="Augmentation de mémoire" en="Memory increase" />, value: formatFileSize(extraction.ocr_process_peak_rss_delta_bytes) },
     { key: "llm", label: <Bilingual fr="Temps LLM" en="LLM time" />, value: formatDuration(extraction.llm_duration_ms) },
     { key: "language", label: <Bilingual fr="Langue OCR" en="OCR language" />, value: extraction.ocr_language ?? "—" },
     { key: "model", label: <Bilingual fr="Modèle LLM" en="LLM model" />, value: extraction.llm_model ?? "—" },
@@ -209,6 +224,11 @@ export default function DashboardPage() {
   const [showRevokeAllConfirmation, setShowRevokeAllConfirmation] = useState(false);
   const [editingAccount, setEditingAccount] = useState<EditingAccount | null>(null);
   const [documents, setDocuments] = useState<UploadedPdf[]>([]);
+  const [isLoadingDocuments, setIsLoadingDocuments] = useState(false);
+  const [pdfOverview, setPdfOverview] = useState<PdfOverviewResponse | null>(null);
+  const [selectedOverviewPdf, setSelectedOverviewPdf] = useState<PdfOverviewItem | null>(null);
+  const [isLoadingOverview, setIsLoadingOverview] = useState(false);
+  const [overviewOffset, setOverviewOffset] = useState(0);
   const [users, setUsers] = useState<UserListResponse | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -352,8 +372,32 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!user) return;
-    if (activeTab === "overview" || activeTab === "documents") {
-      PdfService.list().then(setDocuments).catch((cause) => setError(formatError(cause)));
+    let isCurrent = true;
+    if (activeTab === "documents") {
+      setIsLoadingDocuments(true);
+      PdfService.list()
+        .then((result) => {
+          if (isCurrent) setDocuments(result);
+        })
+        .catch((cause) => {
+          if (isCurrent) setError(formatError(cause));
+        })
+        .finally(() => {
+          if (isCurrent) setIsLoadingDocuments(false);
+        });
+    }
+    if (activeTab === "overview") {
+      setIsLoadingOverview(true);
+      PdfService.getOverview(10, overviewOffset)
+        .then((result) => {
+          if (isCurrent) setPdfOverview(result);
+        })
+        .catch((cause) => {
+          if (isCurrent) setError(formatError(cause));
+        })
+        .finally(() => {
+          if (isCurrent) setIsLoadingOverview(false);
+        });
     }
     if (activeTab === "users" && isAdmin) {
       UserService.getUsers(50, 0).then(setUsers).catch((cause) => setError(formatError(cause)));
@@ -372,7 +416,10 @@ export default function DashboardPage() {
     if (activeTab === "settings") {
       AuthService.getSessions().then((result) => setSessions(result.items)).catch((cause) => setError(formatError(cause)));
     }
-  }, [activeTab, isAdmin, user]);
+    return () => {
+      isCurrent = false;
+    };
+  }, [activeTab, isAdmin, overviewOffset, user]);
 
   if (isChecking) {
     return <div className="min-h-screen flex items-center justify-center bg-[#f7f8fa]"><Loader size="lg" /></div>;
@@ -627,6 +674,17 @@ export default function DashboardPage() {
     navigate("/login");
   };
 
+  const overviewPageSize = pdfOverview?.limit ?? 10;
+  const overviewTotal = pdfOverview?.total ?? 0;
+  const overviewPageCount = Math.max(1, Math.ceil(overviewTotal / overviewPageSize));
+  const overviewPage = Math.floor(overviewOffset / overviewPageSize) + 1;
+  const overviewRangeStart = overviewTotal === 0 ? 0 : overviewOffset + 1;
+  const overviewRangeEnd = Math.min(overviewOffset + overviewPageSize, overviewTotal);
+  const maxUserUploads = Math.max(
+    1,
+    ...(pdfOverview?.uploads_by_user.map((item) => item.upload_count) ?? []),
+  );
+
   const tabs: Array<{ id: Tab; label: React.ReactNode }> = [
     { id: "settings", label: (
       <div className="flex items-center gap-2">
@@ -743,7 +801,7 @@ export default function DashboardPage() {
           <div className="mb-8 flex items-end justify-between">
             <div className={activeTab === "documents" && showHistory ? "flex flex-col items-start gap-3" : "flex items-end gap-3"}>
               <h1 className="text-2xl font-semibold text-[#202939]">
-                {activeTab === "overview" && <Bilingual fr="Vue générale" en="Overview" />}
+                {activeTab === "overview" && (selectedOverviewPdf?.original_name ?? <Bilingual fr="Vue générale" en="Overview" />)}
                 {activeTab === "documents" && (
                   showHistory
                     ? <Bilingual fr="Historique des téléversements" en="Upload history" />
@@ -773,19 +831,277 @@ export default function DashboardPage() {
 
 
           {activeTab === "overview" && (
-            <div>
+            selectedOverviewPdf ? (
+              <div className="space-y-5">
+                <Button type="button" variant="secondary" onClick={() => setSelectedOverviewPdf(null)}>
+                  <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
+                  <Bilingual fr="Retour à la vue générale" en="Back to overview" />
+                </Button>
+                <Card className="rounded-lg shadow-none">
+                  <h2 className="text-base font-semibold"><Bilingual fr="Détails du PDF" en="PDF details" /></h2>
+                  <dl className="mt-4 grid gap-3 border-t border-[#edf0f3] pt-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="min-w-0">
+                      <dt className="text-xs text-[#667085]"><Bilingual fr="Nom du document" en="Document name" /></dt>
+                      <dd className="mt-1 break-words text-sm font-medium text-[#344054]">{selectedOverviewPdf.original_name}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#667085]"><Bilingual fr="Téléversé par" en="Uploaded by" /></dt>
+                      <dd className="mt-1 text-sm font-medium text-[#344054]">
+                        {selectedOverviewPdf.uploader_is_admin ? <AdminBadge /> : selectedOverviewPdf.uploader_name}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#667085]"><Bilingual fr="Date de téléversement" en="Upload date" /></dt>
+                      <dd className="mt-1 text-sm font-medium text-[#344054]">
+                        {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(selectedOverviewPdf.created_at))}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#667085]"><Bilingual fr="Taille du PDF" en="PDF size" /></dt>
+                      <dd className="mt-1 text-sm font-medium text-[#344054]">{formatFileSize(selectedOverviewPdf.size_bytes)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#667085]"><Bilingual fr="Durée OCR" en="OCR time" /></dt>
+                      <dd className="mt-1 text-sm font-medium text-[#344054]">{formatDuration(selectedOverviewPdf.ocr_duration_ms)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#667085]"><Bilingual fr="Temps CPU OCR" en="OCR CPU time" /></dt>
+                      <dd className="mt-1 text-sm font-medium text-[#344054]">{formatDuration(selectedOverviewPdf.ocr_process_cpu_time_ms)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#667085]"><Bilingual fr="Mémoire maximale du processus" en="Peak process memory" /></dt>
+                      <dd className="mt-1 text-sm font-medium text-[#344054]">{formatFileSize(selectedOverviewPdf.ocr_process_peak_rss_bytes)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#667085]"><Bilingual fr="Augmentation de mémoire" en="Memory increase" /></dt>
+                      <dd className="mt-1 text-sm font-medium text-[#344054]">{formatFileSize(selectedOverviewPdf.ocr_process_peak_rss_delta_bytes)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-[#667085]"><Bilingual fr="Confiance OCR moyenne" en="Average OCR confidence" /></dt>
+                      <dd className="mt-1 text-sm font-medium text-[#344054]">{formatConfidence(selectedOverviewPdf.average_ocr_confidence)}</dd>
+                    </div>
+                    <div className="min-w-0 sm:col-span-2 lg:col-span-3">
+                      <dt className="text-xs text-[#667085]">SHA-256</dt>
+                      <dd className="mt-1 break-all font-mono text-xs text-[#344054]">{selectedOverviewPdf.content_sha256 ?? "—"}</dd>
+                    </div>
+                  </dl>
+                </Card>
+              </div>
+            ) : (
+            <div className="space-y-5">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Card className="rounded-lg shadow-none">
+                  <p className="text-sm text-[#667085]"><Bilingual fr="Documents PDF" en="PDF documents" /></p>
+                  <p className="mt-2 text-2xl font-semibold text-[#202939]">{formatCount(pdfOverview?.total ?? null)}</p>
+                </Card>
+                <Card className="rounded-lg shadow-none">
+                  <p className="text-sm text-[#667085]"><Bilingual fr="Espace utilisé" en="Storage used" /></p>
+                  <p className="mt-2 text-2xl font-semibold text-[#202939]">
+                    {formatFileSize(pdfOverview?.total_size_bytes)}
+                  </p>
+                </Card>
+              </div>
+              {isAdmin && (
+                <Card className="rounded-lg shadow-none">
+                  <h2 className="text-base font-semibold"><Bilingual fr="Téléversements par utilisateur" en="PDF uploads by user" /></h2>
+                  {isLoadingOverview ? (
+                    <div className="flex justify-center border-t border-[#edf0f3] py-8" role="status">
+                      <Loader size="sm" />
+                    </div>
+                  ) : pdfOverview?.uploads_by_user.length ? (
+                    <div className="mt-4 max-h-64 space-y-3 overflow-y-auto border-t border-[#edf0f3] pt-4">
+                      {pdfOverview.uploads_by_user.map((item) => (
+                        <div key={item.user_id} className="grid grid-cols-[minmax(7rem,12rem)_1fr_auto] items-center gap-3">
+                          <span className="truncate text-sm text-[#344054]" title={item.is_admin ? "Admin" : item.display_name}>
+                            {item.is_admin ? <AdminBadge /> : item.display_name}
+                          </span>
+                          <div
+                            className="h-3 overflow-hidden rounded-full bg-[#edf0f3]"
+                            role="img"
+                            aria-label={item.is_admin
+                              ? `${item.upload_count} PDFs uploaded by admin`
+                              : `${item.upload_count} PDFs uploaded by ${item.display_name}`}
+                          >
+                            <div
+                              className="h-full rounded-full bg-[#817a79]"
+                              style={{ width: `${(item.upload_count / maxUserUploads) * 100}%` }}
+                            />
+                          </div>
+                          <span className="min-w-8 text-right text-sm font-medium text-[#344054]">
+                            {formatCount(item.upload_count)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-4 border-t border-[#edf0f3] py-8 text-center text-sm text-[#98a2b3]">
+                      <Bilingual fr="Aucun téléversement pour le moment." en="No uploads yet." />
+                    </p>
+                  )}
+                </Card>
+              )}
               <Card className="rounded-lg shadow-none">
-                <h2 className="text-base font-semibold"><Bilingual fr="Activité récente" en="Recent activity" /></h2>
-                <div className="mt-5 border-t border-[#edf0f3] py-8 text-center text-sm text-[#98a2b3]">
-                  <Bilingual fr="Aucune activité récente." en="No recent activity." />
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-base font-semibold"><Bilingual fr="Documents téléversés" en="Uploaded PDFs" /></h2>
                 </div>
+                {isLoadingOverview ? (
+                  <div className="flex justify-center border-t border-[#edf0f3] py-8" role="status">
+                    <Loader size="sm" />
+                  </div>
+                ) : overviewTotal === 0 ? (
+                  <div className="mt-5 border-t border-[#edf0f3] py-8 text-center">
+                    <p className="text-sm text-[#667085]"><Bilingual fr="Aucun PDF téléversé pour le moment." en="No PDFs uploaded yet." /></p>
+                    <Button type="button" className="mt-4" onClick={() => navigate("/documents")}>
+                      <Bilingual fr="Téléverser un PDF" en="Upload a PDF" />
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="mt-4 max-h-[34rem] overflow-y-auto border-t border-[#edf0f3]" role="region" aria-label="PDF uploads">
+                      <table className="hidden w-full table-fixed text-left text-xs xl:table">
+                        <colgroup>
+                          <col className="w-[20%]" />
+                          <col className="w-[14%]" />
+                          <col className="w-[18%]" />
+                          <col className="w-[8%]" />
+                          <col className="w-[10%]" />
+                          <col className="w-[10%]" />
+                          <col className="w-[10%]" />
+                          <col className="w-[10%]" />
+                        </colgroup>
+                        <thead className="sticky top-0 z-10 bg-[#d3d3d3] text-[#667085]">
+                          <tr>
+                            <th className="break-words px-2 py-3 font-medium"><Bilingual fr="Document" en="Document" /></th>
+                            <th className="break-words px-2 py-3 font-medium"><Bilingual fr="Téléversé par" en="Uploaded by" /></th>
+                            <th className="break-words px-2 py-3 font-medium"><Bilingual fr="Date" en="Date" /></th>
+                            <th className="break-words px-2 py-3 text-right font-medium"><Bilingual fr="Taille" en="Size" /></th>
+                            <th className="break-words px-2 py-3 text-right font-medium"><Bilingual fr="Durée OCR" en="OCR time" /></th>
+                            <th className="break-words px-2 py-3 text-right font-medium"><Bilingual fr="Temps CPU OCR" en="OCR CPU time" /></th>
+                            <th className="break-words px-2 py-3 text-right font-medium"><Bilingual fr="Mémoire max." en="Peak memory" /></th>
+                            <th className="break-words px-2 py-3 text-right font-medium"><Bilingual fr="Confiance moyenne" en="Avg. confidence" /></th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#edf0f3]">
+                          {(pdfOverview?.items ?? []).map((pdf) => (
+                            <tr key={pdf.id}>
+                              <td className="break-words px-2 py-3 font-medium text-[#344054]">
+                                <button
+                                  type="button"
+                                  className="max-w-full break-all text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#817a79]"
+                                  onClick={() => setSelectedOverviewPdf(pdf)}
+                                >
+                                  {pdf.original_name}
+                                </button>
+                              </td>
+                              <td className="break-words px-2 py-3 text-[#667085]">
+                                {pdf.uploader_is_admin ? <AdminBadge /> : pdf.uploader_name}
+                              </td>
+                              <td className="break-words px-2 py-3 text-[#667085]">
+                                <time dateTime={pdf.created_at}>
+                                  {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
+                                </time>
+                              </td>
+                              <td className="break-words px-2 py-3 text-right text-[#667085]">{formatFileSize(pdf.size_bytes)}</td>
+                              <td className="break-words px-2 py-3 text-right text-[#667085]">{formatDuration(pdf.ocr_duration_ms)}</td>
+                              <td className="break-words px-2 py-3 text-right text-[#667085]">{formatDuration(pdf.ocr_process_cpu_time_ms)}</td>
+                              <td className="break-words px-2 py-3 text-right text-[#667085]">{formatFileSize(pdf.ocr_process_peak_rss_bytes)}</td>
+                              <td className="break-words px-2 py-3 text-right text-[#667085]">{formatConfidence(pdf.average_ocr_confidence)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      <ul className="divide-y divide-[#edf0f3] xl:hidden">
+                        {(pdfOverview?.items ?? []).map((pdf) => (
+                          <li key={pdf.id} className="py-4">
+                            <div className="grid gap-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+                              <div className="min-w-0">
+                                <button
+                                  type="button"
+                                  className="break-words text-left text-sm font-medium text-[#344054] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#817a79]"
+                                  onClick={() => setSelectedOverviewPdf(pdf)}
+                                >
+                                  {pdf.original_name}
+                                </button>
+                                <p className="mt-2 text-xs text-[#667085]">
+                                  <Bilingual fr="Téléversé par" en="Uploaded by" />:{" "}
+                                  {pdf.uploader_is_admin ? <AdminBadge /> : pdf.uploader_name}
+                                </p>
+                                <time className="mt-1 block text-xs text-[#667085]" dateTime={pdf.created_at}>
+                                  {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
+                                </time>
+                              </div>
+                              <dl className="grid grid-cols-2 gap-2 text-xs">
+                                <div>
+                                  <dt className="text-[#667085]"><Bilingual fr="Taille" en="Size" /></dt>
+                                  <dd className="mt-0.5 break-words text-[#344054]">{formatFileSize(pdf.size_bytes)}</dd>
+                                </div>
+                                <div>
+                                  <dt className="text-[#667085]"><Bilingual fr="Durée OCR" en="OCR time" /></dt>
+                                  <dd className="mt-0.5 break-words text-[#344054]">{formatDuration(pdf.ocr_duration_ms)}</dd>
+                                </div>
+                                <div>
+                                  <dt className="text-[#667085]"><Bilingual fr="Temps CPU OCR" en="OCR CPU time" /></dt>
+                                  <dd className="mt-0.5 break-words text-[#344054]">{formatDuration(pdf.ocr_process_cpu_time_ms)}</dd>
+                                </div>
+                                <div>
+                                  <dt className="text-[#667085]"><Bilingual fr="Mémoire max." en="Peak memory" /></dt>
+                                  <dd className="mt-0.5 break-words text-[#344054]">{formatFileSize(pdf.ocr_process_peak_rss_bytes)}</dd>
+                                </div>
+                                <div>
+                                  <dt className="text-[#667085]"><Bilingual fr="Confiance moyenne" en="Avg. confidence" /></dt>
+                                  <dd className="mt-0.5 break-words text-[#344054]">{formatConfidence(pdf.average_ocr_confidence)}</dd>
+                                </div>
+                              </dl>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+                      <p className="text-sm text-[#667085]">
+                        <Bilingual
+                          fr={`Affichage ${overviewRangeStart}–${overviewRangeEnd} sur ${overviewTotal}`}
+                          en={`Showing ${overviewRangeStart}–${overviewRangeEnd} of ${overviewTotal}`}
+                        />
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          disabled={isLoadingOverview || overviewOffset === 0}
+                          onClick={() => setOverviewOffset((current) => Math.max(0, current - overviewPageSize))}
+                        >
+                          <Bilingual fr="Précédent" en="Previous" />
+                        </Button>
+                        <span className="text-sm text-[#667085]">
+                          <Bilingual fr={`Page ${overviewPage} sur ${overviewPageCount}`} en={`Page ${overviewPage} of ${overviewPageCount}`} />
+                        </span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          disabled={isLoadingOverview || overviewOffset + overviewPageSize >= overviewTotal}
+                          onClick={() => setOverviewOffset((current) => current + overviewPageSize)}
+                        >
+                          <Bilingual fr="Suivant" en="Next" />
+                        </Button>
+                      </div>
+                    </div>
+                  </>
+                )}
               </Card>
             </div>
+            )
           )}
 
           {activeTab === "documents" && (
             <Card className="rounded-lg shadow-none">
-              {showHistory ? (
+              {isLoadingDocuments ? (
+                <div className="flex justify-center py-12" role="status">
+                  <Loader size="sm" />
+                </div>
+              ) : showHistory ? (
                 documents.length === 0 ? (
                   <p className="rounded-md border border-dashed border-[#d0d5dd] py-12 text-center text-sm text-[#98a2b3]">
                     <Bilingual fr="Aucun historique de téléversement." en="No upload history." />

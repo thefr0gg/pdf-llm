@@ -33,6 +33,7 @@ dependencies = [
     "accelerate>=1.12.0",
     "torch>=2.6.0",
     "pypdf>=6.6.0",
+    "psutil>=7.0.0,<8.0.0",
     "httpx>=0.28.1",
     "paddlepaddle==3.2.0",
     "paddleocr==3.8.0",
