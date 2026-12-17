@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { LogOut, X, Eye, EyeOff, ArrowLeft, History, RefreshCw, Home, File, FileSearch, Download, Trash2, Users, Server, Settings, Upload, Copy, Check } from "lucide-react";
+import { LogOut, X, Eye, EyeOff, ArrowLeft, History, RefreshCw, Home, File, Play, Download, Trash2, Users, Server, Settings, Upload, Copy, Check } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import type { Route } from "./+types/dashboard";
 import { Button, Card, Input, Loader } from "~/components/common";
@@ -510,9 +510,6 @@ export default function DashboardPage() {
   const [editingAccount, setEditingAccount] = useState<EditingAccount | null>(null);
   const [documents, setDocuments] = useState<UploadedPdf[]>([]);
   const [sessionPdfIds, setSessionPdfIds] = useState<Set<string>>(() => new Set());
-  const [customPromptsByPdfId, setCustomPromptsByPdfId] = useState<Record<string, string>>({});
-  const [uploadPromptPdfs, setUploadPromptPdfs] = useState<UploadedPdf[] | null>(null);
-  const [uploadPromptDraft, setUploadPromptDraft] = useState("");
   const [isLoadingDocuments, setIsLoadingDocuments] = useState(false);
   const [maxPdfFilesPerUpload, setMaxPdfFilesPerUpload] = useState(10);
   const [isUploadLimitLoaded, setIsUploadLimitLoaded] = useState(false);
@@ -759,9 +756,6 @@ export default function DashboardPage() {
     try {
       const { results } = await PdfService.uploadMany(files);
       const successfulUploads = results.filter((result) => result.pdf !== null);
-      const successfulPdfs = successfulUploads.flatMap((result) =>
-        result.pdf ? [result.pdf] : [],
-      );
       const failedUploads = results.filter((result) => result.error !== null);
       setSessionPdfIds((current) => {
         const updated = new Set(current);
@@ -772,8 +766,6 @@ export default function DashboardPage() {
       });
       if (successfulUploads.length > 0) {
         setMessage(`${successfulUploads.length} PDF sur ${files.length} téléversés ou déjà présents dans l’historique.`);
-        setUploadPromptPdfs(successfulPdfs);
-        setUploadPromptDraft("");
       }
       setDocuments(await PdfService.list());
       if (failedUploads.length > 0) {
@@ -784,22 +776,6 @@ export default function DashboardPage() {
     } finally {
       setIsUploading(false);
     }
-  };
-
-  const finishUploadPrompt = (usePrompt: boolean) => {
-    if (uploadPromptPdfs) {
-      const prompt = usePrompt ? uploadPromptDraft.trim() : "";
-      setCustomPromptsByPdfId((current) => {
-        const updated = { ...current };
-        for (const pdf of uploadPromptPdfs) {
-          if (prompt) updated[pdf.id] = prompt;
-          else delete updated[pdf.id];
-        }
-        return updated;
-      });
-    }
-    setUploadPromptPdfs(null);
-    setUploadPromptDraft("");
   };
 
   const extractPdf = async (pdf: UploadedPdf): Promise<string | null> => {
@@ -834,7 +810,7 @@ export default function DashboardPage() {
     };
     const progressPolling = pollProgress();
     try {
-      const result = await PdfService.extract(pdf.id, customPromptsByPdfId[pdf.id]);
+      const result = await PdfService.extract(pdf.id);
       console.info("[PDF] Extraction completed", { pdfId: pdf.id, pages: result.page_count });
       setPdfExtractionHistory((current) => {
         const previous = current[pdf.id] ?? [];
@@ -888,12 +864,7 @@ export default function DashboardPage() {
     }
   };
 
-  const togglePdfResult = async (pdf: UploadedPdf) => {
-    if (selectedResultPdfId === pdf.id) {
-      setSelectedResultPdfId(null);
-      return;
-    }
-
+  const openPdfResult = async (pdf: UploadedPdf) => {
     setSelectedResultPdfId(pdf.id);
     if (pdf.id in pdfExtractionHistory) return;
 
@@ -917,11 +888,6 @@ export default function DashboardPage() {
       setSessionPdfIds((current) => {
         const updated = new Set(current);
         updated.delete(id);
-        return updated;
-      });
-      setCustomPromptsByPdfId((current) => {
-        const updated = { ...current };
-        delete updated[id];
         return updated;
       });
       if (selectedResultPdfId === id) setSelectedResultPdfId(null);
@@ -1221,8 +1187,8 @@ export default function DashboardPage() {
         <div className="mx-auto max-w-[1120px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {activeTab !== "users" && (
           <div className="mb-8 flex items-end justify-between">
-            <div className={activeTab === "documents" && showHistory ? "flex flex-col items-start gap-3" : "flex items-end gap-3"}>
-              {activeTab === "documents" && showHistory && (
+            <div className={activeTab === "documents" && (showHistory || selectedResultPdfId) ? "flex flex-col items-start gap-3" : "flex items-end gap-3"}>
+              {activeTab === "documents" && (showHistory || selectedResultPdfId) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1237,16 +1203,16 @@ export default function DashboardPage() {
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                   <Bilingual
-                    fr={selectedResultPdfId ? "Retour à l’historique" : "Retour aux téléversements"}
-                    en={selectedResultPdfId ? "Back to upload history" : "Back to uploads"}
+                    fr={selectedResultPdfId ? (showHistory ? "Retour à l’historique" : "Retour aux PDF") : "Retour aux téléversements"}
+                    en={selectedResultPdfId ? (showHistory ? "Back to upload history" : "Back to PDFs") : "Back to uploads"}
                   />
                 </button>
               )}
               <h1 className="text-2xl font-semibold text-[#202939]">
                 {activeTab === "overview" && (selectedOverviewPdf?.original_name ?? <Bilingual fr="Vue générale" en="Overview" />)}
                 {activeTab === "documents" && (
-                  showHistory && selectedResultPdfId
-                    ? documents.find((pdf) => pdf.id === selectedResultPdfId)?.original_name
+                  selectedResultPdfId
+                    ? documents.find((pdf) => pdf.id === selectedResultPdfId)?.original_name ?? <Bilingual fr="Résultat d’extraction" en="Extraction result" />
                     : showHistory
                       ? <Bilingual fr="Historique des téléversements" en="Upload history" />
                     : <Bilingual fr="Documents" en="Documents" />
@@ -1621,7 +1587,7 @@ export default function DashboardPage() {
                                 key={pdf.id}
                                 type="button"
                                 disabled={isLoadingPdfHistory !== null}
-                                onClick={() => void togglePdfResult(pdf)}
+                                onClick={() => void openPdfResult(pdf)}
                                 className="flex w-full items-center justify-between gap-4 px-3 py-4 text-left transition-colors hover:bg-[#f5f3f4] disabled:cursor-wait disabled:opacity-60"
                               >
                                 <span className="min-w-0">
@@ -1638,6 +1604,55 @@ export default function DashboardPage() {
                       </>
                     )}
                   </>
+                )
+              ) : selectedResultPdfId ? (
+                isLoadingPdfHistory === selectedResultPdfId ? (
+                  <div className="flex items-center justify-center gap-2 py-12 text-sm text-[#667085]" role="status">
+                    <Loader size="sm" />
+                    <Bilingual fr="Récupération du résultat enregistré..." en="Fetching saved result..." />
+                  </div>
+                ) : selectedExtraction ? (
+                  <article className="rounded-md border border-[#e7e9ed] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-sm font-semibold">
+                        <Bilingual fr="Résultat de l’analyse LLM" en="LLM analysis result" />
+                      </h2>
+                      <time className="text-xs text-[#98a2b3]" dateTime={selectedExtraction.created_at}>
+                        {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(selectedExtraction.created_at))}
+                      </time>
+                    </div>
+                    <p className="mt-1 text-xs text-[#98a2b3]">{selectedExtraction.page_count} pages</p>
+                    <ExtractionMetrics
+                      extraction={selectedExtraction}
+                      fallbackPdfSizeBytes={documents.find((pdf) => pdf.id === selectedResultPdfId)?.size_bytes}
+                    />
+                    <LlmResponseBlock value={selectedExtraction.analysis} maxHeightClassName="max-h-96" />
+                    <details className="mt-3">
+                      <summary className="cursor-pointer text-sm font-medium text-[#667085]">
+                        <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />
+                      </summary>
+                      <div className="mt-2">
+                        <CopyButton text={selectedExtraction.extracted_text} contentType="OCR text" />
+                        <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{selectedExtraction.extracted_text}</pre>
+                      </div>
+                    </details>
+                    <details className="mt-3">
+                      <summary className="cursor-pointer text-sm font-medium text-[#667085]">
+                        <Bilingual fr="Afficher les données OCR JSON brutes" en="Show raw OCR JSON" />
+                      </summary>
+                      {selectedExtraction.ocr_data ? (
+                        <JsonCodeBlock value={selectedExtraction.ocr_data} />
+                      ) : (
+                        <p className="mt-2 text-xs text-[#667085]">
+                          <Bilingual fr="Les données OCR brutes ne sont pas disponibles." en="Raw OCR data is unavailable." />
+                        </p>
+                      )}
+                    </details>
+                  </article>
+                ) : (
+                  <p className="rounded-md border border-dashed border-[#d0d5dd] py-12 text-center text-sm text-[#98a2b3]">
+                    <Bilingual fr="Aucun résultat d’extraction enregistré pour ce PDF." en="No saved extraction result for this PDF." />
+                  </p>
                 )
               ) : (
                 <>
@@ -1700,65 +1715,6 @@ export default function DashboardPage() {
                     />
                   </p>
 
-                  {selectedResultPdfId && (
-                    <div className="mb-5 rounded-md border border-[#e7e9ed] p-4">
-                      {isLoadingPdfHistory === selectedResultPdfId ? (
-                        <p role="status" className="text-sm text-[#667085]">
-                          <Bilingual fr="Récupération du résultat enregistré..." en="Fetching saved result..." />
-                        </p>
-                      ) : selectedExtraction ? (
-                        <>
-                          <div className="flex items-center justify-between gap-3">
-                            <h3 className="text-sm font-semibold">
-                              <Bilingual fr="Résultat de l’analyse LLM" en="LLM analysis result" />
-                              {" · "}{documents.find((pdf) => pdf.id === selectedResultPdfId)?.original_name}
-                            </h3>
-                            <button
-                              type="button"
-                              aria-label="Close result"
-                              title="Close result"
-                              className="rounded p-1 text-[#667085] hover:bg-[#edf0f3]"
-                              onClick={() => setSelectedResultPdfId(null)}
-                            >
-                              <X className="h-4 w-4" aria-hidden="true" />
-                            </button>
-                          </div>
-                          <p className="mt-2 text-xs text-[#98a2b3]">{selectedExtraction.page_count} pages</p>
-                          <ExtractionMetrics
-                            extraction={selectedExtraction}
-                            fallbackPdfSizeBytes={documents.find((pdf) => pdf.id === selectedResultPdfId)?.size_bytes}
-                          />
-                          <LlmResponseBlock value={selectedExtraction.analysis} maxHeightClassName="max-h-96" />
-                          <details className="mt-3">
-                            <summary className="cursor-pointer text-sm font-medium text-[#667085]">
-                              <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />
-                            </summary>
-                            <div className="mt-2">
-                              <CopyButton text={selectedExtraction.extracted_text} contentType="OCR text" />
-                              <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{selectedExtraction.extracted_text}</pre>
-                            </div>
-                          </details>
-                          <details className="mt-3">
-                            <summary className="cursor-pointer text-sm font-medium text-[#667085]">
-                              <Bilingual fr="Afficher les données OCR JSON brutes" en="Show raw OCR JSON" />
-                            </summary>
-                            {selectedExtraction.ocr_data ? (
-                              <JsonCodeBlock value={selectedExtraction.ocr_data} />
-                            ) : (
-                              <p className="mt-2 text-xs text-[#667085]">
-                                <Bilingual fr="Les données OCR brutes ne sont pas disponibles." en="Raw OCR data is unavailable." />
-                              </p>
-                            )}
-                          </details>
-                        </>
-                      ) : (
-                        <p className="text-sm text-[#667085]">
-                          <Bilingual fr="Aucun résultat d’extraction enregistré pour ce PDF." en="No saved extraction result for this PDF." />
-                        </p>
-                      )}
-                    </div>
-                  )}
-
                   {sessionDocuments.length === 0 ? (
                     <div className="rounded-md border border-dashed border-[#d0d5dd] py-12 text-center">
                       <p className="text-sm font-medium text-[#344054]"><Bilingual fr="Aucun PDF téléversé" en="No PDFs uploaded" /></p>
@@ -1772,8 +1728,9 @@ export default function DashboardPage() {
                             <button
                               type="button"
                               className="truncate text-left text-sm font-medium text-[#344054] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b1a7a6]"
-                              aria-expanded={selectedResultPdfId === pdf.id}
-                              onClick={() => void togglePdfResult(pdf)}
+                              aria-current={selectedResultPdfId === pdf.id ? "page" : undefined}
+                              disabled={isLoadingPdfHistory !== null}
+                              onClick={() => void openPdfResult(pdf)}
                             >
                               {pdf.original_name}
                             </button>
@@ -1783,18 +1740,18 @@ export default function DashboardPage() {
                             <Button
                               size="sm"
                               variant="secondary"
-                              className="h-8 w-8 shrink-0 p-0 hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none"
+                              className="h-8 w-8 shrink-0 bg-transparent p-0 shadow-none hover:translate-y-0 hover:bg-transparent hover:shadow-none active:translate-y-0 active:bg-transparent active:shadow-none disabled:bg-transparent"
                               onClick={() => void extractPdf(pdf)}
                               disabled={isUploading || isBatchExtracting || (!!isExtracting && isExtracting !== pdf.id)}
                               aria-label="Extract PDF"
                               title="Extract PDF"
                             >
-                              <FileSearch className="h-4 w-4" aria-hidden="true" />
+                              <Play className="h-4 w-4" aria-hidden="true" />
                             </Button>
                             <Button
                               size="sm"
                               variant="secondary"
-                              className="h-8 w-8 shrink-0 p-0 hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none"
+                              className="h-8 w-8 shrink-0 bg-transparent p-0 shadow-none hover:translate-y-0 hover:bg-transparent hover:shadow-none active:translate-y-0 active:bg-transparent active:shadow-none disabled:bg-transparent"
                               onClick={() => PdfService.download(pdf).catch((cause) => setError(formatError(cause)))}
                               aria-label="Download PDF"
                               title="Download PDF"
@@ -1804,7 +1761,7 @@ export default function DashboardPage() {
                             <Button
                               size="sm"
                               variant="danger"
-                              className="h-8 w-8 shrink-0 p-0 hover:translate-y-0 hover:shadow-none active:translate-y-0 active:shadow-none"
+                              className="h-8 w-8 shrink-0 border-transparent bg-transparent p-0 shadow-none hover:translate-y-0 hover:border-transparent hover:bg-transparent hover:shadow-none active:translate-y-0 active:border-transparent active:bg-transparent active:shadow-none disabled:border-transparent disabled:bg-transparent"
                               onClick={() => removePdf(pdf.id)}
                               disabled={isBatchExtracting || !!isExtracting}
                               aria-label="Delete PDF"
@@ -2075,75 +2032,6 @@ export default function DashboardPage() {
           )}
         </div>
       </main>
-
-      {uploadPromptPdfs && (
-        <div
-          className="fixed inset-0 z-[85] flex items-center justify-center bg-[#101828]/50 p-4"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) finishUploadPrompt(false);
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="pdf-extraction-prompt-title"
-            className="w-full max-w-xl rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-6 shadow-xl"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 id="pdf-extraction-prompt-title" className="text-base font-semibold text-[#202939]">
-                  <Bilingual fr="Que souhaitez-vous extraire ?" en="What would you like to extract?" />
-                </h2>
-                <p className="mt-2 text-sm text-[#667085]">
-                  {uploadPromptPdfs.length === 1 ? (
-                    <Bilingual
-                      fr={`Cette instruction facultative sera utilisée lors de l’extraction de ${uploadPromptPdfs[0].original_name}.`}
-                      en={`This optional instruction will be used when extracting ${uploadPromptPdfs[0].original_name}.`}
-                    />
-                  ) : (
-                    <Bilingual
-                      fr={`Cette instruction facultative s’appliquera aux ${uploadPromptPdfs.length} PDF téléversés ensemble.`}
-                      en={`This optional instruction will apply to all ${uploadPromptPdfs.length} PDFs uploaded together.`}
-                    />
-                  )}
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close extraction prompt"
-                title="Close"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#f7f8fa]"
-                onClick={() => finishUploadPrompt(false)}
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-            <label htmlFor="pdf-extraction-prompt" className="mt-5 block text-sm font-medium text-[#344054]">
-              <Bilingual fr="Instruction pour l’extraction (facultatif)" en="Extraction instruction (optional)" />
-            </label>
-            <textarea
-              id="pdf-extraction-prompt"
-              autoFocus
-              maxLength={2000}
-              rows={5}
-              value={uploadPromptDraft}
-              onChange={(event) => setUploadPromptDraft(event.target.value)}
-              placeholder="Ex. Extraire le numéro, la date, le fournisseur et le montant total de la facture."
-              className="mt-2 w-full rounded-lg border border-[#bfc0c1] bg-[#f5f3f4] px-3 py-2 text-sm text-[#161a1d] transition-all duration-200 hover:border-[#a7aaac] focus:border-[#b1a7a6] focus:outline-none focus:ring-2 focus:ring-[#b1a7a6]/30"
-            />
-            <p className="mt-1 text-right text-xs text-[#667085]">{uploadPromptDraft.length} / 2000</p>
-            <div className="mt-5 flex justify-end gap-2">
-              <Button type="button" variant="secondary" onClick={() => finishUploadPrompt(false)}>
-                <Bilingual fr="Ignorer" en="Skip" />
-              </Button>
-              <Button type="button" onClick={() => finishUploadPrompt(true)}>
-                <Bilingual fr="Utiliser cette instruction" en="Use this instruction" />
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {isModelUploadDialogOpen && (
         <div
