@@ -1,4 +1,5 @@
 import { AuthService } from "~/services/auth.service";
+import { ApiError } from "./api";
 
 export interface User {
   matricule: string;
@@ -13,15 +14,21 @@ export async function isAuthenticated(): Promise<boolean> {
   try {
     await AuthService.getMe();
     return true;
-  } catch {
-    return false;
+  } catch (cause) {
+    if (cause instanceof ApiError && (cause.status === 401 || cause.status === 403)) {
+      return false;
+    }
+    throw cause;
   }
 }
 
 export async function getCurrentUser(): Promise<User | null> {
   try {
     return await AuthService.getMe();
-  } catch {
-    return null;
+  } catch (cause) {
+    if (cause instanceof ApiError && (cause.status === 401 || cause.status === 403)) {
+      return null;
+    }
+    throw cause;
   }
 }

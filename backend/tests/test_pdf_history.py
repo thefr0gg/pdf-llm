@@ -1,6 +1,7 @@
 import hashlib
 import json
 import unittest
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -224,6 +225,78 @@ class PdfHistoryTests(unittest.TestCase):
         )
         self.assertTrue(admin_count["is_admin"])
 
+    def test_pdf_overview_filters_by_filename_and_uploader(self):
+        self._upload(
+            b"%PDF-1.7\nalpha",
+            filename="alpha-contract.pdf",
+            user="tester",
+        ).json()
+        beta_pdf = self._upload(
+            b"%PDF-1.7\nbeta",
+            filename="beta-report.pdf",
+            user="other",
+        ).json()
+        self._upload(
+            b"%PDF-1.7\nolder report",
+            filename="older-report.pdf",
+            user="other",
+        )
+
+        response = self.client.get(
+            "/api/v1/pdfs/overview?search=REPORT&user_id=other",
+            headers={"x-user": "administrator", "x-scopes": "admin"},
+        )
+
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["total"], 3)
+        self.assertEqual(payload["filtered_total"], 2)
+        self.assertEqual(
+            {item["original_name"] for item in payload["items"]},
+            {"beta-report.pdf", "older-report.pdf"},
+        )
+        self.assertEqual(len(payload["uploads_by_user"]), 2)
+
+    def test_admin_can_delete_other_users_pdf(self):
+        single_pdf = self._upload(
+            b"%PDF-1.7\nsingle delete",
+            filename="single-delete.pdf",
+            user="other",
+        ).json()
+        storage = PdfStorageManager(settings.pdf_storage_dir)
+        with self.session_factory() as db:
+            single_stored_name = db.get(UploadedPdf, single_pdf["id"]).stored_name
+            db.add(
+                PdfExtraction(
+                    pdf_id=single_pdf["id"],
+                    page_count=1,
+                    extracted_text="recognized",
+                    analysis="result",
+                )
+            )
+            db.commit()
+
+        denied_single = self.client.delete(
+            f"/api/v1/pdfs/{single_pdf['id']}",
+            headers={"x-user": "tester"},
+        )
+        self.assertEqual(denied_single.status_code, 404)
+
+        admin_headers = {"x-user": "administrator", "x-scopes": "admin"}
+        single_delete = self.client.delete(
+            f"/api/v1/pdfs/{single_pdf['id']}",
+            headers=admin_headers,
+        )
+
+        self.assertEqual(single_delete.status_code, 204)
+        self.assertFalse((Path(settings.pdf_storage_dir) / single_stored_name).exists())
+        with self.session_factory() as db:
+            self.assertIsNone(db.get(UploadedPdf, single_pdf["id"]))
+            self.assertEqual(
+                db.query(PdfExtraction).filter(PdfExtraction.pdf_id == single_pdf["id"]).count(),
+                0,
+            )
+
     def test_ocr_conversion_preserves_json_predictions(self):
         prediction = SimpleNamespace(
             json={
@@ -394,6 +467,13 @@ class PdfHistoryTests(unittest.TestCase):
         self.assertIsNotNone(history.json()[0]["ocr_process_cpu_time_ms"])
         self.assertIsNotNone(history.json()[0]["ocr_process_peak_rss_bytes"])
         self.assertEqual(history.json()[0]["llm_prompt_tokens"], 42)
+
+        admin_history = self.client.get(
+            f"/api/v1/pdfs/{pdf_id}/extractions",
+            headers={"x-user": "administrator", "x-scopes": "admin"},
+        )
+        self.assertEqual(admin_history.status_code, 200, admin_history.text)
+        self.assertEqual(len(admin_history.json()), 2)
 
         unauthorized = self.client.get(
             f"/api/v1/pdfs/{pdf_id}/extractions",

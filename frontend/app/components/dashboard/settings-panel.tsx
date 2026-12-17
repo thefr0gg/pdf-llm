@@ -92,9 +92,11 @@ export function SettingsPanel({
           <h2 className="text-base font-semibold"><Bilingual fr="Mot de passe" en="Password" /></h2>
           <p className="mt-1 text-sm text-[#667085]"><Bilingual fr="Modifier votre mot de passe déconnectera toutes les sessions actives." en="Changing your password signs out all active sessions." /></p>
           <form onSubmit={onChangePassword} className="mt-5 space-y-4">
-            <Input label={<Bilingual fr="Mot de passe actuel" en="Current password" />} type="password" className="max-w-md" value={passwordData.oldPassword} onChange={(event) => onPasswordChange({ ...passwordData, oldPassword: event.target.value })} required />
-            <Input label={<Bilingual fr="Nouveau mot de passe" en="New password" />} type="password" className="max-w-md" value={passwordData.newPassword} onChange={(event) => onPasswordChange({ ...passwordData, newPassword: event.target.value })} required />
-            <Input label={<Bilingual fr="Confirmer le nouveau mot de passe" en="Confirm new password" />} type="password" className="max-w-md" value={passwordData.confirmPassword} onChange={(event) => onPasswordChange({ ...passwordData, confirmPassword: event.target.value })} required />
+            <div className="max-w-md space-y-4">
+              <Input label={<Bilingual fr="Mot de passe actuel" en="Current password" />} type="password" value={passwordData.oldPassword} onChange={(event) => onPasswordChange({ ...passwordData, oldPassword: event.target.value })} required />
+              <Input label={<Bilingual fr="Nouveau mot de passe" en="New password" />} type="password" value={passwordData.newPassword} onChange={(event) => onPasswordChange({ ...passwordData, newPassword: event.target.value })} required />
+              <Input label={<Bilingual fr="Confirmer le nouveau mot de passe" en="Confirm new password" />} type="password" value={passwordData.confirmPassword} onChange={(event) => onPasswordChange({ ...passwordData, confirmPassword: event.target.value })} required />
+            </div>
             <Button type="submit" isLoading={isSaving}><Bilingual fr="Réinitialiser le mot de passe" en="Reset password" /></Button>
           </form>
         </Card>

@@ -111,6 +111,14 @@ html[data-theme="dark"] .text-gray-500 {
   color: #c2c5c7;
 }
 
+html[data-theme="dark"] .text-primary-700 {
+  color: #b1a7a6;
+}
+
+html[data-theme="dark"] .text-primary-800 {
+  color: #c2b7b6;
+}
+
 html[data-theme="dark"] .hover\:bg-\[\#f7f8fa\]:hover {
   background-color: #343b40;
 }

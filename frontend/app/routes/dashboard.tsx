@@ -7,6 +7,7 @@ import type { Route } from "./+types/dashboard";
 import { Button, Card, Input, Loader } from "~/components/common";
 import { useAuthRequired } from "~/lib/hooks";
 import { formatError } from "~/lib/utils";
+import { ApiError } from "~/lib/api";
 import { AuthService, type Session } from "~/services/auth.service";
 import { PdfService, type LlmExtractionData, type PdfExtractionProgress, type PdfExtractionResponse, type PdfOverviewItem, type PdfOverviewResponse, type UploadedPdf } from "~/services/pdf.service";
 import { UserService, type CreateUserRequest, type HfTokenResponse, type LLMConfig, type UploadedModelFile, type UserListResponse } from "~/services/user.service";
@@ -65,6 +66,118 @@ function AdminBadge() {
     <span className="inline-flex items-center rounded-full border border-[#817a79] bg-[#f5f3f4] px-2 py-0.5 text-xs font-medium text-[#161a1d]">
       Admin
     </span>
+  );
+}
+
+function BackButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex items-center gap-2 text-sm font-medium text-[#344054] hover:text-[#161a1d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b1a7a6]"
+    >
+      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+      {children}
+    </button>
+  );
+}
+
+function OverviewPdfDetails({ pdf }: { pdf: PdfOverviewItem }) {
+  return (
+    <Card className="rounded-lg shadow-none">
+      <h2 className="text-base font-semibold"><Bilingual fr="Détails du PDF" en="PDF details" /></h2>
+      <dl className="mt-4 grid gap-3 border-t border-[#edf0f3] pt-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="min-w-0">
+          <dt className="text-xs text-[#667085]"><Bilingual fr="Nom du document" en="Document name" /></dt>
+          <dd className="mt-1 break-words text-sm font-medium text-[#344054]">{pdf.original_name}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-[#667085]"><Bilingual fr="Téléversé par" en="Uploaded by" /></dt>
+          <dd className="mt-1 text-sm font-medium text-[#344054]">
+            {pdf.uploader_is_admin ? <AdminBadge /> : pdf.uploader_name}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-[#667085]"><Bilingual fr="Date de téléversement" en="Upload date" /></dt>
+          <dd className="mt-1 text-sm font-medium text-[#344054]">
+            {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-[#667085]"><Bilingual fr="Taille du PDF" en="PDF size" /></dt>
+          <dd className="mt-1 text-sm font-medium text-[#344054]">{formatFileSize(pdf.size_bytes)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-[#667085]"><Bilingual fr="Durée OCR" en="OCR time" /></dt>
+          <dd className="mt-1 text-sm font-medium text-[#344054]">{formatDuration(pdf.ocr_duration_ms)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-[#667085]"><Bilingual fr="Temps CPU OCR" en="OCR CPU time" /></dt>
+          <dd className="mt-1 text-sm font-medium text-[#344054]">{formatDuration(pdf.ocr_process_cpu_time_ms)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-[#667085]"><Bilingual fr="Mémoire maximale du processus" en="Peak process memory" /></dt>
+          <dd className="mt-1 text-sm font-medium text-[#344054]">{formatFileSize(pdf.ocr_process_peak_rss_bytes)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-[#667085]"><Bilingual fr="Augmentation de mémoire" en="Memory increase" /></dt>
+          <dd className="mt-1 text-sm font-medium text-[#344054]">{formatFileSize(pdf.ocr_process_peak_rss_delta_bytes)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-[#667085]"><Bilingual fr="Confiance OCR moyenne" en="Average OCR confidence" /></dt>
+          <dd className="mt-1 text-sm font-medium text-[#344054]">{formatConfidence(pdf.average_ocr_confidence)}</dd>
+        </div>
+        <div className="min-w-0 sm:col-span-2 lg:col-span-3">
+          <dt className="text-xs text-[#667085]">SHA-256</dt>
+          <dd className="mt-1 break-all font-mono text-xs text-[#344054]">{pdf.content_sha256 ?? "—"}</dd>
+        </div>
+      </dl>
+    </Card>
+  );
+}
+
+function PdfExtractionDetails({
+  extraction,
+  fallbackPdfSizeBytes,
+  title,
+  unavailableOcrData = <Bilingual fr="Les données OCR brutes ne sont pas disponibles." en="Raw OCR data is unavailable." />,
+}: {
+  extraction: PdfExtractionResponse;
+  fallbackPdfSizeBytes?: number;
+  title: ReactNode;
+  unavailableOcrData?: ReactNode;
+}) {
+  return (
+    <article className="rounded-md border border-[#e7e9ed] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <time className="text-xs text-[#98a2b3]" dateTime={extraction.created_at}>
+          {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(extraction.created_at))}
+        </time>
+      </div>
+      <p className="mt-1 text-xs text-[#98a2b3]">{extraction.page_count} pages</p>
+      <ExtractionMetrics extraction={extraction} fallbackPdfSizeBytes={fallbackPdfSizeBytes} />
+      <LlmResponseBlock value={extraction.analysis} maxHeightClassName="max-h-96" />
+      <details className="mt-3">
+        <summary className="cursor-pointer text-sm font-medium text-[#667085]">
+          <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />
+        </summary>
+        <div className="mt-2">
+          <CopyButton text={extraction.extracted_text} contentType="OCR text" />
+          <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{extraction.extracted_text}</pre>
+        </div>
+      </details>
+      <details className="mt-3">
+        <summary className="cursor-pointer text-sm font-medium text-[#667085]">
+          <Bilingual fr="Afficher les données OCR JSON brutes" en="Show raw OCR JSON" />
+        </summary>
+        {extraction.ocr_data ? (
+          <JsonCodeBlock value={extraction.ocr_data} />
+        ) : (
+          <p className="mt-2 text-xs text-[#667085]">{unavailableOcrData}</p>
+        )}
+      </details>
+    </article>
   );
 }
 
@@ -202,12 +315,12 @@ function JsonCodeBlock({
     const nextCharacter = source.slice(match.index + token.length).match(/\S/)?.[0];
     const colorClass = token.startsWith('"')
       ? nextCharacter === ":"
-        ? "text-[#6941c6]"
-        : "text-[#027a48]"
+        ? "font-semibold text-primary-700"
+        : "text-[#344054]"
       : token === "true" || token === "false" || token === "null"
-        ? "font-semibold text-[#b54708]"
+        ? "font-semibold text-primary-800"
         : /[0-9-]/.test(token[0])
-          ? "text-[#175cd3]"
+          ? "text-primary-700"
           : "text-[#667085]";
     parts.push(
       <span key={match.index} className={colorClass}>
@@ -396,7 +509,7 @@ function LlmResponseBlock({
         </span>
       )}
       {parsed.title && <h4 className="text-base font-semibold text-[#344054]">{parsed.title}</h4>}
-      {parsed.summary && <p className="text-sm leading-6 text-[#475467]">{parsed.summary}</p>}
+      {parsed.summary && <p className="text-sm leading-6 text-[#667085]">{parsed.summary}</p>}
 
       {hasExtractedValues ? (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -484,7 +597,7 @@ function LlmResponseBlock({
 }
 
 export default function DashboardPage() {
-  const { isAuthenticated, isChecking, user } = useAuthRequired();
+  const { isAuthenticated, isChecking, user, authError } = useAuthRequired();
   const navigate = useNavigate();
   const location = useLocation();
   const isAdmin = user?.scopes.split(",").includes("admin") ?? false;
@@ -517,6 +630,11 @@ export default function DashboardPage() {
   const [selectedOverviewPdf, setSelectedOverviewPdf] = useState<PdfOverviewItem | null>(null);
   const [isLoadingOverview, setIsLoadingOverview] = useState(false);
   const [overviewOffset, setOverviewOffset] = useState(0);
+  const [overviewSearch, setOverviewSearch] = useState("");
+  const [overviewUploaderId, setOverviewUploaderId] = useState("");
+  const [overviewDeletePdfId, setOverviewDeletePdfId] = useState<string | null>(null);
+  const [isDeletingOverviewPdf, setIsDeletingOverviewPdf] = useState(false);
+  const [overviewRefreshKey, setOverviewRefreshKey] = useState(0);
   const [users, setUsers] = useState<UserListResponse | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -604,8 +722,8 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
-    if (!isChecking && !isAuthenticated) navigate("/login");
-  }, [isChecking, isAuthenticated, navigate]);
+    if (!isChecking && !authError && !isAuthenticated) navigate("/login");
+  }, [authError, isChecking, isAuthenticated, navigate]);
 
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -698,7 +816,10 @@ export default function DashboardPage() {
     }
     if (activeTab === "overview") {
       setIsLoadingOverview(true);
-      PdfService.getOverview(10, overviewOffset)
+      PdfService.getOverview(10, overviewOffset, {
+        search: overviewSearch,
+        userId: overviewUploaderId,
+      })
         .then((result) => {
           if (isCurrent) setPdfOverview(result);
         })
@@ -729,10 +850,40 @@ export default function DashboardPage() {
     return () => {
       isCurrent = false;
     };
-  }, [activeTab, isAdmin, overviewOffset, user]);
+  }, [
+    activeTab,
+    isAdmin,
+    overviewOffset,
+    overviewRefreshKey,
+    overviewSearch,
+    overviewUploaderId,
+    user,
+  ]);
 
   if (isChecking) {
     return <div className="min-h-screen flex items-center justify-center bg-[#f7f8fa]"><Loader size="lg" /></div>;
+  }
+  if (authError) {
+    const backendUnavailable = authError instanceof ApiError && authError.status === 0;
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f7f8fa] p-4">
+        <div role="alert" className="max-w-md rounded-lg border border-[#fda29b] bg-[#fffbfa] p-6 text-[#b42318] shadow-sm">
+          <h1 className="text-lg font-semibold">
+            {backendUnavailable
+              ? <Bilingual fr="Impossible de se connecter au serveur" en="Unable to connect to the server" />
+              : <Bilingual fr="Impossible de vérifier la session" en="Unable to verify your session" />}
+          </h1>
+          <p className="mt-2 text-sm">
+            {backendUnavailable
+              ? <Bilingual fr="Vérifiez que le backend est démarré et réessayez." en="Check that the backend is running and try again." />
+              : formatError(authError)}
+          </p>
+          <Button type="button" className="mt-4" onClick={() => window.location.reload()}>
+            <Bilingual fr="Réessayer" en="Retry" />
+          </Button>
+        </div>
+      </div>
+    );
   }
   if (!isAuthenticated || !user) return null;
 
@@ -864,20 +1015,30 @@ export default function DashboardPage() {
     }
   };
 
-  const openPdfResult = async (pdf: UploadedPdf) => {
-    setSelectedResultPdfId(pdf.id);
-    if (pdf.id in pdfExtractionHistory) return;
+  const loadPdfExtractions = async (pdfId: string): Promise<PdfExtractionResponse[] | null> => {
+    if (pdfId in pdfExtractionHistory) return pdfExtractionHistory[pdfId] ?? [];
 
-    setIsLoadingPdfHistory(pdf.id);
+    setIsLoadingPdfHistory(pdfId);
     try {
-      const results = await PdfService.listExtractions(pdf.id);
-      setPdfExtractionHistory((current) => ({ ...current, [pdf.id]: results }));
+      const results = await PdfService.listExtractions(pdfId);
+      setPdfExtractionHistory((current) => ({ ...current, [pdfId]: results }));
+      return results;
     } catch (cause) {
-      setSelectedResultPdfId(null);
       setError(formatError(cause));
+      return null;
     } finally {
       setIsLoadingPdfHistory(null);
     }
+  };
+
+  const openPdfResult = async (pdf: UploadedPdf) => {
+    setSelectedResultPdfId(pdf.id);
+    if (await loadPdfExtractions(pdf.id) === null) setSelectedResultPdfId(null);
+  };
+
+  const openOverviewPdf = async (pdf: PdfOverviewItem) => {
+    setSelectedOverviewPdf(pdf);
+    if (await loadPdfExtractions(pdf.id) === null) setSelectedOverviewPdf(null);
   };
 
   const removePdf = async (id: string) => {
@@ -898,6 +1059,37 @@ export default function DashboardPage() {
       });
     } catch (cause) {
       setError(formatError(cause));
+    }
+  };
+
+  const deleteOverviewPdf = async () => {
+    if (!overviewDeletePdfId) return;
+    setIsDeletingOverviewPdf(true);
+    setError(null);
+    setMessage(null);
+    try {
+      await PdfService.delete(overviewDeletePdfId);
+      const deletedIds = new Set([overviewDeletePdfId]);
+      setDocuments((current) => current.filter((pdf) => !deletedIds.has(pdf.id)));
+      setSessionPdfIds((current) => new Set([...current].filter((id) => !deletedIds.has(id))));
+      setPdfExtractionHistory((current) => {
+        const updated = { ...current };
+        deletedIds.forEach((id) => delete updated[id]);
+        return updated;
+      });
+      setSelectedOverviewPdf((current) => current && deletedIds.has(current.id) ? null : current);
+      setOverviewDeletePdfId(null);
+      setMessage("PDF supprimé.");
+      const remainingTotal = Math.max(0, (pdfOverview?.filtered_total ?? 0) - 1);
+      const pageSize = pdfOverview?.limit ?? 10;
+      const lastPageOffset = Math.max(0, Math.floor(Math.max(0, remainingTotal - 1) / pageSize) * pageSize);
+      setOverviewOffset((current) => Math.min(current, lastPageOffset));
+      setOverviewRefreshKey((current) => current + 1);
+    } catch (cause) {
+      setOverviewDeletePdfId(null);
+      setError(formatError(cause));
+    } finally {
+      setIsDeletingOverviewPdf(false);
     }
   };
 
@@ -1058,16 +1250,30 @@ export default function DashboardPage() {
   };
 
   const logout = async () => {
-    await AuthService.logout().catch(() => {});
-    navigate("/login");
+    try {
+      await AuthService.logout();
+      navigate("/login");
+    } catch (cause) {
+      setShowLogoutConfirmation(false);
+      setError(formatError(cause));
+    }
   };
 
   const overviewPageSize = pdfOverview?.limit ?? 10;
   const overviewTotal = pdfOverview?.total ?? 0;
-  const overviewPageCount = Math.max(1, Math.ceil(overviewTotal / overviewPageSize));
+  const overviewFilteredTotal = pdfOverview?.filtered_total ?? overviewTotal;
+  const overviewPageCount = Math.max(1, Math.ceil(overviewFilteredTotal / overviewPageSize));
   const overviewPage = Math.floor(overviewOffset / overviewPageSize) + 1;
-  const overviewRangeStart = overviewTotal === 0 ? 0 : overviewOffset + 1;
-  const overviewRangeEnd = Math.min(overviewOffset + overviewPageSize, overviewTotal);
+  const overviewRangeStart = overviewFilteredTotal === 0 ? 0 : overviewOffset + 1;
+  const overviewRangeEnd = Math.min(overviewOffset + overviewPageSize, overviewFilteredTotal);
+  const hasOverviewFilters = Boolean(
+    overviewSearch.trim() || overviewUploaderId,
+  );
+  const clearOverviewFilters = () => {
+    setOverviewSearch("");
+    setOverviewUploaderId("");
+    setOverviewOffset(0);
+  };
   const maxUserUploads = Math.max(
     1,
     ...(pdfOverview?.uploads_by_user.map((item) => item.upload_count) ?? []),
@@ -1184,29 +1390,29 @@ export default function DashboardPage() {
             ))}
           </nav>
         </header>
-        <div className="mx-auto max-w-[1120px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {activeTab !== "users" && (
           <div className="mb-8 flex items-end justify-between">
-            <div className={activeTab === "documents" && (showHistory || selectedResultPdfId) ? "flex flex-col items-start gap-3" : "flex items-end gap-3"}>
+            <div className={(activeTab === "overview" && selectedOverviewPdf) || (activeTab === "documents" && (showHistory || selectedResultPdfId)) ? "flex flex-col items-start gap-3" : "flex items-end gap-3"}>
+              {activeTab === "overview" && selectedOverviewPdf && (
+                <BackButton onClick={() => setSelectedOverviewPdf(null)}>
+                  <Bilingual fr="Retour à la vue générale" en="Back to overview" />
+                </BackButton>
+              )}
               {activeTab === "documents" && (showHistory || selectedResultPdfId) && (
-                <button
-                  type="button"
-                  onClick={() => {
+                <BackButton onClick={() => {
                     if (selectedResultPdfId) {
                       setSelectedResultPdfId(null);
                     } else {
                       setShowHistory(false);
                       setHistorySearchQuery("");
                     }
-                  }}
-                  className="inline-flex items-center gap-2 text-sm font-medium text-[#344054] hover:text-[#161a1d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b1a7a6]"
-                >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  }}>
                   <Bilingual
                     fr={selectedResultPdfId ? (showHistory ? "Retour à l’historique" : "Retour aux PDF") : "Retour aux téléversements"}
                     en={selectedResultPdfId ? (showHistory ? "Back to upload history" : "Back to PDFs") : "Back to uploads"}
                   />
-                </button>
+                </BackButton>
               )}
               <h1 className="text-2xl font-semibold text-[#202939]">
                 {activeTab === "overview" && (selectedOverviewPdf?.original_name ?? <Bilingual fr="Vue générale" en="Overview" />)}
@@ -1237,58 +1443,32 @@ export default function DashboardPage() {
           {activeTab === "overview" && (
             selectedOverviewPdf ? (
               <div className="space-y-5">
-                <Button type="button" variant="secondary" onClick={() => setSelectedOverviewPdf(null)}>
-                  <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
-                  <Bilingual fr="Retour à la vue générale" en="Back to overview" />
-                </Button>
+                <OverviewPdfDetails pdf={selectedOverviewPdf} />
                 <Card className="rounded-lg shadow-none">
-                  <h2 className="text-base font-semibold"><Bilingual fr="Détails du PDF" en="PDF details" /></h2>
-                  <dl className="mt-4 grid gap-3 border-t border-[#edf0f3] pt-4 sm:grid-cols-2 lg:grid-cols-3">
-                    <div className="min-w-0">
-                      <dt className="text-xs text-[#667085]"><Bilingual fr="Nom du document" en="Document name" /></dt>
-                      <dd className="mt-1 break-words text-sm font-medium text-[#344054]">{selectedOverviewPdf.original_name}</dd>
+                  <h2 className="text-base font-semibold text-[#202939]">
+                    <Bilingual fr="Données d’extraction" en="Extraction data" />
+                  </h2>
+                  {isLoadingPdfHistory === selectedOverviewPdf.id ? (
+                    <div className="flex items-center justify-center gap-2 border-t border-[#edf0f3] py-12 text-sm text-[#667085]" role="status">
+                      <Loader size="sm" />
+                      <Bilingual fr="Chargement des données d’extraction..." en="Loading extraction data..." />
                     </div>
-                    <div>
-                      <dt className="text-xs text-[#667085]"><Bilingual fr="Téléversé par" en="Uploaded by" /></dt>
-                      <dd className="mt-1 text-sm font-medium text-[#344054]">
-                        {selectedOverviewPdf.uploader_is_admin ? <AdminBadge /> : selectedOverviewPdf.uploader_name}
-                      </dd>
+                  ) : pdfExtractionHistory[selectedOverviewPdf.id]?.length ? (
+                    <div className="mt-4 space-y-4 border-t border-[#edf0f3] pt-4">
+                      {(pdfExtractionHistory[selectedOverviewPdf.id] ?? []).map((extraction) => (
+                        <PdfExtractionDetails
+                          key={extraction.id}
+                          extraction={extraction}
+                          fallbackPdfSizeBytes={selectedOverviewPdf.size_bytes}
+                          title={<Bilingual fr="Résultat de l’extraction" en="Extraction result" />}
+                        />
+                      ))}
                     </div>
-                    <div>
-                      <dt className="text-xs text-[#667085]"><Bilingual fr="Date de téléversement" en="Upload date" /></dt>
-                      <dd className="mt-1 text-sm font-medium text-[#344054]">
-                        {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(selectedOverviewPdf.created_at))}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-[#667085]"><Bilingual fr="Taille du PDF" en="PDF size" /></dt>
-                      <dd className="mt-1 text-sm font-medium text-[#344054]">{formatFileSize(selectedOverviewPdf.size_bytes)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-[#667085]"><Bilingual fr="Durée OCR" en="OCR time" /></dt>
-                      <dd className="mt-1 text-sm font-medium text-[#344054]">{formatDuration(selectedOverviewPdf.ocr_duration_ms)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-[#667085]"><Bilingual fr="Temps CPU OCR" en="OCR CPU time" /></dt>
-                      <dd className="mt-1 text-sm font-medium text-[#344054]">{formatDuration(selectedOverviewPdf.ocr_process_cpu_time_ms)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-[#667085]"><Bilingual fr="Mémoire maximale du processus" en="Peak process memory" /></dt>
-                      <dd className="mt-1 text-sm font-medium text-[#344054]">{formatFileSize(selectedOverviewPdf.ocr_process_peak_rss_bytes)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-[#667085]"><Bilingual fr="Augmentation de mémoire" en="Memory increase" /></dt>
-                      <dd className="mt-1 text-sm font-medium text-[#344054]">{formatFileSize(selectedOverviewPdf.ocr_process_peak_rss_delta_bytes)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-[#667085]"><Bilingual fr="Confiance OCR moyenne" en="Average OCR confidence" /></dt>
-                      <dd className="mt-1 text-sm font-medium text-[#344054]">{formatConfidence(selectedOverviewPdf.average_ocr_confidence)}</dd>
-                    </div>
-                    <div className="min-w-0 sm:col-span-2 lg:col-span-3">
-                      <dt className="text-xs text-[#667085]">SHA-256</dt>
-                      <dd className="mt-1 break-all font-mono text-xs text-[#344054]">{selectedOverviewPdf.content_sha256 ?? "—"}</dd>
-                    </div>
-                  </dl>
+                  ) : (
+                    <p className="mt-4 border-t border-[#edf0f3] py-8 text-center text-sm text-[#98a2b3]">
+                      <Bilingual fr="Aucun résultat d’extraction enregistré pour ce PDF." en="No saved extraction result for this PDF." />
+                    </p>
+                  )}
                 </Card>
               </div>
             ) : (
@@ -1348,30 +1528,82 @@ export default function DashboardPage() {
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="text-base font-semibold"><Bilingual fr="Documents téléversés" en="Uploaded PDFs" /></h2>
                 </div>
+                {isAdmin && (
+                  <div className="mt-4 grid gap-3 border-t border-[#edf0f3] pt-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
+                    <Input
+                      label={<Bilingual fr="Rechercher un PDF" en="Search PDFs" />}
+                      type="search"
+                      maxLength={255}
+                      value={overviewSearch}
+                      className="h-10 px-3 py-0 text-base leading-6"
+                      onChange={(event) => {
+                        setOverviewSearch(event.target.value);
+                        setOverviewOffset(0);
+                      }}
+                    />
+                    <label className="block text-sm font-medium text-[#62686c]">
+                      <span className="mb-1 block"><Bilingual fr="Téléversé par" en="Uploaded by" /></span>
+                      <select
+                        value={overviewUploaderId}
+                        onChange={(event) => {
+                          setOverviewUploaderId(event.target.value);
+                          setOverviewOffset(0);
+                        }}
+                        className="h-10 w-full rounded-lg border border-[#bfc0c1] bg-[#f5f3f4] px-3 py-0 text-base leading-6 text-[#161a1d] transition-all duration-200 hover:border-[#a7aaac] hover:shadow-sm focus:border-[#b1a7a6] focus:outline-none focus:ring-2 focus:ring-[#b1a7a6]/30"
+                      >
+                        <option value=""><Bilingual fr="Tous les utilisateurs" en="All uploaders" /></option>
+                        {(pdfOverview?.uploads_by_user ?? []).map((uploader) => (
+                          <option key={uploader.user_id} value={uploader.user_id}>
+                            {uploader.is_admin ? "Admin" : uploader.display_name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {hasOverviewFilters && (
+                      <div className="flex items-end">
+                        <Button type="button" size="sm" variant="secondary" onClick={clearOverviewFilters}>
+                          <Bilingual fr="Effacer les filtres" en="Clear filters" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
                 {isLoadingOverview ? (
                   <div className="flex justify-center border-t border-[#edf0f3] py-8" role="status">
                     <Loader size="sm" />
                   </div>
-                ) : overviewTotal === 0 ? (
+                ) : overviewFilteredTotal === 0 ? (
                   <div className="mt-5 border-t border-[#edf0f3] py-8 text-center">
-                    <p className="text-sm text-[#667085]"><Bilingual fr="Aucun PDF téléversé pour le moment." en="No PDFs uploaded yet." /></p>
-                    <Button type="button" className="mt-4" onClick={() => navigate("/documents")}>
-                      <Bilingual fr="Téléverser un PDF" en="Upload a PDF" />
-                    </Button>
+                    <p className="text-sm text-[#667085]">
+                      <Bilingual
+                        fr={hasOverviewFilters ? "Aucun PDF ne correspond à ces filtres." : "Aucun PDF téléversé pour le moment."}
+                        en={hasOverviewFilters ? "No PDFs match these filters." : "No PDFs uploaded yet."}
+                      />
+                    </p>
+                    {hasOverviewFilters ? (
+                      <Button type="button" size="sm" variant="secondary" className="mt-4" onClick={clearOverviewFilters}>
+                        <Bilingual fr="Effacer les filtres" en="Clear filters" />
+                      </Button>
+                    ) : (
+                      <Button type="button" className="mt-4" onClick={() => navigate("/documents")}>
+                        <Bilingual fr="Téléverser un PDF" en="Upload a PDF" />
+                      </Button>
+                    )}
                   </div>
                 ) : (
                   <>
                     <div className="mt-4 max-h-[34rem] overflow-y-auto border-t border-[#edf0f3]" role="region" aria-label="PDF uploads">
                       <table className="hidden w-full table-fixed text-left text-xs xl:table">
                         <colgroup>
-                          <col className="w-[20%]" />
+                          <col className={isAdmin ? "w-[18%]" : "w-[20%]"} />
                           <col className="w-[14%]" />
                           <col className="w-[18%]" />
                           <col className="w-[8%]" />
                           <col className="w-[10%]" />
                           <col className="w-[10%]" />
                           <col className="w-[10%]" />
-                          <col className="w-[10%]" />
+                          <col className={isAdmin ? "w-[6%]" : "w-[10%]"} />
+                          {isAdmin && <col className="w-[6%]" />}
                         </colgroup>
                         <thead className="sticky top-0 z-10 bg-[#d3d3d3] text-[#667085]">
                           <tr>
@@ -1383,6 +1615,7 @@ export default function DashboardPage() {
                             <th className="break-words px-2 py-3 text-right font-medium"><Bilingual fr="Temps CPU OCR" en="OCR CPU time" /></th>
                             <th className="break-words px-2 py-3 text-right font-medium"><Bilingual fr="Mémoire max." en="Peak memory" /></th>
                             <th className="break-words px-2 py-3 text-right font-medium"><Bilingual fr="Confiance moyenne" en="Avg. confidence" /></th>
+                            {isAdmin && <th className="px-2 py-3 text-center font-medium"><Bilingual fr="Action" en="Action" /></th>}
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#edf0f3]">
@@ -1391,8 +1624,8 @@ export default function DashboardPage() {
                               <td className="break-words px-2 py-3 font-medium text-[#344054]">
                                 <button
                                   type="button"
-                                  className="max-w-full break-all text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#817a79]"
-                                  onClick={() => setSelectedOverviewPdf(pdf)}
+                                  className="min-w-0 max-w-full break-all text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#817a79]"
+                                  onClick={() => void openOverviewPdf(pdf)}
                                 >
                                   {pdf.original_name}
                                 </button>
@@ -1410,6 +1643,19 @@ export default function DashboardPage() {
                               <td className="break-words px-2 py-3 text-right text-[#667085]">{formatDuration(pdf.ocr_process_cpu_time_ms)}</td>
                               <td className="break-words px-2 py-3 text-right text-[#667085]">{formatFileSize(pdf.ocr_process_peak_rss_bytes)}</td>
                               <td className="break-words px-2 py-3 text-right text-[#667085]">{formatConfidence(pdf.average_ocr_confidence)}</td>
+                              {isAdmin && (
+                                <td className="px-2 py-3 text-center">
+                                  <button
+                                    type="button"
+                                    onClick={() => setOverviewDeletePdfId(pdf.id)}
+                                    aria-label={`Delete ${pdf.original_name}`}
+                                    title="Delete PDF"
+                                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#667085] hover:bg-[#fee4e2] hover:text-[#b42318] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b1a7a6]"
+                                  >
+                                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                  </button>
+                                </td>
+                              )}
                             </tr>
                           ))}
                         </tbody>
@@ -1419,13 +1665,26 @@ export default function DashboardPage() {
                           <li key={pdf.id} className="py-4">
                             <div className="grid gap-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
                               <div className="min-w-0">
-                                <button
-                                  type="button"
-                                  className="break-words text-left text-sm font-medium text-[#344054] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#817a79]"
-                                  onClick={() => setSelectedOverviewPdf(pdf)}
-                                >
-                                  {pdf.original_name}
-                                </button>
+                                <div className="flex items-start gap-2">
+                                  <button
+                                    type="button"
+                                    className="min-w-0 flex-1 break-words text-left text-sm font-medium text-[#344054] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#817a79]"
+                                    onClick={() => void openOverviewPdf(pdf)}
+                                  >
+                                    {pdf.original_name}
+                                  </button>
+                                  {isAdmin && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setOverviewDeletePdfId(pdf.id)}
+                                      aria-label={`Delete ${pdf.original_name}`}
+                                      title="Delete PDF"
+                                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#fee4e2] hover:text-[#b42318] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b1a7a6]"
+                                    >
+                                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                    </button>
+                                  )}
+                                </div>
                                 <p className="mt-2 text-xs text-[#667085]">
                                   <Bilingual fr="Téléversé par" en="Uploaded by" />:{" "}
                                   {pdf.uploader_is_admin ? <AdminBadge /> : pdf.uploader_name}
@@ -1464,8 +1723,8 @@ export default function DashboardPage() {
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
                       <p className="text-sm text-[#667085]">
                         <Bilingual
-                          fr={`Affichage ${overviewRangeStart}–${overviewRangeEnd} sur ${overviewTotal}`}
-                          en={`Showing ${overviewRangeStart}–${overviewRangeEnd} of ${overviewTotal}`}
+                          fr={`Affichage ${overviewRangeStart}–${overviewRangeEnd} sur ${overviewFilteredTotal}`}
+                          en={`Showing ${overviewRangeStart}–${overviewRangeEnd} of ${overviewFilteredTotal}`}
                         />
                       </p>
                       <div className="flex items-center gap-2">
@@ -1487,7 +1746,7 @@ export default function DashboardPage() {
                           size="sm"
                           variant="secondary"
                           className="rounded-md border border-[#817a79] bg-[#b1a7a6] text-[#161a1d] shadow-sm transition-colors hover:bg-[#9f9695] disabled:opacity-60"
-                          disabled={isLoadingOverview || overviewOffset + overviewPageSize >= overviewTotal}
+                          disabled={isLoadingOverview || overviewOffset + overviewPageSize >= overviewFilteredTotal}
                           onClick={() => setOverviewOffset((current) => current + overviewPageSize)}
                         >
                           <Bilingual fr="Suivant" en="Next" />
@@ -1517,41 +1776,13 @@ export default function DashboardPage() {
                   ) : pdfExtractionHistory[selectedResultPdfId]?.length ? (
                     <div className="space-y-4">
                       {pdfExtractionHistory[selectedResultPdfId].map((savedExtraction) => (
-                        <article key={savedExtraction.id} className="rounded-md border border-[#e7e9ed] p-4">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h2 className="text-sm font-semibold"><Bilingual fr="Résultat de l’extraction" en="Extraction result" /></h2>
-                            <time className="text-xs text-[#98a2b3]" dateTime={savedExtraction.created_at}>
-                              {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(savedExtraction.created_at))}
-                            </time>
-                          </div>
-                          <p className="mt-1 text-xs text-[#98a2b3]">{savedExtraction.page_count} pages</p>
-                          <ExtractionMetrics
-                            extraction={savedExtraction}
-                            fallbackPdfSizeBytes={documents.find((pdf) => pdf.id === selectedResultPdfId)?.size_bytes}
-                          />
-                          <LlmResponseBlock value={savedExtraction.analysis} maxHeightClassName="max-h-96" />
-                          <details className="mt-3">
-                            <summary className="cursor-pointer text-sm font-medium text-[#667085]">
-                              <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />
-                            </summary>
-                            <div className="mt-2">
-                              <CopyButton text={savedExtraction.extracted_text} contentType="OCR text" />
-                              <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{savedExtraction.extracted_text}</pre>
-                            </div>
-                          </details>
-                          <details className="mt-3">
-                            <summary className="cursor-pointer text-sm font-medium text-[#667085]">
-                              <Bilingual fr="Afficher les données OCR JSON brutes" en="Show raw OCR JSON" />
-                            </summary>
-                            {savedExtraction.ocr_data ? (
-                              <JsonCodeBlock value={savedExtraction.ocr_data} />
-                            ) : (
-                              <p className="mt-2 text-xs text-[#667085]">
-                                <Bilingual fr="Les données OCR brutes ne sont pas disponibles pour cette ancienne extraction." en="Raw OCR data is unavailable for this older extraction." />
-                              </p>
-                            )}
-                          </details>
-                        </article>
+                        <PdfExtractionDetails
+                          key={savedExtraction.id}
+                          extraction={savedExtraction}
+                          fallbackPdfSizeBytes={documents.find((pdf) => pdf.id === selectedResultPdfId)?.size_bytes}
+                          title={<Bilingual fr="Résultat de l’extraction" en="Extraction result" />}
+                          unavailableOcrData={<Bilingual fr="Les données OCR brutes ne sont pas disponibles pour cette ancienne extraction." en="Raw OCR data is unavailable for this older extraction." />}
+                        />
                       ))}
                     </div>
                   ) : (
@@ -1612,43 +1843,11 @@ export default function DashboardPage() {
                     <Bilingual fr="Récupération du résultat enregistré..." en="Fetching saved result..." />
                   </div>
                 ) : selectedExtraction ? (
-                  <article className="rounded-md border border-[#e7e9ed] p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h2 className="text-sm font-semibold">
-                        <Bilingual fr="Résultat de l’analyse LLM" en="LLM analysis result" />
-                      </h2>
-                      <time className="text-xs text-[#98a2b3]" dateTime={selectedExtraction.created_at}>
-                        {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(selectedExtraction.created_at))}
-                      </time>
-                    </div>
-                    <p className="mt-1 text-xs text-[#98a2b3]">{selectedExtraction.page_count} pages</p>
-                    <ExtractionMetrics
-                      extraction={selectedExtraction}
-                      fallbackPdfSizeBytes={documents.find((pdf) => pdf.id === selectedResultPdfId)?.size_bytes}
-                    />
-                    <LlmResponseBlock value={selectedExtraction.analysis} maxHeightClassName="max-h-96" />
-                    <details className="mt-3">
-                      <summary className="cursor-pointer text-sm font-medium text-[#667085]">
-                        <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />
-                      </summary>
-                      <div className="mt-2">
-                        <CopyButton text={selectedExtraction.extracted_text} contentType="OCR text" />
-                        <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{selectedExtraction.extracted_text}</pre>
-                      </div>
-                    </details>
-                    <details className="mt-3">
-                      <summary className="cursor-pointer text-sm font-medium text-[#667085]">
-                        <Bilingual fr="Afficher les données OCR JSON brutes" en="Show raw OCR JSON" />
-                      </summary>
-                      {selectedExtraction.ocr_data ? (
-                        <JsonCodeBlock value={selectedExtraction.ocr_data} />
-                      ) : (
-                        <p className="mt-2 text-xs text-[#667085]">
-                          <Bilingual fr="Les données OCR brutes ne sont pas disponibles." en="Raw OCR data is unavailable." />
-                        </p>
-                      )}
-                    </details>
-                  </article>
+                  <PdfExtractionDetails
+                    extraction={selectedExtraction}
+                    fallbackPdfSizeBytes={documents.find((pdf) => pdf.id === selectedResultPdfId)?.size_bytes}
+                    title={<Bilingual fr="Résultat de l’analyse LLM" en="LLM analysis result" />}
+                  />
                 ) : (
                   <p className="rounded-md border border-dashed border-[#d0d5dd] py-12 text-center text-sm text-[#98a2b3]">
                     <Bilingual fr="Aucun résultat d’extraction enregistré pour ce PDF." en="No saved extraction result for this PDF." />
@@ -1901,7 +2100,7 @@ export default function DashboardPage() {
                       </button>
                     ))}
                     <div className="col-span-full flex min-w-0 items-end gap-2">
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 w-full max-w-[240px]">
                         <Input
                           label={<Bilingual fr="Code personnalisé" en="Custom code" />}
                           type="text"
@@ -1914,7 +2113,7 @@ export default function DashboardPage() {
                       <Button
                         type="button"
                         size="sm"
-                        variant="secondary"
+                        variant="primary"
                         onClick={() => {
                           const code = customOcrLanguage.trim().toLowerCase();
                           if (code && !OCR_LANGUAGES.some((l) => l.code === code)) {
@@ -1923,7 +2122,7 @@ export default function DashboardPage() {
                           }
                         }}
                         disabled={!customOcrLanguage.trim()}
-                        className="shrink-0"
+                        className="h-[42px] w-[150px] shrink-0"
                       >
                         <Bilingual fr="Ajouter" en="Add" />
                       </Button>
@@ -1941,27 +2140,34 @@ export default function DashboardPage() {
                   <label className="block text-sm font-medium text-[#62686c] mb-2">
                     <Bilingual fr="Token Hugging Face" en="Hugging Face Token" />
                   </label>
-                  <div className="relative w-full max-w-[300px]">
-                    <Input
-                      type={hfTokenVisible ? "text" : "password"}
-                      value={hfTokenInput}
-                      onChange={(event) => setHfTokenInput(event.target.value)}
-                      placeholder={hfTokenVisible ? "hf_..." : ""}
-                      className="pr-12"
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setHfTokenVisible((prev) => !prev)}
-                      aria-label={hfTokenVisible ? "Hide Hugging Face token" : "Show Hugging Face token"}
-                      aria-pressed={hfTokenVisible}
-                      className="absolute right-1 top-1/2 h-8 w-8 -translate-y-1/2 border-0 bg-transparent px-0 py-0 shadow-none hover:bg-transparent hover:shadow-none"
-                    >
-                      {hfTokenVisible
-                        ? <EyeOff className="h-4 w-4" aria-hidden="true" />
-                        : <Eye className="h-4 w-4" aria-hidden="true" />}
-                    </Button>
+                  <div className="flex w-full max-w-[440px] items-end gap-2">
+                    <div className="relative min-w-0 max-w-[300px] flex-1">
+                      <Input
+                        type={hfTokenVisible ? "text" : "password"}
+                        value={hfTokenInput}
+                        onChange={(event) => setHfTokenInput(event.target.value)}
+                        placeholder={hfTokenVisible ? "hf_..." : ""}
+                        className="pr-12"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setHfTokenVisible((prev) => !prev)}
+                        aria-label={hfTokenVisible ? "Hide Hugging Face token" : "Show Hugging Face token"}
+                        aria-pressed={hfTokenVisible}
+                        className="absolute right-1 top-1/2 h-8 w-8 -translate-y-1/2 border-0 bg-transparent px-0 py-0 shadow-none hover:bg-transparent hover:shadow-none"
+                      >
+                        {hfTokenVisible
+                          ? <EyeOff className="h-4 w-4" aria-hidden="true" />
+                          : <Eye className="h-4 w-4" aria-hidden="true" />}
+                      </Button>
+                    </div>
+                    {!hfTokenConfirm && hfTokenInput !== hfToken && (
+                      <Button type="button" size="sm" variant="primary" className="h-[42px] w-[150px] shrink-0 whitespace-nowrap" onClick={() => setHfTokenConfirm(true)}>
+                        <Bilingual fr="Modifier le token" en="Change token" />
+                      </Button>
+                    )}
                   </div>
                   {hfToken && (
                     <p className="mt-1 text-xs text-[#98a2b3]">
@@ -1982,11 +2188,6 @@ export default function DashboardPage() {
                         </Button>
                       </div>
                     </div>
-                  )}
-                  {!hfTokenConfirm && hfTokenInput !== hfToken && (
-                    <Button type="button" size="sm" variant="secondary" onClick={() => setHfTokenConfirm(true)}>
-                      <Bilingual fr="Modifier le token" en="Change token" />
-                    </Button>
                   )}
                 </div>
 
@@ -2194,6 +2395,48 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {overviewDeletePdfId && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-[#101828]/50 p-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !isDeletingOverviewPdf) {
+              setOverviewDeletePdfId(null);
+            }
+          }}
+        >
+          <div role="dialog" aria-modal="true" aria-labelledby="delete-overview-pdfs-title" className="w-full max-w-md rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-6 shadow-xl">
+            <h2 id="delete-overview-pdfs-title" className="text-base font-semibold text-[#202939]">
+              <Bilingual fr="Supprimer le PDF ?" en="Delete this PDF?" />
+            </h2>
+            <p className="mt-2 text-sm text-[#667085]">
+              <Bilingual
+                fr="Cette action supprime définitivement le fichier PDF et ses données d’extraction."
+                en="This permanently deletes the PDF file and its extraction data."
+              />
+            </p>
+            <div className="mt-6 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setOverviewDeletePdfId(null)}
+                disabled={isDeletingOverviewPdf}
+              >
+                <Bilingual fr="Annuler" en="Cancel" />
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                onClick={() => { void deleteOverviewPdf(); }}
+                isLoading={isDeletingOverviewPdf}
+              >
+                <Bilingual fr="Supprimer" en="Delete" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showLogoutConfirmation && (
         <div
           className="fixed inset-0 z-[80] flex items-center justify-center bg-[#101828]/50 p-4"
@@ -2202,7 +2445,7 @@ export default function DashboardPage() {
             if (event.target === event.currentTarget) setShowLogoutConfirmation(false);
           }}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="logout-title" className="w-full max-w-sm rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-6 shadow-xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="logout-title" className="w-full max-w-md rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 id="logout-title" className="text-base font-semibold text-[#202939]"><Bilingual fr="Se déconnecter" en="Sign out" /></h2>

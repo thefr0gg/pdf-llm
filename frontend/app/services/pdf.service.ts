@@ -1,4 +1,4 @@
-import { apiClient } from "../lib/api";
+import { apiClient, fetchApiResponse } from "../lib/api";
 import { API_ENDPOINTS } from "../lib/constants";
 
 export interface UploadedPdf {
@@ -54,9 +54,15 @@ export interface PdfOverviewResponse {
   items: PdfOverviewItem[];
   uploads_by_user: PdfUploadsByUser[];
   total: number;
+  filtered_total: number;
   total_size_bytes: number;
   limit: number;
   offset: number;
+}
+
+export interface PdfOverviewFilters {
+  search?: string;
+  userId?: string;
 }
 
 export interface LlmExtractionData {
@@ -104,8 +110,14 @@ export class PdfService {
     return apiClient.get<UploadedPdf[]>(API_ENDPOINTS.PDFS.LIST);
   }
 
-  static async getOverview(limit: number, offset: number): Promise<PdfOverviewResponse> {
+  static async getOverview(
+    limit: number,
+    offset: number,
+    filters: PdfOverviewFilters = {},
+  ): Promise<PdfOverviewResponse> {
     const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    if (filters.search?.trim()) query.set("search", filters.search.trim());
+    if (filters.userId) query.set("user_id", filters.userId);
     return apiClient.get<PdfOverviewResponse>(`${API_ENDPOINTS.PDFS.LIST}/overview?${query}`);
   }
 
@@ -122,7 +134,7 @@ export class PdfService {
   }
 
   static async download(pdf: UploadedPdf): Promise<void> {
-    const response = await fetch(
+    const response = await fetchApiResponse(
       `${import.meta.env.VITE_API_URL || "http://localhost:8000"}${API_ENDPOINTS.PDFS.DOWNLOAD(pdf.id)}`,
       { credentials: "include" },
     );

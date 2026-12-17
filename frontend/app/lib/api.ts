@@ -1,4 +1,6 @@
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "");
+const BACKEND_UNAVAILABLE_MESSAGE =
+  "Unable to connect to the server. Check that the backend is running and try again.";
 
 export class ApiError extends Error {
   constructor(
@@ -7,6 +9,21 @@ export class ApiError extends Error {
     public data?: unknown,
   ) {
     super(message);
+    this.name = "ApiError";
+  }
+}
+
+export async function fetchApiResponse(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
+  try {
+    return await fetch(input, init);
+  } catch (cause) {
+    if (cause instanceof TypeError) {
+      throw new ApiError(BACKEND_UNAVAILABLE_MESSAGE, 0, cause);
+    }
+    throw cause;
   }
 }
 
@@ -24,7 +41,7 @@ async function request<T>(
   retry = true,
 ): Promise<T> {
   console.debug("[API] Request started", { method: options.method || "GET", path });
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await fetchApiResponse(`${API_URL}${path}`, {
     ...options,
     credentials: "include",
     headers: {
@@ -35,7 +52,7 @@ async function request<T>(
 
   console.debug("[API] Response received", { method: options.method || "GET", path, status: response.status });
   if (response.status === 401 && retry && path !== "/api/v1/auth/refresh") {
-    const refreshResponse = await fetch(`${API_URL}/api/v1/auth/refresh`, {
+    const refreshResponse = await fetchApiResponse(`${API_URL}/api/v1/auth/refresh`, {
       method: "POST",
       credentials: "include",
     });
@@ -61,7 +78,7 @@ async function uploadForm<T>(
   path: string,
   form: FormData,
 ): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await fetchApiResponse(`${API_URL}${path}`, {
     method: "POST",
     credentials: "include",
     body: form,

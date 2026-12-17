@@ -61,8 +61,8 @@ export default function LoginPage() {
         const lowerError = rawError.toLowerCase();
         if (lowerError.includes("invalid matricule") || lowerError.includes("invalid password") || lowerError.includes("matricule") && lowerError.includes("password")) {
           setServerError("Matricule ou mot de passe invalide.");
-        } else if (lowerError.includes("failed to fetch") || lowerError.includes("network")) {
-          setServerError("Impossible de joindre le serveur.");
+        } else if (lowerError.includes("failed to fetch") || lowerError.includes("network") || lowerError.includes("unable to connect to the server")) {
+          setServerError("Impossible de joindre le serveur. Vérifiez que le backend est démarré puis réessayez.");
         } else {
           setServerError(`${rawError}`);
         }

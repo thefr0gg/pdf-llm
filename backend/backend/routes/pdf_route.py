@@ -304,6 +304,8 @@ async def get_pdf_overview(
     request: Request,
     limit: int = Query(default=10, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    search: str | None = Query(default=None, max_length=255),
+    user_id: str | None = Query(default=None, max_length=320),
     db: Session = Depends(get_db),
     auth: Auth = Depends(get_auth),
 ):
@@ -330,7 +332,21 @@ async def get_pdf_overview(
         stats_query = stats_query.filter(UploadedPdf.user_id == current_user.matricule)
         counts_query = counts_query.filter(UploadedPdf.user_id == current_user.matricule)
 
+    if search and search.strip():
+        escaped_search = (
+            search.strip()
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+        )
+        pdf_query = pdf_query.filter(
+            UploadedPdf.original_name.ilike(f"%{escaped_search}%", escape="\\")
+        )
+    if user_id:
+        pdf_query = pdf_query.filter(UploadedPdf.user_id == user_id)
+
     total, total_size_bytes = stats_query.one()
+    filtered_total = pdf_query.count()
     user_counts = (
         counts_query
         .group_by(User.matricule, User.first_name, User.family_name, User.scopes)
@@ -416,6 +432,7 @@ async def get_pdf_overview(
             for matricule, first_name, family_name, scopes, upload_count in user_counts
         ],
         "total": total,
+        "filtered_total": filtered_total,
         "total_size_bytes": total_size_bytes,
         "limit": limit,
         "offset": offset,
@@ -712,10 +729,10 @@ async def list_pdf_extractions(
     auth: Auth = Depends(get_auth),
 ):
     current_user = auth.get_current_user(request)
-    record = db.query(UploadedPdf).filter(
-        UploadedPdf.id == pdf_id,
-        UploadedPdf.user_id == current_user.matricule,
-    ).first()
+    pdf_query = db.query(UploadedPdf).filter(UploadedPdf.id == pdf_id)
+    if "admin" not in current_user.scopes.split(","):
+        pdf_query = pdf_query.filter(UploadedPdf.user_id == current_user.matricule)
+    record = pdf_query.first()
     if not record:
         raise HTTPException(status_code=404, detail="PDF not found")
 
@@ -761,10 +778,10 @@ async def delete_pdf(
     auth: Auth = Depends(get_auth),
 ):
     current_user = auth.get_current_user(request)
-    record = db.query(UploadedPdf).filter(
-        UploadedPdf.id == pdf_id,
-        UploadedPdf.user_id == current_user.matricule,
-    ).first()
+    pdf_query = db.query(UploadedPdf).filter(UploadedPdf.id == pdf_id)
+    if "admin" not in current_user.scopes.split(","):
+        pdf_query = pdf_query.filter(UploadedPdf.user_id == current_user.matricule)
+    record = pdf_query.first()
     if not record:
         raise HTTPException(status_code=404, detail="PDF not found")
 
@@ -773,6 +790,9 @@ async def delete_pdf(
     except FileNotFoundError:
         pass
 
+    db.query(PdfExtraction).filter(PdfExtraction.pdf_id == pdf_id).delete(
+        synchronize_session=False
+    )
     db.delete(record)
     db.commit()
     with _extraction_progress_lock:

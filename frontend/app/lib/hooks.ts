@@ -5,6 +5,7 @@ export function useAuthRequired() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isChecking, setIsChecking] = useState(true);
   const [user, setUser] = useState<User | null>(null);
+  const [authError, setAuthError] = useState<unknown>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -13,13 +14,17 @@ export function useAuthRequired() {
       setUser(currentUser);
       setIsAuthenticated(currentUser !== null);
       setIsChecking(false);
+    }).catch((cause: unknown) => {
+      if (cancelled) return;
+      setAuthError(cause);
+      setIsChecking(false);
     });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  return { isAuthenticated, isChecking, user };
+  return { isAuthenticated, isChecking, user, authError };
 }
 
 export function useForm<T extends object>(

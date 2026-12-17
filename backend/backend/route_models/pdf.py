@@ -113,6 +113,7 @@ class PdfOverviewResponse(BaseModel):
     items: list[PdfOverviewItem]
     uploads_by_user: list[PdfUploadsByUser]
     total: int
+    filtered_total: int
     total_size_bytes: int
     limit: int
     offset: int

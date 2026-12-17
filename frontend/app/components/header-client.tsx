@@ -8,18 +8,23 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { isAuthenticated as checkAuthenticated } from "~/lib/auth";
+import { formatError } from "~/lib/utils";
 import { AuthService } from "~/services/auth.service";
 import { Button } from "./common";
+import { Toast } from "./toast";
 import { Bilingual } from "~/lib/i18n";
 
 export function HeaderClient() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
     let cancelled = false;
     checkAuthenticated().then((result) => {
       if (!cancelled) setIsAuthenticated(result);
+    }).catch((cause: unknown) => {
+      if (!cancelled) setAuthError(formatError(cause));
     });
     return () => {
       cancelled = true;
@@ -27,9 +32,13 @@ export function HeaderClient() {
   }, []);
 
   const handleLogout = async () => {
-    await AuthService.logout().catch(() => {});
-    setIsAuthenticated(false);
-    navigate("/login");
+    try {
+      await AuthService.logout();
+      setIsAuthenticated(false);
+      navigate("/login");
+    } catch (cause) {
+      setAuthError(formatError(cause));
+    }
   };
 
   return (
@@ -61,6 +70,14 @@ export function HeaderClient() {
             <Bilingual fr="S'inscrire" en="Register" />
           </Link>
         </>
+      )}
+      {authError && (
+        <Toast
+          message={authError}
+          type="error"
+          visible
+          onClose={() => setAuthError(null)}
+        />
       )}
     </div>
   );

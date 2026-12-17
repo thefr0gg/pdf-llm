@@ -163,10 +163,7 @@ export function UsersPanel({
               <Input label={<Bilingual fr="Mot de passe" en="Password" />} type="password" value={createData.password} onChange={(event) => onCreateDataChange({ ...createData, password: event.target.value })} required />
               <Input label={<Bilingual fr="Confirmer le mot de passe" en="Confirm password" />} type="password" value={createData.confirmPassword} onChange={(event) => onCreateDataChange({ ...createData, confirmPassword: event.target.value })} required />
               <label className="flex items-center gap-2 text-sm text-[#344054]">
-                <input type="checkbox" checked={createData.is_active} onChange={(event) => onCreateDataChange({ ...createData, is_active: event.target.checked })} /> <Bilingual fr="Actif" en="Active" />
-              </label>
-              <label className="flex items-center gap-2 text-sm text-[#344054]">
-                <input type="checkbox" checked={createData.is_admin} onChange={(event) => onCreateDataChange({ ...createData, is_admin: event.target.checked })} /> <Bilingual fr="Administrateur" en="Administrator" />
+                <input type="checkbox" className="h-4 w-4 accent-[#817a79] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b1a7a6] focus-visible:ring-offset-2" checked={createData.is_admin} onChange={(event) => onCreateDataChange({ ...createData, is_admin: event.target.checked })} /> <Bilingual fr="Administrateur" en="Administrator" />
               </label>
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="secondary" onClick={() => onShowCreate(false)}><Bilingual fr="Annuler" en="Cancel" /></Button>

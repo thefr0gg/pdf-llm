@@ -96,7 +96,7 @@ PDFs: ``/api/v1/pdfs``
 
 All PDF endpoints require a signed-in user. Standard users see only their own
 PDF records. Administrators can use the overview endpoint to view all users'
-uploads.
+uploads and can inspect extraction history for any PDF.
 
 .. list-table::
    :header-rows: 1
@@ -121,13 +121,16 @@ uploads.
      - —
      - Lists the current user's uploaded PDFs.
    * - ``GET /overview``
-     - Query: ``limit`` (1–100, default 10), ``offset`` (default 0)
-     - Returns a paginated upload overview, total PDF count and storage, and
-       per-user upload counts. Administrators see all users; standard users
-       see only their own uploads. Each row includes uploader identity and
-       admin status, plus metrics from the latest extraction: OCR duration and
-       average PaddleOCR recognition confidence (the mean of available
-       ``rec_scores``), process CPU time, and peak RSS memory.
+     - Query: ``limit`` (1–100, default 10), ``offset`` (default 0), optional
+       ``search`` and ``user_id``
+     - Returns a paginated upload overview, total PDF count and storage,
+       matching-result count, and per-user upload counts. Administrators see
+       all users; standard users see only their own uploads. Each row includes
+       uploader identity and admin status, plus metrics from the latest
+       extraction: OCR duration and average PaddleOCR recognition confidence
+       (the mean of available ``rec_scores``), process CPU time, and peak RSS
+       memory. Search matches PDF filenames; ``user_id`` filters by uploader
+       matricule.
    * - ``POST /{pdf_id}/extract``
      - —
      - OCRs the PDF, calls the configured LLM, and saves a successful run.
@@ -137,13 +140,15 @@ uploads.
        extraction in progress.
    * - ``GET /{pdf_id}/extractions``
      - —
-     - Lists successful extraction-history entries, newest first.
+     - Lists successful extraction-history entries, newest first. The PDF owner
+       or an administrator may access these results.
    * - ``GET /{pdf_id}``
      - —
      - Downloads the original PDF.
    * - ``DELETE /{pdf_id}``
      - —
-     - Deletes the original PDF and its extraction history.
+     - Deletes the original PDF and its extraction history. Users may delete
+       their own PDFs; administrators may delete any user's PDF.
 
 An upload must have a ``.pdf`` filename, start with the PDF signature, and not
 exceed ``PDF_MAX_BYTES`` (25 MiB by default). Duplicate detection is based on
