@@ -314,8 +314,15 @@ class PdfHistoryTests(unittest.TestCase):
                 ),
             ) as llm_mock,
         ):
-            for _ in range(2):
-                result = self.client.post(f"/api/v1/pdfs/{pdf_id}/extract")
+            for custom_prompt in (None, "Only extract the invoice total."):
+                extract_url = f"/api/v1/pdfs/{pdf_id}/extract"
+                if custom_prompt:
+                    result = self.client.post(
+                        extract_url,
+                        json={"custom_prompt": custom_prompt},
+                    )
+                else:
+                    result = self.client.post(extract_url)
                 self.assertEqual(result.status_code, 200, result.text)
                 self.assertEqual(
                     result.json()["extracted_text"],
@@ -354,6 +361,16 @@ class PdfHistoryTests(unittest.TestCase):
                 )
 
             self.assertEqual(ocr_mock.call_args_list[0].args[1], [0, 1])
+            self.assertEqual(
+                llm_mock.call_args_list[0].kwargs["messages"][1]["content"],
+                "scanned page one\n\nscanned page two",
+            )
+            custom_extraction_prompt = llm_mock.call_args_list[1].kwargs["messages"][1]["content"]
+            self.assertIn(
+                "Additional extraction instructions for this PDF:\nOnly extract the invoice total.",
+                custom_extraction_prompt,
+            )
+            self.assertIn("scanned page one\n\nscanned page two", custom_extraction_prompt)
             self.assertEqual(
                 llm_mock.call_args.kwargs["chat_template_kwargs"],
                 {"enable_thinking": False},

@@ -137,8 +137,11 @@ export class PdfService {
     URL.revokeObjectURL(url);
   }
 
-  static async extract(id: string): Promise<PdfExtractionResponse> {
-    return apiClient.post<PdfExtractionResponse>(`${API_ENDPOINTS.PDFS.DOWNLOAD(id)}/extract`);
+  static async extract(id: string, customPrompt?: string): Promise<PdfExtractionResponse> {
+    return apiClient.post<PdfExtractionResponse>(
+      `${API_ENDPOINTS.PDFS.DOWNLOAD(id)}/extract`,
+      customPrompt ? { custom_prompt: customPrompt } : undefined,
+    );
   }
 
   static async getExtractionProgress(id: string): Promise<PdfExtractionProgress> {

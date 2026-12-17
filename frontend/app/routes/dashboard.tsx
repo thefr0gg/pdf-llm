@@ -510,6 +510,9 @@ export default function DashboardPage() {
   const [editingAccount, setEditingAccount] = useState<EditingAccount | null>(null);
   const [documents, setDocuments] = useState<UploadedPdf[]>([]);
   const [sessionPdfIds, setSessionPdfIds] = useState<Set<string>>(() => new Set());
+  const [customPromptsByPdfId, setCustomPromptsByPdfId] = useState<Record<string, string>>({});
+  const [uploadPromptPdfs, setUploadPromptPdfs] = useState<UploadedPdf[] | null>(null);
+  const [uploadPromptDraft, setUploadPromptDraft] = useState("");
   const [isLoadingDocuments, setIsLoadingDocuments] = useState(false);
   const [maxPdfFilesPerUpload, setMaxPdfFilesPerUpload] = useState(10);
   const [isUploadLimitLoaded, setIsUploadLimitLoaded] = useState(false);
@@ -756,6 +759,9 @@ export default function DashboardPage() {
     try {
       const { results } = await PdfService.uploadMany(files);
       const successfulUploads = results.filter((result) => result.pdf !== null);
+      const successfulPdfs = successfulUploads.flatMap((result) =>
+        result.pdf ? [result.pdf] : [],
+      );
       const failedUploads = results.filter((result) => result.error !== null);
       setSessionPdfIds((current) => {
         const updated = new Set(current);
@@ -764,10 +770,12 @@ export default function DashboardPage() {
         });
         return updated;
       });
-      setDocuments(await PdfService.list());
       if (successfulUploads.length > 0) {
         setMessage(`${successfulUploads.length} PDF sur ${files.length} téléversés ou déjà présents dans l’historique.`);
+        setUploadPromptPdfs(successfulPdfs);
+        setUploadPromptDraft("");
       }
+      setDocuments(await PdfService.list());
       if (failedUploads.length > 0) {
         setError(failedUploads.map((result) => `${result.filename}: ${result.error}`).join("; "));
       }
@@ -776,6 +784,22 @@ export default function DashboardPage() {
     } finally {
       setIsUploading(false);
     }
+  };
+
+  const finishUploadPrompt = (usePrompt: boolean) => {
+    if (uploadPromptPdfs) {
+      const prompt = usePrompt ? uploadPromptDraft.trim() : "";
+      setCustomPromptsByPdfId((current) => {
+        const updated = { ...current };
+        for (const pdf of uploadPromptPdfs) {
+          if (prompt) updated[pdf.id] = prompt;
+          else delete updated[pdf.id];
+        }
+        return updated;
+      });
+    }
+    setUploadPromptPdfs(null);
+    setUploadPromptDraft("");
   };
 
   const extractPdf = async (pdf: UploadedPdf): Promise<string | null> => {
@@ -810,7 +834,7 @@ export default function DashboardPage() {
     };
     const progressPolling = pollProgress();
     try {
-      const result = await PdfService.extract(pdf.id);
+      const result = await PdfService.extract(pdf.id, customPromptsByPdfId[pdf.id]);
       console.info("[PDF] Extraction completed", { pdfId: pdf.id, pages: result.page_count });
       setPdfExtractionHistory((current) => {
         const previous = current[pdf.id] ?? [];
@@ -893,6 +917,11 @@ export default function DashboardPage() {
       setSessionPdfIds((current) => {
         const updated = new Set(current);
         updated.delete(id);
+        return updated;
+      });
+      setCustomPromptsByPdfId((current) => {
+        const updated = { ...current };
+        delete updated[id];
         return updated;
       });
       if (selectedResultPdfId === id) setSelectedResultPdfId(null);
@@ -2046,6 +2075,75 @@ export default function DashboardPage() {
           )}
         </div>
       </main>
+
+      {uploadPromptPdfs && (
+        <div
+          className="fixed inset-0 z-[85] flex items-center justify-center bg-[#101828]/50 p-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) finishUploadPrompt(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pdf-extraction-prompt-title"
+            className="w-full max-w-xl rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-6 shadow-xl"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="pdf-extraction-prompt-title" className="text-base font-semibold text-[#202939]">
+                  <Bilingual fr="Que souhaitez-vous extraire ?" en="What would you like to extract?" />
+                </h2>
+                <p className="mt-2 text-sm text-[#667085]">
+                  {uploadPromptPdfs.length === 1 ? (
+                    <Bilingual
+                      fr={`Cette instruction facultative sera utilisée lors de l’extraction de ${uploadPromptPdfs[0].original_name}.`}
+                      en={`This optional instruction will be used when extracting ${uploadPromptPdfs[0].original_name}.`}
+                    />
+                  ) : (
+                    <Bilingual
+                      fr={`Cette instruction facultative s’appliquera aux ${uploadPromptPdfs.length} PDF téléversés ensemble.`}
+                      en={`This optional instruction will apply to all ${uploadPromptPdfs.length} PDFs uploaded together.`}
+                    />
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close extraction prompt"
+                title="Close"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#f7f8fa]"
+                onClick={() => finishUploadPrompt(false)}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <label htmlFor="pdf-extraction-prompt" className="mt-5 block text-sm font-medium text-[#344054]">
+              <Bilingual fr="Instruction pour l’extraction (facultatif)" en="Extraction instruction (optional)" />
+            </label>
+            <textarea
+              id="pdf-extraction-prompt"
+              autoFocus
+              maxLength={2000}
+              rows={5}
+              value={uploadPromptDraft}
+              onChange={(event) => setUploadPromptDraft(event.target.value)}
+              placeholder="Ex. Extraire le numéro, la date, le fournisseur et le montant total de la facture."
+              className="mt-2 w-full rounded-lg border border-[#bfc0c1] bg-[#f5f3f4] px-3 py-2 text-sm text-[#161a1d] transition-all duration-200 hover:border-[#a7aaac] focus:border-[#b1a7a6] focus:outline-none focus:ring-2 focus:ring-[#b1a7a6]/30"
+            />
+            <p className="mt-1 text-right text-xs text-[#667085]">{uploadPromptDraft.length} / 2000</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => finishUploadPrompt(false)}>
+                <Bilingual fr="Ignorer" en="Skip" />
+              </Button>
+              <Button type="button" onClick={() => finishUploadPrompt(true)}>
+                <Bilingual fr="Utiliser cette instruction" en="Use this instruction" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {isModelUploadDialogOpen && (
         <div

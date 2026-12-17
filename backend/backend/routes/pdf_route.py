@@ -5,7 +5,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile, File, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response, UploadFile, File, status
 from fastapi.responses import FileResponse
 from pydantic import ValidationError
 from sqlalchemy import func
@@ -20,6 +20,7 @@ from backend.database.tables import PdfExtraction, UploadedPdf, User
 from backend.route_models.pdf import (
     PdfBatchUploadItem,
     PdfBatchUploadResponse,
+    PdfExtractionRequest,
     PdfExtractionProgressResponse,
     PdfExtractionResponse,
     PdfOverviewResponse,
@@ -425,6 +426,7 @@ async def get_pdf_overview(
 async def extract_pdf_data(
     pdf_id: str,
     request: Request,
+    payload: PdfExtractionRequest | None = Body(default=None),
     db: Session = Depends(get_db),
     auth: Auth = Depends(get_auth),
 ):
@@ -544,6 +546,12 @@ async def extract_pdf_data(
 
     bounded_text = extracted_text[:16000]
     extraction_prompt = config["extraction_prompt"].replace("{text}", bounded_text)
+    custom_prompt = payload.custom_prompt.strip() if payload and payload.custom_prompt else ""
+    if custom_prompt:
+        extraction_prompt = (
+            f"Additional extraction instructions for this PDF:\n{custom_prompt}\n\n"
+            f"{extraction_prompt}"
+        )
     llm_started = time.perf_counter()
     _set_extraction_progress(
         pdf_id,

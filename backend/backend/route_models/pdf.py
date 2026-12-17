@@ -1,7 +1,11 @@
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+
+class PdfExtractionRequest(BaseModel):
+    custom_prompt: str | None = Field(default=None, max_length=2000)
 
 
 class PdfOcrPageData(BaseModel):
