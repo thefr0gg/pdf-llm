@@ -24,7 +24,6 @@ cwd = "frontend"
 depends_on = ["backend"]
 ready_port = 5173
 autorestart = true
-watch = ["app/**/*.ts", "app/**/*.tsx", "app/**/*.css"]
 
 [[process]]
 name = "docs"
