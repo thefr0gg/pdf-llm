@@ -27,6 +27,55 @@ class OcrPageResult(TypedDict):
     predictions: list[dict[str, Any]]
 
 
+def _clear_pdx_initialization_state() -> None:
+    """Remove stale PDX initialization state left by a previous (possibly failed) import.
+
+    PaddleX's ``repo_manager.initialize()`` persists an "initialized" marker in
+    ``PADDLEX_HOME`` (default ``/root/.paddlex``). If an earlier paddleocr import
+    partially ran and then failed (for example because ``libGL.so.1`` was missing),
+    that marker is left on disk in the shared ``paddleocr_cache`` volume. A
+    subsequent import sees the marker and refuses to reinitialize with:
+
+        RuntimeError: PDX has already been initialized. Reinitialization is not supported.
+
+    Clearing the marker lets the import proceed normally. Model weights stored in
+    the same directory are left untouched.
+    """
+    import glob
+    import shutil
+
+    pdx_home = os.environ.get("PADDLEX_HOME", "/root/.paddlex")
+    if not os.path.isdir(pdx_home):
+        return
+
+    marker_names = (
+        ".pdx_initialized",
+        "pdx_initialized",
+        ".initialized",
+        "initialized",
+        "paddlex.lock",
+        "repo_manager.lock",
+    )
+    for name in marker_names:
+        path = os.path.join(pdx_home, name)
+        if os.path.exists(path):
+            logger.warning("Removing stale PDX initialization marker: %s", path)
+            try:
+                if os.path.isdir(path):
+                    shutil.rmtree(path, ignore_errors=True)
+                else:
+                    os.remove(path)
+            except OSError:
+                logger.debug("Failed to remove PDX marker: %s", path)
+
+    for path in glob.glob(os.path.join(pdx_home, "**", "*.lock"), recursive=True):
+        logger.warning("Removing stale PDX lock file: %s", path)
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
 def _get_ocr_pipeline(language: str) -> Any:
     global _ocr_pipeline, _ocr_language
 
@@ -39,6 +88,20 @@ def _get_ocr_pipeline(language: str) -> Any:
                 raise RuntimeError(
                     "PaddleOCR is unavailable; install the OCR dependencies"
                 ) from exc
+            except RuntimeError as exc:
+                if "already been initialized" not in str(exc):
+                    raise
+                # PDX was already initialized, typically because a previous import
+                # partially ran and left state in the shared cache volume. Clear it
+                # and retry the import.
+                logger.warning(
+                    "PaddleOCR import failed: PDX already initialized. Clearing "
+                    "stale state and retrying language=%s: %s",
+                    language,
+                    exc,
+                )
+                _clear_pdx_initialization_state()
+                from paddleocr import PaddleOCR
 
             logger.info("PaddleOCR initialization started: language=%s", language)
             initialized = time.perf_counter()

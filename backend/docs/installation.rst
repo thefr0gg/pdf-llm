@@ -67,6 +67,15 @@ Run these commands from the repository root in PowerShell.
       docker compose config --quiet
       docker compose up --build -d
 
+   The backend ``Dockerfile`` installs the OpenGL system libraries
+   (``libgl1``, ``libglib2.0-0``) that PaddleOCR's OpenCV dependency needs at
+   runtime. If you already built an older image, force a rebuild so the new
+   libraries are included:
+
+   .. code-block:: powershell
+
+      docker compose build --no-cache backend
+
 The default published ports are:
 
 * Frontend: ``http://localhost:3000``

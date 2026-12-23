@@ -69,8 +69,8 @@ async def lifespan(api: FastAPI):
                 )
                 session.add(admin)
                 logger.info(
-                    "Created bootstrap administrator",
-                    matricule=settings.bootstrap_admin_matricule,
+                    "Created bootstrap administrator: matricule=%s",
+                    settings.bootstrap_admin_matricule,
                 )
             else:
                 scopes = set(filter(None, admin.scopes.split(',')))

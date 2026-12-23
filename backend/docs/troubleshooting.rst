@@ -63,6 +63,29 @@ OCR fails or finds no text
   returned no usable text. Check scan quality, rotation, contrast, and language.
 * ``422`` while reading the PDF means the file could not be parsed. Re-upload a
   valid, unencrypted PDF.
+* If the backend logs show ``ImportError: libGL.so.1: cannot open shared object
+  file`` (or ``RuntimeError: PaddleOCR is unavailable; install the OCR
+  dependencies``), the Docker image is missing OpenGL system libraries that
+  PaddleOCR's OpenCV dependency requires. The backend ``Dockerfile`` now
+  installs ``libgl1`` and ``libglib2.0-0`` in the runtime stage — rebuild the
+  backend image with ``docker compose build --no-cache backend`` and restart
+  the stack.
+
+* If the backend logs show ``RuntimeError: PDX has already been initialized.
+  Reinitialization is not supported.`` during OCR, a previous PaddleOCR/paddlex
+  import partially ran and left an initialization marker in the shared
+  ``paddleocr_cache`` volume (mounted at ``/root/.paddlex``). The backend now
+  clears stale PDX state automatically on the next OCR call. If the error
+  persists, remove the volume so the marker is wiped:
+
+  .. code-block:: powershell
+
+     docker compose down -v
+     docker compose up --build -d
+
+  Note that ``-v`` deletes the OCR model cache, so models will be re-downloaded
+  on the next OCR request (or re-run ``python scripts/download_ocr_models.py``
+  to warm them again).
 
 Upload or model-file errors
 ---------------------------

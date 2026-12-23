@@ -28,6 +28,13 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
+# PaddleOCR -> paddlex -> opencv-python (cv2) needs libGL at runtime.
+# python:3.12-slim does not ship libGL.so.1, so install it here.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libgl1 \
+        libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
 ENV PYTHONUNBUFFERED=1 \
     PATH="/app/.venv/bin:$PATH"
 
