@@ -123,6 +123,7 @@ ipython_config.py
 # Local model weights and generated runtime data
 /models/
 /data/
+/backend/data/
 
 # pipenv
 #   According to pypa/pipenv#598, it is recommended to include Pipfile.lock in version control.
@@ -206,3 +207,5 @@ cython_debug/
 _build/
 
 archive/
+
+.vscode

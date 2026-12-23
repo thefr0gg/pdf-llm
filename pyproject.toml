@@ -2,7 +2,7 @@
 name = "pdf-llm"
 version = "0.1.0"
 description = ""
-authors = [{name = "thefr0gg", email = "frogg@gmail.com"}]
+authors = [{name = "thefr0gg", email = "thelonelyfrogg@gmail.com"}]
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
 dependencies = [

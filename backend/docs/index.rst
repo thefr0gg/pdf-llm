@@ -1,14 +1,12 @@
 PDF LLM Backend
 ===============
 
-This documentation is for developers and operators running the PDF LLM backend.
-It covers installation, configuration, API usage, the PDF extraction pipeline,
-and what the system can and cannot reliably do.
+This guide covers running and using PDF LLM, including the web interface,
+backend configuration, API, PDF extraction pipeline, and operational limits.
 
-The backend is a FastAPI application backed by PostgreSQL. PDF extraction uses
-PaddleOCR followed by a chat-completion request to the configured LLM endpoint.
-The Docker Compose deployment includes PostgreSQL, the backend, the frontend,
-and a llama.cpp server.
+PDF LLM combines a React web interface, a FastAPI backend, PostgreSQL, PaddleOCR,
+and a configurable LLM endpoint. The recommended Docker Compose deployment also
+includes a llama.cpp server.
 
 .. important::
 
@@ -16,12 +14,13 @@ and a llama.cpp server.
    other machines, set a private JWT secret, change all sample passwords, use
    HTTPS, and restrict network access to the inference endpoints.
 
-Start with :doc:`installation` for a new environment, then see
-:doc:`usage` and :doc:`api` for operating the application.
+Start with :doc:`installation` to run the application, then follow
+:doc:`usage` for the web interface or API. The remaining chapters cover
+configuration, processing behavior, and troubleshooting.
 
 .. toctree::
    :maxdepth: 2
-   :caption: Backend guide
+   :caption: Project guide
 
    installation
    configuration

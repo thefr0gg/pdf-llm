@@ -6,9 +6,9 @@
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
-project = "PDF LLM Backend"
+project = "PDF LLM"
 copyright = "2026, thefr0gg"
-author = "PDF LLM maintainers"
+author = "thefr0gg"
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration

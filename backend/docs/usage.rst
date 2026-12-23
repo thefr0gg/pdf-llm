@@ -8,6 +8,30 @@ Examples below use ``http://localhost:8000``. The running service also exposes
 Swagger UI at ``http://localhost:8000/docs`` and OpenAPI JSON at
 ``http://localhost:8000/openapi.json``.
 
+Using the web interface
+-----------------------
+
+Open the frontend at ``http://localhost:3000`` in the Docker Compose
+deployment, or ``http://localhost:5173`` when running the frontend separately.
+Sign in with an account created by an administrator or through public
+registration.
+
+The **Documents** page is the main PDF workflow: upload one or more PDFs,
+review per-file upload results, and use **Extract all** to process the files
+uploaded during the current page session. Open a PDF's history to inspect
+previous successful extractions, download the original, or delete it and its
+history. Batch size is controlled by the administrator's Model settings.
+
+The **Overview** page summarizes uploads and extraction activity. Regular users
+see their own PDFs; administrators can search and filter uploads across users,
+inspect the latest extraction metrics, and review a PDF's extraction history.
+Administrators also have **Users** for account administration and **Model** for
+LLM/OCR settings and GGUF uploads. Uploading a GGUF file does not activate it;
+see :doc:`configuration` and :doc:`api` for model routing and activation.
+
+In **Settings**, users can change the appearance, update their password, and
+review or revoke active sessions. Changing a password signs out all sessions.
+
 Authentication
 --------------
 
