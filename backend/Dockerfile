@@ -4,6 +4,10 @@ FROM python:3.12-slim AS builder
 
 RUN pip install --no-cache-dir poetry==2.2.1
 
+# ccache speeds up recompilation of C/C++ extensions (e.g. paddlepaddle, torch, psycopg2).
+RUN apt-get update && apt-get install -y --no-install-recommends ccache \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 COPY pyproject.toml poetry.lock* /app/
@@ -11,16 +15,19 @@ COPY pyproject.toml poetry.lock* /app/
 # Keep the large PaddlePaddle wheel in a dedicated cacheable layer.
 RUN poetry config virtualenvs.in-project true
 RUN --mount=type=cache,target=/root/.cache/pip \
+    --mount=type=cache,target=/root/.ccache \
     poetry run python -m pip install --timeout 300 --retries 5 paddlepaddle==3.2.0 \
        -i https://www.paddlepaddle.org.cn/packages/stable/cpu/
 
 # Increase pip's network timeout for slow or unreliable mirrors.
 ENV PIP_TIMEOUT=300 \
-    POETRY_REQUESTS_TIMEOUT=300
+    POETRY_REQUESTS_TIMEOUT=300 \
+    CCACHE_DIR=/root/.ccache
 RUN poetry config virtualenvs.in-project true
 
 RUN --mount=type=cache,target=/root/.cache/pip \
     --mount=type=cache,target=/root/.cache/pypoetry \
+    --mount=type=cache,target=/root/.ccache \
     poetry config virtualenvs.in-project true \
     && poetry install --only main --no-root --no-interaction --no-ansi
 
