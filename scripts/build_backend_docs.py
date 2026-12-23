@@ -35,7 +35,7 @@ docs_path = script_dir.parent / "backend/docs"
 def install_libs_packages() -> None:
     """Installs the sphinx-build package"""
     command_process = subprocess.run(
-        "pip install sphinx-autobuild sphinx-book-theme",
+        "pip install sphinx-autobuild sphinx-rtd-theme",
         shell=True,
         stderr=subprocess.PIPE,
         stdout=subprocess.PIPE,

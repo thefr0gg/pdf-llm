@@ -47,6 +47,9 @@ npm install --prefix frontend
 docker compose up --build
 ```
 
+`poetry install` includes the `dev` group for documentation and helper scripts.
+The backend Docker image installs only production dependencies.
+
 The app will be available at:
 
 - Frontend: http://localhost:3000

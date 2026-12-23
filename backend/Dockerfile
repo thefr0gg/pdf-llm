@@ -14,14 +14,15 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     poetry run python -m pip install --timeout 300 --retries 5 paddlepaddle==3.2.0 \
        -i https://www.paddlepaddle.org.cn/packages/stable/cpu/
 
-# Increase installer/network timeouts for slow or unreliable mirrors.
-ENV PIP_TIMEOUT=300
-RUN poetry config virtualenvs.in-project true \
-    && poetry config installer.timeout 300
+# Increase pip's network timeout for slow or unreliable mirrors.
+ENV PIP_TIMEOUT=300 \
+    POETRY_REQUESTS_TIMEOUT=300
+RUN poetry config virtualenvs.in-project true
 
 RUN --mount=type=cache,target=/root/.cache/pip \
+    --mount=type=cache,target=/root/.cache/pypoetry \
     poetry config virtualenvs.in-project true \
-    && poetry install --no-root --no-interaction --no-ansi
+    && poetry install --only main --no-root --no-interaction --no-ansi
 
 FROM python:3.12-slim
 

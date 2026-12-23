@@ -8,17 +8,11 @@ requires-python = ">=3.12,<3.14"
 dependencies = [
     "fastapi>=0.128.0,<0.129.0",
     "uvicorn>=0.40.0,<0.41.0",
-    "sphinx-autobuild>=2025.8.25,<2026.0.0",
-    "rich>=14.2.0,<15.0.0",
-    "typer>=0.21.1,<0.22.0",
     "sqlalchemy>=2.0.45,<3.0.0",
     "sqlalchemy-utils>=0.41.2,<0.42.0",
     "psycopg2-binary>=2.9.11,<3.0.0",
     "orjson>=3.11.5,<4.0.0",
-    "sphinx>=9.1.0,<10.0.0",
-    "sphinx-rtd-theme>=3.0.2,<4.0.0",
     "loguru>=0.7.3,<0.8.0",
-    "python-json-logger>=4.0.0,<5.0.0",
     "passlib[bcrypt]>=1.7.4,<2.0.0",
     "bcrypt==4.0.1",
     "python-jose>=3.5.0,<4.0.0",
@@ -28,7 +22,6 @@ dependencies = [
     "cachetools>=5.3.2,<6.0.0",
     "python-multipart>=0.0.20,<0.0.21",
     "alembic>=1.17.2,<2.0.0",
-    "huggingface-hub>=1.0.0",
     "transformers>=4.57.0",
     "accelerate>=1.12.0",
     "torch>=2.6.0",
@@ -40,6 +33,14 @@ dependencies = [
     "pypdfium2>=5.15.2,<6.0.0",
     "pillow>=10",
 ]
+
+[tool.poetry.group.dev.dependencies]
+rich = ">=14.2.0,<15.0.0"
+typer = ">=0.21.1,<0.22.0"
+sphinx-autobuild = ">=2025.8.25,<2026.0.0"
+sphinx = ">=9.1.0,<10.0.0"
+sphinx-rtd-theme = ">=3.0.2,<4.0.0"
+huggingface-hub = ">=1.0.0"
 
 [tool.poetry]
 package-mode = false
