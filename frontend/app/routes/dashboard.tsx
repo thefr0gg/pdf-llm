@@ -11,10 +11,11 @@ import { ApiError } from "~/lib/api";
 import { AuthService, type Session } from "~/services/auth.service";
 import { PdfService, type LlmExtractionData, type PdfExtractionProgress, type PdfExtractionResponse, type PdfOverviewItem, type PdfOverviewResponse, type UploadedPdf } from "~/services/pdf.service";
 import { UserService, type CreateUserRequest, type HfTokenResponse, type LLMConfig, type UploadedModelFile, type UserListResponse } from "~/services/user.service";
-import { SettingsPanel, type Appearance, type SettingsTab } from "~/components/dashboard/settings-panel";
+import { SettingsPanel, type SettingsTab } from "~/components/dashboard/settings-panel";
 import { UsersPanel, type EditingAccount } from "~/components/dashboard/users-panel";
 import { Toast } from "~/components/toast";
 import { Bilingual } from "~/lib/i18n";
+import { useAppearance } from "~/lib/theme";
 
 export function meta({}: Route.MetaArgs) {
   return [
@@ -63,7 +64,7 @@ function formatCount(value: number | null): string {
 
 function AdminBadge() {
   return (
-    <span className="inline-flex items-center rounded-full border border-[#817a79] bg-[#f5f3f4] px-2 py-0.5 text-xs font-medium text-[#161a1d]">
+    <span className="inline-flex items-center rounded-full border border-brand-strong bg-surface-raised px-2 py-0.5 text-xs font-medium text-ink">
       Admin
     </span>
   );
@@ -74,7 +75,7 @@ function BackButton({ onClick, children }: { onClick: () => void; children: Reac
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-2 text-sm font-medium text-[#344054] hover:text-[#161a1d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b1a7a6]"
+      className="inline-flex items-center gap-2 text-sm font-medium text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
     >
       <ArrowLeft className="h-4 w-4" aria-hidden="true" />
       {children}
@@ -86,50 +87,50 @@ function OverviewPdfDetails({ pdf }: { pdf: PdfOverviewItem }) {
   return (
     <Card className="rounded-lg shadow-none">
       <h2 className="text-base font-semibold"><Bilingual fr="Détails du PDF" en="PDF details" /></h2>
-      <dl className="mt-4 grid gap-3 border-t border-[#edf0f3] pt-4 sm:grid-cols-2 lg:grid-cols-3">
+      <dl className="mt-4 grid gap-3 border-t border-line-soft pt-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="min-w-0">
-          <dt className="text-xs text-[#667085]"><Bilingual fr="Nom du document" en="Document name" /></dt>
-          <dd className="mt-1 break-words text-sm font-medium text-[#344054]">{pdf.original_name}</dd>
+          <dt className="text-xs text-ink-muted"><Bilingual fr="Nom du document" en="Document name" /></dt>
+          <dd className="mt-1 break-words text-sm font-medium text-ink-secondary">{pdf.original_name}</dd>
         </div>
         <div>
-          <dt className="text-xs text-[#667085]"><Bilingual fr="Téléversé par" en="Uploaded by" /></dt>
-          <dd className="mt-1 text-sm font-medium text-[#344054]">
+          <dt className="text-xs text-ink-muted"><Bilingual fr="Téléversé par" en="Uploaded by" /></dt>
+          <dd className="mt-1 text-sm font-medium text-ink-secondary">
             {pdf.uploader_is_admin ? <AdminBadge /> : pdf.uploader_name}
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-[#667085]"><Bilingual fr="Date de téléversement" en="Upload date" /></dt>
-          <dd className="mt-1 text-sm font-medium text-[#344054]">
+          <dt className="text-xs text-ink-muted"><Bilingual fr="Date de téléversement" en="Upload date" /></dt>
+          <dd className="mt-1 text-sm font-medium text-ink-secondary">
             {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-[#667085]"><Bilingual fr="Taille du PDF" en="PDF size" /></dt>
-          <dd className="mt-1 text-sm font-medium text-[#344054]">{formatFileSize(pdf.size_bytes)}</dd>
+          <dt className="text-xs text-ink-muted"><Bilingual fr="Taille du PDF" en="PDF size" /></dt>
+          <dd className="mt-1 text-sm font-medium text-ink-secondary">{formatFileSize(pdf.size_bytes)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-[#667085]"><Bilingual fr="Durée OCR" en="OCR time" /></dt>
-          <dd className="mt-1 text-sm font-medium text-[#344054]">{formatDuration(pdf.ocr_duration_ms)}</dd>
+          <dt className="text-xs text-ink-muted"><Bilingual fr="Durée OCR" en="OCR time" /></dt>
+          <dd className="mt-1 text-sm font-medium text-ink-secondary">{formatDuration(pdf.ocr_duration_ms)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-[#667085]"><Bilingual fr="Temps CPU OCR" en="OCR CPU time" /></dt>
-          <dd className="mt-1 text-sm font-medium text-[#344054]">{formatDuration(pdf.ocr_process_cpu_time_ms)}</dd>
+          <dt className="text-xs text-ink-muted"><Bilingual fr="Temps CPU OCR" en="OCR CPU time" /></dt>
+          <dd className="mt-1 text-sm font-medium text-ink-secondary">{formatDuration(pdf.ocr_process_cpu_time_ms)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-[#667085]"><Bilingual fr="Mémoire maximale du processus" en="Peak process memory" /></dt>
-          <dd className="mt-1 text-sm font-medium text-[#344054]">{formatFileSize(pdf.ocr_process_peak_rss_bytes)}</dd>
+          <dt className="text-xs text-ink-muted"><Bilingual fr="Mémoire maximale du processus" en="Peak process memory" /></dt>
+          <dd className="mt-1 text-sm font-medium text-ink-secondary">{formatFileSize(pdf.ocr_process_peak_rss_bytes)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-[#667085]"><Bilingual fr="Augmentation de mémoire" en="Memory increase" /></dt>
-          <dd className="mt-1 text-sm font-medium text-[#344054]">{formatFileSize(pdf.ocr_process_peak_rss_delta_bytes)}</dd>
+          <dt className="text-xs text-ink-muted"><Bilingual fr="Augmentation de mémoire" en="Memory increase" /></dt>
+          <dd className="mt-1 text-sm font-medium text-ink-secondary">{formatFileSize(pdf.ocr_process_peak_rss_delta_bytes)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-[#667085]"><Bilingual fr="Confiance OCR moyenne" en="Average OCR confidence" /></dt>
-          <dd className="mt-1 text-sm font-medium text-[#344054]">{formatConfidence(pdf.average_ocr_confidence)}</dd>
+          <dt className="text-xs text-ink-muted"><Bilingual fr="Confiance OCR moyenne" en="Average OCR confidence" /></dt>
+          <dd className="mt-1 text-sm font-medium text-ink-secondary">{formatConfidence(pdf.average_ocr_confidence)}</dd>
         </div>
         <div className="min-w-0 sm:col-span-2 lg:col-span-3">
-          <dt className="text-xs text-[#667085]">SHA-256</dt>
-          <dd className="mt-1 break-all font-mono text-xs text-[#344054]">{pdf.content_sha256 ?? "—"}</dd>
+          <dt className="text-xs text-ink-muted">SHA-256</dt>
+          <dd className="mt-1 break-all font-mono text-xs text-ink-secondary">{pdf.content_sha256 ?? "—"}</dd>
         </div>
       </dl>
     </Card>
@@ -151,30 +152,30 @@ function PdfExtractionDetails({
     <article className="p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">{title}</h2>
-        <time className="text-xs text-[#98a2b3]" dateTime={extraction.created_at}>
+        <time className="text-xs text-ink-faint" dateTime={extraction.created_at}>
           {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(extraction.created_at))}
         </time>
       </div>
-      <p className="mt-1 text-xs text-[#98a2b3]">{extraction.page_count} pages</p>
+      <p className="mt-1 text-xs text-ink-faint">{extraction.page_count} pages</p>
       <ExtractionMetrics extraction={extraction} fallbackPdfSizeBytes={fallbackPdfSizeBytes} />
       <LlmResponseBlock value={extraction.analysis} maxHeightClassName="max-h-96" />
       <details className="mt-3">
-        <summary className="cursor-pointer text-sm font-medium text-[#667085]">
+        <summary className="cursor-pointer text-sm font-medium text-ink-muted">
           <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />
         </summary>
         <div className="mt-2">
           <CopyButton text={extraction.extracted_text} contentType="OCR text" />
-          <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]">{extraction.extracted_text}</pre>
+          <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-surface-subtle p-3 text-xs text-ink-secondary">{extraction.extracted_text}</pre>
         </div>
       </details>
       <details className="mt-3">
-        <summary className="cursor-pointer text-sm font-medium text-[#667085]">
+        <summary className="cursor-pointer text-sm font-medium text-ink-muted">
           <Bilingual fr="Afficher les données OCR JSON brutes" en="Show raw OCR JSON" />
         </summary>
         {extraction.ocr_data ? (
           <JsonCodeBlock value={extraction.ocr_data} />
         ) : (
-          <p className="mt-2 text-xs text-[#667085]">{unavailableOcrData}</p>
+          <p className="mt-2 text-xs text-ink-muted">{unavailableOcrData}</p>
         )}
       </details>
     </article>
@@ -207,9 +208,9 @@ function ExtractionMetrics({
   return (
     <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
       {metrics.map((metric) => (
-        <div key={metric.key} className="min-w-0 rounded-md bg-[#f7f8fa] px-3 py-2">
-          <dt className="text-xs text-[#667085]">{metric.label}</dt>
-          <dd className="mt-1 break-words text-xs font-medium text-[#344054]">{metric.value}</dd>
+        <div key={metric.key} className="min-w-0 rounded-md bg-surface-subtle px-3 py-2">
+          <dt className="text-xs text-ink-muted">{metric.label}</dt>
+          <dd className="mt-1 break-words text-xs font-medium text-ink-secondary">{metric.value}</dd>
         </div>
       ))}
     </dl>
@@ -272,14 +273,14 @@ function CopyButton({
   return (
     <div className="mb-1 flex items-center justify-end gap-2">
       {copyStatus === "failed" && (
-        <span role="alert" className="text-xs text-[#b42318]">
+        <span role="alert" className="text-xs text-danger">
           <Bilingual fr="Échec de la copie dans le presse-papiers." en="Could not copy to clipboard." />
         </span>
       )}
       <button
         type="button"
         onClick={() => void copy()}
-        className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-[#667085] hover:bg-[#edf0f3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b1a7a6]"
+        className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-ink-muted hover:bg-surface-track focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
         {copyStatus === "copied" ? (
           <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -321,13 +322,13 @@ function JsonCodeBlock({
     const nextCharacter = source.slice(match.index + token.length).match(/\S/)?.[0];
     const colorClass = token.startsWith('"')
       ? nextCharacter === ":"
-        ? "font-semibold text-primary-700"
-        : "text-[#344054]"
+        ? "font-semibold text-code-key"
+        : "text-ink-secondary"
       : token === "true" || token === "false" || token === "null"
-        ? "font-semibold text-primary-800"
+        ? "font-semibold text-code-literal"
         : /[0-9-]/.test(token[0])
-          ? "text-primary-700"
-          : "text-[#667085]";
+          ? "text-code-key"
+          : "text-ink-muted";
     parts.push(
       <span key={match.index} className={colorClass}>
         {token}
@@ -340,7 +341,7 @@ function JsonCodeBlock({
   return (
     <div className="mt-2">
       <CopyButton text={source} contentType={contentType} />
-      <pre className={`${maxHeightClassName} overflow-auto ${wrap ? "whitespace-pre-wrap" : "whitespace-pre"} rounded-md bg-[#f7f8fa] p-3 text-xs leading-5`}>
+      <pre className={`${maxHeightClassName} overflow-auto ${wrap ? "whitespace-pre-wrap" : "whitespace-pre"} rounded-md bg-surface-subtle p-3 text-xs leading-5`}>
         <code className="font-mono">{parts}</code>
       </pre>
     </div>
@@ -404,14 +405,14 @@ function formatJsonLabel(value: string): string {
 
 function JsonValueView({ value }: { value: unknown }) {
   if (value === null || value === undefined) {
-    return <span className="text-[#98a2b3]">—</span>;
+    return <span className="text-ink-faint">—</span>;
   }
   if (Array.isArray(value)) {
-    if (value.length === 0) return <span className="text-[#98a2b3]">—</span>;
+    if (value.length === 0) return <span className="text-ink-faint">—</span>;
     return (
       <ul className="space-y-2">
         {value.map((item, index) => (
-          <li key={index} className="rounded bg-[#f7f8fa] p-2">
+          <li key={index} className="rounded bg-surface-subtle p-2">
             <JsonValueView value={item} />
           </li>
         ))}
@@ -423,14 +424,14 @@ function JsonValueView({ value }: { value: unknown }) {
       <dl className="space-y-2">
         {Object.entries(value).map(([key, item]) => (
           <div key={key}>
-            <dt className="text-xs font-medium text-[#667085]">{formatJsonLabel(key)}</dt>
-            <dd className="mt-0.5 text-sm text-[#344054]"><JsonValueView value={item} /></dd>
+            <dt className="text-xs font-medium text-ink-muted">{formatJsonLabel(key)}</dt>
+            <dd className="mt-0.5 text-sm text-ink-secondary"><JsonValueView value={item} /></dd>
           </div>
         ))}
       </dl>
     );
   }
-  return <span className="break-words text-sm text-[#344054]">{String(value)}</span>;
+  return <span className="break-words text-sm text-ink-secondary">{String(value)}</span>;
 }
 
 function ExtractionSection({
@@ -441,8 +442,8 @@ function ExtractionSection({
   children: ReactNode;
 }) {
   return (
-    <section className="min-w-0 rounded-md border border-[#e7e9ed] p-3">
-      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#667085]">{title}</h4>
+    <section className="min-w-0 rounded-md border border-line-soft p-3">
+      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">{title}</h4>
       {children}
     </section>
   );
@@ -461,7 +462,7 @@ function LlmResponseBlock({
   } catch (cause) {
     if (!(cause instanceof SyntaxError)) throw cause;
     return (
-      <pre className={`mt-3 ${maxHeightClassName} overflow-auto whitespace-pre-wrap rounded-md bg-[#f7f8fa] p-3 text-xs text-[#344054]`}>
+      <pre className={`mt-3 ${maxHeightClassName} overflow-auto whitespace-pre-wrap rounded-md bg-surface-subtle p-3 text-xs text-ink-secondary`}>
         {value}
       </pre>
     );
@@ -482,7 +483,7 @@ function LlmResponseBlock({
           <JsonValueView value={parsed} />
         )}
         <details>
-          <summary className="cursor-pointer text-sm font-medium text-[#667085]">
+          <summary className="cursor-pointer text-sm font-medium text-ink-muted">
             <Bilingual fr="Afficher le JSON LLM brut" en="Show raw LLM JSON" />
           </summary>
           <JsonCodeBlock
@@ -510,12 +511,12 @@ function LlmResponseBlock({
   return (
     <div className="mt-3 space-y-3">
       {parsed.document_type && (
-        <span className="inline-flex rounded-full bg-[#f5f3f4] px-2.5 py-1 text-xs font-medium text-[#344054]">
+        <span className="inline-flex rounded-full bg-surface-raised px-2.5 py-1 text-xs font-medium text-ink-secondary">
           {parsed.document_type}
         </span>
       )}
-      {parsed.title && <h4 className="text-base font-semibold text-[#344054]">{parsed.title}</h4>}
-      {parsed.summary && <p className="text-sm leading-6 text-[#667085]">{parsed.summary}</p>}
+      {parsed.title && <h4 className="text-base font-semibold text-ink-secondary">{parsed.title}</h4>}
+      {parsed.summary && <p className="text-sm leading-6 text-ink-muted">{parsed.summary}</p>}
 
       {hasExtractedValues ? (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -523,9 +524,9 @@ function LlmResponseBlock({
             <ExtractionSection title={<Bilingual fr="Parties" en="Parties" />}>
               <ul className="space-y-2">
                 {parsed.parties.map((party, index) => (
-                  <li key={`${party.name}-${index}`} className="text-sm text-[#344054]">
+                  <li key={`${party.name}-${index}`} className="text-sm text-ink-secondary">
                     <span className="font-medium">{party.name}</span>
-                    {party.role && <span className="ml-2 text-[#667085]">({party.role})</span>}
+                    {party.role && <span className="ml-2 text-ink-muted">({party.role})</span>}
                   </li>
                 ))}
               </ul>
@@ -536,8 +537,8 @@ function LlmResponseBlock({
               <dl className="space-y-2">
                 {parsed.dates.map((date, index) => (
                   <div key={`${date.label}-${index}`}>
-                    <dt className="text-xs text-[#667085]">{date.label}</dt>
-                    <dd className="text-sm text-[#344054]">{date.value}</dd>
+                    <dt className="text-xs text-ink-muted">{date.label}</dt>
+                    <dd className="text-sm text-ink-secondary">{date.value}</dd>
                   </div>
                 ))}
               </dl>
@@ -548,9 +549,9 @@ function LlmResponseBlock({
               <dl className="space-y-2">
                 {parsed.amounts.map((amount, index) => (
                   <div key={`${amount.label}-${index}`}>
-                    <dt className="text-xs text-[#667085]">{amount.label}</dt>
-                    <dd className="text-sm font-medium text-[#344054]">{amount.value}</dd>
-                    {amount.currency && <dd className="text-xs text-[#667085]">{amount.currency}</dd>}
+                    <dt className="text-xs text-ink-muted">{amount.label}</dt>
+                    <dd className="text-sm font-medium text-ink-secondary">{amount.value}</dd>
+                    {amount.currency && <dd className="text-xs text-ink-muted">{amount.currency}</dd>}
                   </div>
                 ))}
               </dl>
@@ -561,8 +562,8 @@ function LlmResponseBlock({
               <dl className="space-y-2">
                 {parsed.identifiers.map((identifier, index) => (
                   <div key={`${identifier.type}-${index}`}>
-                    <dt className="text-xs text-[#667085]">{identifier.type}</dt>
-                    <dd className="break-all text-sm text-[#344054]">{identifier.value}</dd>
+                    <dt className="text-xs text-ink-muted">{identifier.type}</dt>
+                    <dd className="break-all text-sm text-ink-secondary">{identifier.value}</dd>
                   </div>
                 ))}
               </dl>
@@ -573,8 +574,8 @@ function LlmResponseBlock({
               <dl className="space-y-2">
                 {parsed.key_values.map((item, index) => (
                   <div key={`${item.label}-${index}`}>
-                    <dt className="text-xs text-[#667085]">{item.label}</dt>
-                    <dd className="text-sm text-[#344054]">{item.value}</dd>
+                    <dt className="text-xs text-ink-muted">{item.label}</dt>
+                    <dd className="text-sm text-ink-secondary">{item.value}</dd>
                   </div>
                 ))}
               </dl>
@@ -582,13 +583,13 @@ function LlmResponseBlock({
           )}
         </div>
       ) : (
-        <p className="text-sm text-[#667085]">
+        <p className="text-sm text-ink-muted">
           <Bilingual fr="Aucune information exploitable n’a été trouvée." en="No useful information was found." />
         </p>
       )}
 
       <details>
-        <summary className="cursor-pointer text-sm font-medium text-[#667085]">
+        <summary className="cursor-pointer text-sm font-medium text-ink-muted">
           <Bilingual fr="Afficher le JSON LLM brut" en="Show raw LLM JSON" />
         </summary>
         <JsonCodeBlock
@@ -615,11 +616,7 @@ export default function DashboardPage() {
       : "documents";
   });
   const [activeSettingsTab, setActiveSettingsTab] = useState<SettingsTab>("appearance");
-  const [appearance, setAppearance] = useState<Appearance>(() => {
-    if (typeof window === "undefined") return "system";
-    const saved = window.localStorage.getItem("pdf-workspace-appearance");
-    return saved === "light" || saved === "dark" || saved === "system" ? saved : "system";
-  });
+  const { appearance, setAppearance } = useAppearance();
   const [passwordData, setPasswordData] = useState({ oldPassword: "", newPassword: "", confirmPassword: "" });
   const [sessions, setSessions] = useState<Session[]>([]);
   const [showCreateAccount, setShowCreateAccount] = useState(false);
@@ -781,19 +778,6 @@ export default function DashboardPage() {
   }, [message, error]);
 
   useEffect(() => {
-    const applyAppearance = () => {
-      const dark = appearance === "dark" || (appearance === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-      document.documentElement.dataset.theme = dark ? "dark" : "light";
-      window.localStorage.setItem("pdf-workspace-appearance", appearance);
-    };
-    applyAppearance();
-    if (appearance !== "system") return;
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    media.addEventListener("change", applyAppearance);
-    return () => media.removeEventListener("change", applyAppearance);
-  }, [appearance]);
-
-  useEffect(() => {
     if (!user) return;
     let isCurrent = true;
     if (activeTab === "documents") {
@@ -867,13 +851,13 @@ export default function DashboardPage() {
   ]);
 
   if (isChecking) {
-    return <div className="min-h-screen flex items-center justify-center bg-[#f7f8fa]"><Loader size="lg" /></div>;
+    return <div className="min-h-screen flex items-center justify-center bg-canvas"><Loader size="lg" /></div>;
   }
   if (authError) {
     const backendUnavailable = authError instanceof ApiError && authError.status === 0;
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f7f8fa] p-4">
-        <div role="alert" className="max-w-md rounded-lg border border-[#fda29b] bg-[#fffbfa] p-6 text-[#b42318] shadow-sm">
+      <div className="flex min-h-screen items-center justify-center bg-canvas p-4">
+        <div role="alert" className="max-w-md rounded-lg border border-danger-line bg-danger-bg-soft p-6 text-danger shadow-sm">
           <h1 className="text-lg font-semibold">
             {backendUnavailable
               ? <Bilingual fr="Impossible de se connecter au serveur" en="Unable to connect to the server" />
@@ -1319,10 +1303,10 @@ export default function DashboardPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#f7f8fa] text-[#1f2933]">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] border-r border-[#b3b5b7] bg-[#d3d3d3] px-4 py-5 lg:block">
+    <div className="min-h-screen bg-canvas text-ink">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] border-r border-line bg-surface px-4 py-5 lg:block">
         <div className="flex h-11 items-center px-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#b1a7a6] text-sm font-semibold text-[#161a1d]">P</div>
+          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-brand text-sm font-semibold text-on-brand">P</div>
           <span className="ml-3 text-[15px] font-semibold">PDF Workspace</span>
         </div>
 
@@ -1335,8 +1319,8 @@ export default function DashboardPage() {
               onClick={() => { navigate(`/${tab.id}`); setMessage(null); setError(null); }}
               className={`w-full rounded-md px-3 py-2.5 text-left text-sm font-medium cursor-pointer transition-all duration-200 hover:translate-x-0.5 hover:shadow-sm ${
                 activeTab === tab.id
-                  ? "bg-[#edf4ff] text-[#175cd3]"
-                  : "text-[#667085] hover:bg-[#f7f8fa] hover:text-[#344054]"
+                  ? "bg-brand text-on-brand"
+                  : "text-ink-muted hover:bg-surface-subtle hover:text-ink-secondary"
               }} ${isExtracting ? "opacity-50 cursor-not-allowed" : ""}`}
             >
               {tab.label}
@@ -1348,19 +1332,19 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => { navigate("/settings/appearance"); setMessage(null); setError(null); }}
-            className={`mb-1 w-full rounded-md px-3 py-2 text-left text-sm font-medium cursor-pointer transition-colors ${activeTab === "settings" ? "bg-[#edf4ff] text-[#175cd3]" : "text-[#667085] hover:bg-[#f7f8fa] hover:text-[#344054]"}`}
+            className={`mb-1 w-full rounded-md px-3 py-2 text-left text-sm font-medium cursor-pointer transition-colors ${activeTab === "settings" ? "bg-brand text-on-brand" : "text-ink-muted hover:bg-surface-subtle hover:text-ink-secondary"}`}
           >
             <span className="flex items-center gap-2">
               <Settings className="h-4 w-4" aria-hidden="true" />
               <Bilingual fr="Paramètres" en="Settings" />
             </span>
           </button>
-          <div className="border-t border-[#e7e9ed] pt-4">
+          <div className="border-t border-line-soft pt-4">
             <div className="mb-3 px-2">
-              <p className="truncate text-sm font-medium text-[#344054]">{[user.first_name, user.family_name].filter(Boolean).join(" ") || user.matricule}</p>
-              <p className="mt-0.5 text-xs text-[#98a2b3]">{isAdmin ? <Bilingual fr="Administrateur" en="Administrator" /> : <Bilingual fr="Utilisateur" en="User" />}</p>
+              <p className="truncate text-sm font-medium text-ink-secondary">{[user.first_name, user.family_name].filter(Boolean).join(" ") || user.matricule}</p>
+              <p className="mt-0.5 text-xs text-ink-faint">{isAdmin ? <Bilingual fr="Administrateur" en="Administrator" /> : <Bilingual fr="Utilisateur" en="User" />}</p>
             </div>
-            <button type="button" onClick={() => setShowLogoutConfirmation(true)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-[#b42318] hover:bg-[#fee4e2]">
+            <button type="button" onClick={() => setShowLogoutConfirmation(true)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-danger hover:bg-danger-bg">
               <LogOut className="h-4 w-4" aria-hidden="true" />
               <Bilingual fr="Se déconnecter" en="Sign out" />
             </button>
@@ -1369,14 +1353,14 @@ export default function DashboardPage() {
       </aside>
 
       <main className="min-h-screen lg:ml-[248px]">
-        <header className="sticky top-0 z-10 border-b border-[#b3b5b7] bg-[#f5f3f4] px-4 py-3 lg:hidden">
+        <header className="sticky top-0 z-10 border-b border-line bg-surface-raised px-4 py-3 lg:hidden">
           <div className="flex items-center justify-between">
             <div className="flex items-center">
-              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#b1a7a6] text-sm font-semibold text-[#161a1d]">P</div>
+              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-brand text-sm font-semibold text-on-brand">P</div>
               <span className="ml-2 text-sm font-semibold">PDF Workspace</span>
             </div>
             <div className="flex items-center gap-1">
-              <button type="button" onClick={() => setShowLogoutConfirmation(true)} className="flex items-center gap-1 text-sm font-medium text-[#b42318]">
+              <button type="button" onClick={() => setShowLogoutConfirmation(true)} className="flex items-center gap-1 text-sm font-medium text-danger">
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 <Bilingual fr="Se déconnecter" en="Sign out" />
               </button>
@@ -1389,7 +1373,7 @@ export default function DashboardPage() {
                 type="button"
                 disabled={!!isExtracting || isBatchExtracting}
                 onClick={() => { navigate(`/${tab.id}`); setMessage(null); setError(null); }}
-                className={`shrink-0 rounded-md px-3 py-2 text-sm font-medium ${activeTab === tab.id ? "bg-[#edf4ff] text-[#175cd3]" : "text-[#667085]"}} ${isExtracting ? "opacity-50 cursor-not-allowed" : ""}`}
+                className={`shrink-0 rounded-md px-3 py-2 text-sm font-medium ${activeTab === tab.id ? "bg-brand text-on-brand" : "text-ink-muted"}} ${isExtracting ? "opacity-50 cursor-not-allowed" : ""}`}
               >
                 {tab.label}
               </button>
@@ -1420,7 +1404,7 @@ export default function DashboardPage() {
                   />
                 </BackButton>
               )}
-              <h1 className="text-2xl font-semibold text-[#202939]">
+              <h1 className="text-2xl font-semibold text-ink">
                 {activeTab === "overview" && (selectedOverviewPdf?.original_name ?? <Bilingual fr="Vue générale" en="Overview" />)}
                 {activeTab === "documents" && (
                   selectedResultPdfId
@@ -1451,16 +1435,16 @@ export default function DashboardPage() {
               <div className="space-y-5">
                 <OverviewPdfDetails pdf={selectedOverviewPdf} />
                 <Card className="rounded-lg shadow-none">
-                  <h2 className="text-base font-semibold text-[#202939]">
+                  <h2 className="text-base font-semibold text-ink">
                     <Bilingual fr="Données d’extraction" en="Extraction data" />
                   </h2>
                   {isLoadingPdfHistory === selectedOverviewPdf.id ? (
-                    <div className="flex items-center justify-center gap-2 border-t border-[#edf0f3] py-12 text-sm text-[#667085]" role="status">
+                    <div className="flex items-center justify-center gap-2 border-t border-line-soft py-12 text-sm text-ink-muted" role="status">
                       <Loader size="sm" />
                       <Bilingual fr="Chargement des données d’extraction..." en="Loading extraction data..." />
                     </div>
                   ) : pdfExtractionHistory[selectedOverviewPdf.id]?.length ? (
-                    <div className="mt-4 space-y-4 border-t border-[#edf0f3] pt-4">
+                    <div className="mt-4 space-y-4 border-t border-line-soft pt-4">
                       {(pdfExtractionHistory[selectedOverviewPdf.id] ?? []).map((extraction) => (
                         <PdfExtractionDetails
                           key={extraction.id}
@@ -1471,7 +1455,7 @@ export default function DashboardPage() {
                       ))}
                     </div>
                   ) : (
-                    <p className="mt-4 border-t border-[#edf0f3] py-8 text-center text-sm text-[#98a2b3]">
+                    <p className="mt-4 border-t border-line-soft py-8 text-center text-sm text-ink-faint">
                       <Bilingual fr="Aucun résultat d’extraction enregistré pour ce PDF." en="No saved extraction result for this PDF." />
                     </p>
                   )}
@@ -1481,12 +1465,12 @@ export default function DashboardPage() {
             <div className="space-y-5">
               <div className="grid gap-4 sm:grid-cols-2">
                 <Card className="rounded-lg shadow-none">
-                  <p className="text-sm text-[#667085]"><Bilingual fr="Documents PDF" en="PDF documents" /></p>
-                  <p className="mt-2 text-2xl font-semibold text-[#202939]">{formatCount(pdfOverview?.total ?? null)}</p>
+                  <p className="text-sm text-ink-muted"><Bilingual fr="Documents PDF" en="PDF documents" /></p>
+                  <p className="mt-2 text-2xl font-semibold text-ink">{formatCount(pdfOverview?.total ?? null)}</p>
                 </Card>
                 <Card className="rounded-lg shadow-none">
-                  <p className="text-sm text-[#667085]"><Bilingual fr="Espace utilisé" en="Storage used" /></p>
-                  <p className="mt-2 text-2xl font-semibold text-[#202939]">
+                  <p className="text-sm text-ink-muted"><Bilingual fr="Espace utilisé" en="Storage used" /></p>
+                  <p className="mt-2 text-2xl font-semibold text-ink">
                     {formatFileSize(pdfOverview?.total_size_bytes)}
                   </p>
                 </Card>
@@ -1495,36 +1479,36 @@ export default function DashboardPage() {
                 <Card className="rounded-lg shadow-none">
                   <h2 className="text-base font-semibold"><Bilingual fr="Téléversements par utilisateur" en="PDF uploads by user" /></h2>
                   {isLoadingOverview ? (
-                    <div className="flex justify-center border-t border-[#edf0f3] py-8" role="status">
+                    <div className="flex justify-center border-t border-line-soft py-8" role="status">
                       <Loader size="sm" />
                     </div>
                   ) : pdfOverview?.uploads_by_user.length ? (
-                    <div className="mt-4 max-h-64 space-y-3 overflow-y-auto border-t border-[#edf0f3] pt-4">
+                    <div className="mt-4 max-h-64 space-y-3 overflow-y-auto border-t border-line-soft pt-4">
                       {pdfOverview.uploads_by_user.map((item) => (
                         <div key={item.user_id} className="grid grid-cols-[minmax(7rem,12rem)_1fr_auto] items-center gap-3">
-                          <span className="truncate text-sm text-[#344054]" title={item.is_admin ? "Admin" : item.display_name}>
+                          <span className="truncate text-sm text-ink-secondary" title={item.is_admin ? "Admin" : item.display_name}>
                             {item.is_admin ? <AdminBadge /> : item.display_name}
                           </span>
                           <div
-                            className="h-3 overflow-hidden rounded-full bg-[#edf0f3]"
+                            className="h-3 overflow-hidden rounded-full bg-surface-track"
                             role="img"
                             aria-label={item.is_admin
                               ? `${item.upload_count} PDFs uploaded by admin`
                               : `${item.upload_count} PDFs uploaded by ${item.display_name}`}
                           >
                             <div
-                              className="h-full rounded-full bg-[#817a79]"
+                              className="h-full rounded-full bg-brand-strong"
                               style={{ width: `${(item.upload_count / maxUserUploads) * 100}%` }}
                             />
                           </div>
-                          <span className="min-w-8 text-right text-sm font-medium text-[#344054]">
+                          <span className="min-w-8 text-right text-sm font-medium text-ink-secondary">
                             {formatCount(item.upload_count)}
                           </span>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="mt-4 border-t border-[#edf0f3] py-8 text-center text-sm text-[#98a2b3]">
+                    <p className="mt-4 border-t border-line-soft py-8 text-center text-sm text-ink-faint">
                       <Bilingual fr="Aucun téléversement pour le moment." en="No uploads yet." />
                     </p>
                   )}
@@ -1535,7 +1519,7 @@ export default function DashboardPage() {
                   <h2 className="text-base font-semibold"><Bilingual fr="Documents téléversés" en="Uploaded PDFs" /></h2>
                 </div>
                 {isAdmin && (
-                  <div className="mt-4 grid gap-3 border-t border-[#edf0f3] pt-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
+                  <div className="mt-4 grid gap-3 border-t border-line-soft pt-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
                     <Input
                       label={<Bilingual fr="Rechercher un PDF" en="Search PDFs" />}
                       type="search"
@@ -1547,7 +1531,7 @@ export default function DashboardPage() {
                         setOverviewOffset(0);
                       }}
                     />
-                    <label className="block text-sm font-medium text-[#62686c]">
+                    <label className="block text-sm font-medium text-ink-muted">
                       <span className="mb-1 block"><Bilingual fr="Téléversé par" en="Uploaded by" /></span>
                       <select
                         value={overviewUploaderId}
@@ -1555,7 +1539,7 @@ export default function DashboardPage() {
                           setOverviewUploaderId(event.target.value);
                           setOverviewOffset(0);
                         }}
-                        className="h-10 w-full rounded-lg border border-[#bfc0c1] bg-[#f5f3f4] px-3 py-0 text-base leading-6 text-[#161a1d] transition-all duration-200 hover:border-[#a7aaac] hover:shadow-sm focus:border-[#b1a7a6] focus:outline-none focus:ring-2 focus:ring-[#b1a7a6]/30"
+                        className="h-10 w-full rounded-lg border border-line-card bg-surface-raised px-3 py-0 text-base leading-6 text-ink transition-all duration-200 hover:border-line-hover hover:shadow-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"
                       >
                         <option value=""><Bilingual fr="Tous les utilisateurs" en="All uploaders" /></option>
                         {(pdfOverview?.uploads_by_user ?? []).map((uploader) => (
@@ -1575,12 +1559,12 @@ export default function DashboardPage() {
                   </div>
                 )}
                 {isLoadingOverview ? (
-                  <div className="flex justify-center border-t border-[#edf0f3] py-8" role="status">
+                  <div className="flex justify-center border-t border-line-soft py-8" role="status">
                     <Loader size="sm" />
                   </div>
                 ) : overviewFilteredTotal === 0 ? (
-                  <div className="mt-5 border-t border-[#edf0f3] py-8 text-center">
-                    <p className="text-sm text-[#667085]">
+                  <div className="mt-5 border-t border-line-soft py-8 text-center">
+                    <p className="text-sm text-ink-muted">
                       <Bilingual
                         fr={hasOverviewFilters ? "Aucun PDF ne correspond à ces filtres." : "Aucun PDF téléversé pour le moment."}
                         en={hasOverviewFilters ? "No PDFs match these filters." : "No PDFs uploaded yet."}
@@ -1598,7 +1582,7 @@ export default function DashboardPage() {
                   </div>
                 ) : (
                   <>
-                    <div className="mt-4 max-h-[34rem] overflow-y-auto border-t border-[#edf0f3]" role="region" aria-label="PDF uploads">
+                    <div className="mt-4 max-h-[34rem] overflow-y-auto border-t border-line-soft" role="region" aria-label="PDF uploads">
                       <table className="hidden w-full table-fixed text-left text-xs xl:table">
                         <colgroup>
                           <col className={isAdmin ? "w-[18%]" : "w-[20%]"} />
@@ -1611,7 +1595,7 @@ export default function DashboardPage() {
                           <col className={isAdmin ? "w-[6%]" : "w-[10%]"} />
                           {isAdmin && <col className="w-[6%]" />}
                         </colgroup>
-                        <thead className="sticky top-0 z-10 bg-[#d3d3d3] text-[#667085]">
+                        <thead className="sticky top-0 z-10 bg-surface text-ink-muted">
                           <tr>
                             <th className="break-words px-2 py-3 font-medium"><Bilingual fr="Document" en="Document" /></th>
                             <th className="break-words px-2 py-3 font-medium"><Bilingual fr="Téléversé par" en="Uploaded by" /></th>
@@ -1624,31 +1608,31 @@ export default function DashboardPage() {
                             {isAdmin && <th className="px-2 py-3 text-center font-medium"><Bilingual fr="Action" en="Action" /></th>}
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#edf0f3]">
+                        <tbody className="divide-y divide-line-soft">
                           {(pdfOverview?.items ?? []).map((pdf) => (
                             <tr key={pdf.id}>
-                              <td className="break-words px-2 py-3 font-medium text-[#344054]">
+                              <td className="break-words px-2 py-3 font-medium text-ink-secondary">
                                 <button
                                   type="button"
-                                  className="min-w-0 max-w-full break-all text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#817a79]"
+                                  className="min-w-0 max-w-full break-all text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                                   onClick={() => void openOverviewPdf(pdf)}
                                 >
                                   {pdf.original_name}
                                 </button>
                               </td>
-                              <td className="break-words px-2 py-3 text-[#667085]">
+                              <td className="break-words px-2 py-3 text-ink-muted">
                                 {pdf.uploader_is_admin ? <AdminBadge /> : pdf.uploader_name}
                               </td>
-                              <td className="break-words px-2 py-3 text-[#667085]">
+                              <td className="break-words px-2 py-3 text-ink-muted">
                                 <time dateTime={pdf.created_at}>
                                   {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
                                 </time>
                               </td>
-                              <td className="break-words px-2 py-3 text-right text-[#667085]">{formatFileSize(pdf.size_bytes)}</td>
-                              <td className="break-words px-2 py-3 text-right text-[#667085]">{formatDuration(pdf.ocr_duration_ms)}</td>
-                              <td className="break-words px-2 py-3 text-right text-[#667085]">{formatDuration(pdf.ocr_process_cpu_time_ms)}</td>
-                              <td className="break-words px-2 py-3 text-right text-[#667085]">{formatFileSize(pdf.ocr_process_peak_rss_bytes)}</td>
-                              <td className="break-words px-2 py-3 text-right text-[#667085]">{formatConfidence(pdf.average_ocr_confidence)}</td>
+                              <td className="break-words px-2 py-3 text-right text-ink-muted">{formatFileSize(pdf.size_bytes)}</td>
+                              <td className="break-words px-2 py-3 text-right text-ink-muted">{formatDuration(pdf.ocr_duration_ms)}</td>
+                              <td className="break-words px-2 py-3 text-right text-ink-muted">{formatDuration(pdf.ocr_process_cpu_time_ms)}</td>
+                              <td className="break-words px-2 py-3 text-right text-ink-muted">{formatFileSize(pdf.ocr_process_peak_rss_bytes)}</td>
+                              <td className="break-words px-2 py-3 text-right text-ink-muted">{formatConfidence(pdf.average_ocr_confidence)}</td>
                               {isAdmin && (
                                 <td className="px-2 py-3 text-center">
                                   <button
@@ -1656,7 +1640,7 @@ export default function DashboardPage() {
                                     onClick={() => setOverviewDeletePdfId(pdf.id)}
                                     aria-label={`Delete ${pdf.original_name}`}
                                     title="Delete PDF"
-                                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#667085] hover:bg-[#fee4e2] hover:text-[#b42318] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b1a7a6]"
+                                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-muted hover:bg-danger-bg hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                                   >
                                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                                   </button>
@@ -1666,7 +1650,7 @@ export default function DashboardPage() {
                           ))}
                         </tbody>
                       </table>
-                      <ul className="divide-y divide-[#edf0f3] xl:hidden">
+                      <ul className="divide-y divide-line-soft xl:hidden">
                         {(pdfOverview?.items ?? []).map((pdf) => (
                           <li key={pdf.id} className="py-4">
                             <div className="grid gap-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
@@ -1674,7 +1658,7 @@ export default function DashboardPage() {
                                 <div className="flex items-start gap-2">
                                   <button
                                     type="button"
-                                    className="min-w-0 flex-1 break-words text-left text-sm font-medium text-[#344054] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#817a79]"
+                                    className="min-w-0 flex-1 break-words text-left text-sm font-medium text-ink-secondary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                                     onClick={() => void openOverviewPdf(pdf)}
                                   >
                                     {pdf.original_name}
@@ -1685,40 +1669,40 @@ export default function DashboardPage() {
                                       onClick={() => setOverviewDeletePdfId(pdf.id)}
                                       aria-label={`Delete ${pdf.original_name}`}
                                       title="Delete PDF"
-                                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#fee4e2] hover:text-[#b42318] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b1a7a6]"
+                                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-danger-bg hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                                     >
                                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                                     </button>
                                   )}
                                 </div>
-                                <p className="mt-2 text-xs text-[#667085]">
+                                <p className="mt-2 text-xs text-ink-muted">
                                   <Bilingual fr="Téléversé par" en="Uploaded by" />:{" "}
                                   {pdf.uploader_is_admin ? <AdminBadge /> : pdf.uploader_name}
                                 </p>
-                                <time className="mt-1 block text-xs text-[#667085]" dateTime={pdf.created_at}>
+                                <time className="mt-1 block text-xs text-ink-muted" dateTime={pdf.created_at}>
                                   {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
                                 </time>
                               </div>
                               <dl className="grid grid-cols-2 gap-2 text-xs">
                                 <div>
-                                  <dt className="text-[#667085]"><Bilingual fr="Taille" en="Size" /></dt>
-                                  <dd className="mt-0.5 break-words text-[#344054]">{formatFileSize(pdf.size_bytes)}</dd>
+                                  <dt className="text-ink-muted"><Bilingual fr="Taille" en="Size" /></dt>
+                                  <dd className="mt-0.5 break-words text-ink-secondary">{formatFileSize(pdf.size_bytes)}</dd>
                                 </div>
                                 <div>
-                                  <dt className="text-[#667085]"><Bilingual fr="Durée OCR" en="OCR time" /></dt>
-                                  <dd className="mt-0.5 break-words text-[#344054]">{formatDuration(pdf.ocr_duration_ms)}</dd>
+                                  <dt className="text-ink-muted"><Bilingual fr="Durée OCR" en="OCR time" /></dt>
+                                  <dd className="mt-0.5 break-words text-ink-secondary">{formatDuration(pdf.ocr_duration_ms)}</dd>
                                 </div>
                                 <div>
-                                  <dt className="text-[#667085]"><Bilingual fr="Temps CPU OCR" en="OCR CPU time" /></dt>
-                                  <dd className="mt-0.5 break-words text-[#344054]">{formatDuration(pdf.ocr_process_cpu_time_ms)}</dd>
+                                  <dt className="text-ink-muted"><Bilingual fr="Temps CPU OCR" en="OCR CPU time" /></dt>
+                                  <dd className="mt-0.5 break-words text-ink-secondary">{formatDuration(pdf.ocr_process_cpu_time_ms)}</dd>
                                 </div>
                                 <div>
-                                  <dt className="text-[#667085]"><Bilingual fr="Mémoire max." en="Peak memory" /></dt>
-                                  <dd className="mt-0.5 break-words text-[#344054]">{formatFileSize(pdf.ocr_process_peak_rss_bytes)}</dd>
+                                  <dt className="text-ink-muted"><Bilingual fr="Mémoire max." en="Peak memory" /></dt>
+                                  <dd className="mt-0.5 break-words text-ink-secondary">{formatFileSize(pdf.ocr_process_peak_rss_bytes)}</dd>
                                 </div>
                                 <div>
-                                  <dt className="text-[#667085]"><Bilingual fr="Confiance moyenne" en="Avg. confidence" /></dt>
-                                  <dd className="mt-0.5 break-words text-[#344054]">{formatConfidence(pdf.average_ocr_confidence)}</dd>
+                                  <dt className="text-ink-muted"><Bilingual fr="Confiance moyenne" en="Avg. confidence" /></dt>
+                                  <dd className="mt-0.5 break-words text-ink-secondary">{formatConfidence(pdf.average_ocr_confidence)}</dd>
                                 </div>
                               </dl>
                             </div>
@@ -1727,7 +1711,7 @@ export default function DashboardPage() {
                       </ul>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
-                      <p className="text-sm text-[#667085]">
+                      <p className="text-sm text-ink-muted">
                         <Bilingual
                           fr={`Affichage ${overviewRangeStart}–${overviewRangeEnd} sur ${overviewFilteredTotal}`}
                           en={`Showing ${overviewRangeStart}–${overviewRangeEnd} of ${overviewFilteredTotal}`}
@@ -1738,20 +1722,20 @@ export default function DashboardPage() {
                           type="button"
                           size="sm"
                           variant="secondary"
-                          className="rounded-md border border-[#817a79] bg-[#b1a7a6] text-[#161a1d] shadow-sm transition-colors hover:bg-[#9f9695] disabled:opacity-60"
+                          className="rounded-md border border-brand-strong bg-brand text-on-brand shadow-sm transition-colors hover:bg-brand-hover disabled:opacity-60"
                           disabled={isLoadingOverview || overviewOffset === 0}
                           onClick={() => setOverviewOffset((current) => Math.max(0, current - overviewPageSize))}
                         >
                           <Bilingual fr="Précédent" en="Previous" />
                         </Button>
-                        <span className="text-sm text-[#667085]">
+                        <span className="text-sm text-ink-muted">
                           <Bilingual fr={`Page ${overviewPage} sur ${overviewPageCount}`} en={`Page ${overviewPage} of ${overviewPageCount}`} />
                         </span>
                         <Button
                           type="button"
                           size="sm"
                           variant="secondary"
-                          className="rounded-md border border-[#817a79] bg-[#b1a7a6] text-[#161a1d] shadow-sm transition-colors hover:bg-[#9f9695] disabled:opacity-60"
+                          className="rounded-md border border-brand-strong bg-brand text-on-brand shadow-sm transition-colors hover:bg-brand-hover disabled:opacity-60"
                           disabled={isLoadingOverview || overviewOffset + overviewPageSize >= overviewFilteredTotal}
                           onClick={() => setOverviewOffset((current) => current + overviewPageSize)}
                         >
@@ -1775,7 +1759,7 @@ export default function DashboardPage() {
               ) : showHistory ? (
                 selectedResultPdfId ? (
                   isLoadingPdfHistory === selectedResultPdfId ? (
-                    <div className="flex items-center justify-center gap-2 py-12 text-sm text-[#667085]" role="status">
+                    <div className="flex items-center justify-center gap-2 py-12 text-sm text-ink-muted" role="status">
                       <Loader size="sm" />
                       <Bilingual fr="Chargement des résultats enregistrés..." en="Loading saved results..." />
                     </div>
@@ -1792,14 +1776,14 @@ export default function DashboardPage() {
                       ))}
                     </div>
                   ) : (
-                    <p className="rounded-md border border-dashed border-[#d0d5dd] py-12 text-center text-sm text-[#98a2b3]">
+                    <p className="rounded-md border border-dashed border-line-dashed py-12 text-center text-sm text-ink-faint">
                       <Bilingual fr="Aucun résultat enregistré pour ce PDF." en="No saved results for this PDF." />
                     </p>
                   )
                 ) : (
                   <>
                     {documents.length === 0 ? (
-                      <p className="rounded-md border border-dashed border-[#d0d5dd] py-12 text-center text-sm text-[#98a2b3]">
+                      <p className="rounded-md border border-dashed border-line-dashed py-12 text-center text-sm text-ink-faint">
                         <Bilingual fr="Aucun historique de téléversement." en="No upload history." />
                       </p>
                     ) : (
@@ -1814,22 +1798,22 @@ export default function DashboardPage() {
                           />
                         </div>
                         {filteredHistoryDocuments.length === 0 ? (
-                          <p className="rounded-md border border-dashed border-[#d0d5dd] py-12 text-center text-sm text-[#98a2b3]">
+                          <p className="rounded-md border border-dashed border-line-dashed py-12 text-center text-sm text-ink-faint">
                             <Bilingual fr="Aucun PDF ne correspond à cette recherche." en="No PDFs match your search." />
                           </p>
                         ) : (
-                          <div className="divide-y divide-[#edf0f3] border-t border-[#edf0f3]">
+                          <div className="divide-y divide-line-soft border-t border-line-soft">
                             {filteredHistoryDocuments.map((pdf) => (
                               <button
                                 key={pdf.id}
                                 type="button"
                                 disabled={isLoadingPdfHistory !== null}
                                 onClick={() => void openPdfResult(pdf)}
-                                className="flex w-full items-center justify-between gap-4 px-3 py-4 text-left transition-colors hover:bg-[#f5f3f4] disabled:cursor-wait disabled:opacity-60"
+                                className="flex w-full items-center justify-between gap-4 px-3 py-4 text-left transition-colors hover:bg-surface-subtle disabled:cursor-wait disabled:opacity-60"
                               >
                                 <span className="min-w-0">
-                                  <span className="block truncate text-sm font-medium text-[#344054]">{pdf.original_name}</span>
-                                  <time className="mt-1 block text-xs text-[#98a2b3]" dateTime={pdf.created_at}>
+                                  <span className="block truncate text-sm font-medium text-ink-secondary">{pdf.original_name}</span>
+                                  <time className="mt-1 block text-xs text-ink-faint" dateTime={pdf.created_at}>
                                     {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
                                   </time>
                                 </span>
@@ -1844,7 +1828,7 @@ export default function DashboardPage() {
                 )
               ) : selectedResultPdfId ? (
                 isLoadingPdfHistory === selectedResultPdfId ? (
-                  <div className="flex items-center justify-center gap-2 py-12 text-sm text-[#667085]" role="status">
+                  <div className="flex items-center justify-center gap-2 py-12 text-sm text-ink-muted" role="status">
                     <Loader size="sm" />
                     <Bilingual fr="Récupération du résultat enregistré..." en="Fetching saved result..." />
                   </div>
@@ -1855,7 +1839,7 @@ export default function DashboardPage() {
                     title={<Bilingual fr="Résultat de l’analyse LLM" en="LLM analysis result" />}
                   />
                 ) : (
-                  <p className="rounded-md border border-dashed border-[#d0d5dd] py-12 text-center text-sm text-[#98a2b3]">
+                  <p className="rounded-md border border-dashed border-line-dashed py-12 text-center text-sm text-ink-faint">
                     <Bilingual fr="Aucun résultat d’extraction enregistré pour ce PDF." en="No saved extraction result for this PDF." />
                   </p>
                 )
@@ -1864,7 +1848,7 @@ export default function DashboardPage() {
                   <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h2 className="text-base font-semibold"><Bilingual fr="Documents PDF" en="PDF documents" /></h2>
-                      <p className="mt-1 text-sm text-[#667085]"><Bilingual fr="Téléversez et gérez vos fichiers PDF." en="Upload and manage your PDF files." /></p>
+                      <p className="mt-1 text-sm text-ink-muted"><Bilingual fr="Téléversez et gérez vos fichiers PDF." en="Upload and manage your PDF files." /></p>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <Button
@@ -1890,14 +1874,14 @@ export default function DashboardPage() {
                         <History className="mr-2 h-4 w-4" aria-hidden="true" />
                         <Bilingual fr="Historique" en="History" />
                       </Button>
-                      <label className={`inline-flex h-10 cursor-pointer items-center rounded-md bg-[#b1a7a6] px-4 text-sm font-medium text-[#161a1d] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#817a79] hover:shadow-md active:translate-y-0 active:shadow-sm ${isUploading || isBatchExtracting || !!isExtracting || !isUploadLimitLoaded ? "pointer-events-none opacity-60" : ""}`}>
+                      <label className={`inline-flex h-10 cursor-pointer items-center rounded-md bg-brand px-4 text-sm font-medium text-on-brand shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand-strong hover:shadow-md active:translate-y-0 active:shadow-sm ${isUploading || isBatchExtracting || !!isExtracting || !isUploadLimitLoaded ? "pointer-events-none opacity-60" : ""}`}>
                         {isUploading ? <Bilingual fr="Téléversement..." en="Uploading PDFs..." /> : <Bilingual fr="Téléverser des PDF" en="Upload PDFs" />}
                         <input type="file" accept="application/pdf,.pdf" className="hidden" multiple onChange={uploadPdfs} disabled={isUploading || isBatchExtracting || !!isExtracting || !isUploadLimitLoaded} />
                       </label>
                     </div>
                   </div>
                   {(isExtracting || isBatchExtracting) && (
-                    <div className="mb-4 flex flex-wrap items-center gap-2 rounded-md border border-[#bfc0c1] bg-[#f5f3f4] px-3 py-2 text-sm text-[#344054]" role="status">
+                    <div className="mb-4 flex flex-wrap items-center gap-2 rounded-md border border-line-card bg-surface-raised px-3 py-2 text-sm text-ink-secondary" role="status">
                       <Loader size="sm" />
                       {batchExtractionProgress ? (
                         <span>
@@ -1913,7 +1897,7 @@ export default function DashboardPage() {
                       <span className="font-medium"><ExtractionProgressLabel progress={extractionProgress} /></span>
                     </div>
                   )}
-                  <p className="mb-4 text-xs text-[#667085]">
+                  <p className="mb-4 text-xs text-ink-muted">
                     <Bilingual
                       fr={`Sélectionnez jusqu’à ${maxPdfFilesPerUpload} PDF à la fois.`}
                       en={`Select up to ${maxPdfFilesPerUpload} PDFs at once.`}
@@ -1921,25 +1905,25 @@ export default function DashboardPage() {
                   </p>
 
                   {sessionDocuments.length === 0 ? (
-                    <div className="rounded-md border border-dashed border-[#d0d5dd] py-12 text-center">
-                      <p className="text-sm font-medium text-[#344054]"><Bilingual fr="Aucun PDF téléversé" en="No PDFs uploaded" /></p>
-                      <p className="mt-1 text-sm text-[#98a2b3]"><Bilingual fr="Choisissez un PDF pour commencer." en="Choose a PDF to begin." /></p>
+                    <div className="rounded-md border border-dashed border-line-dashed py-12 text-center">
+                      <p className="text-sm font-medium text-ink-secondary"><Bilingual fr="Aucun PDF téléversé" en="No PDFs uploaded" /></p>
+                      <p className="mt-1 text-sm text-ink-faint"><Bilingual fr="Choisissez un PDF pour commencer." en="Choose a PDF to begin." /></p>
                     </div>
                   ) : (
-                    <div className="divide-y divide-[#edf0f3] border-t border-[#edf0f3]">
+                    <div className="divide-y divide-line-soft border-t border-line-soft">
                       {sessionDocuments.map((pdf) => (
                         <div key={pdf.id} className="flex items-center justify-between gap-4 py-4">
                           <div className="min-w-0">
                             <button
                               type="button"
-                              className="truncate text-left text-sm font-medium text-[#344054] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b1a7a6]"
+                              className="truncate text-left text-sm font-medium text-ink-secondary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                               aria-current={selectedResultPdfId === pdf.id ? "page" : undefined}
                               disabled={isLoadingPdfHistory !== null}
                               onClick={() => void openPdfResult(pdf)}
                             >
                               {pdf.original_name}
                             </button>
-                            <p className="mt-1 text-xs text-[#98a2b3]">{Math.max(1, Math.round(pdf.size_bytes / 1024))} KB</p>
+                            <p className="mt-1 text-xs text-ink-faint">{Math.max(1, Math.round(pdf.size_bytes / 1024))} KB</p>
                           </div>
                           <div className="flex shrink-0 gap-2">
                             <Button
@@ -2006,7 +1990,7 @@ export default function DashboardPage() {
           {activeTab === "model" && isAdmin && (
             <Card className="rounded-lg shadow-none">
               <h2 className="text-base font-semibold"><Bilingual fr="Modèle LLM local" en="Local LLM model" /></h2>
-              <p className="mt-1 text-sm text-[#667085]">
+              <p className="mt-1 text-sm text-ink-muted">
                 <Bilingual fr="Sélectionnez un identifiant réellement servi par llama.cpp ou téléversez des fichiers GGUF pour une activation manuelle." en="Select a model ID currently served by llama.cpp, or upload GGUF files for manual activation." />
               </p>
               <form onSubmit={saveModelConfig} className="mt-6 space-y-4">
@@ -2019,7 +2003,7 @@ export default function DashboardPage() {
                   required
                 />
                 <div>
-                  <label htmlFor="llama-model-id" className="mb-1 block text-sm font-medium text-[#62686c]">
+                  <label htmlFor="llama-model-id" className="mb-1 block text-sm font-medium text-ink-muted">
                     <Bilingual fr="Identifiant installé llama.cpp" en="Installed llama.cpp model ID" />
                   </label>
                   <div className="flex items-center gap-2">
@@ -2028,7 +2012,7 @@ export default function DashboardPage() {
                       value={llmConfig.model_name}
                       onChange={(event) => setLlmConfig((current) => ({ ...current, model_name: event.target.value }))}
                       required
-                      className="min-w-0 flex-1 rounded-lg border border-[#bfc0c1] bg-[#f5f3f4] px-3 py-2 text-[#161a1d] focus:outline-none focus:border-[#b1a7a6] focus:ring-2 focus:ring-[#b1a7a6]/30"
+                      className="min-w-0 flex-1 rounded-lg border border-line-card bg-surface-raised px-3 py-2 text-ink focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/30"
                     >
                       {llmConfig.model_name && !installedModelIds.includes(llmConfig.model_name) && (
                         <option value={llmConfig.model_name}>
@@ -2052,13 +2036,13 @@ export default function DashboardPage() {
                     </Button>
                   </div>
                   {modelIdsError ? (
-                    <p role="alert" className="mt-1 text-xs text-[#b42318]">{modelIdsError}</p>
+                    <p role="alert" className="mt-1 text-xs text-danger">{modelIdsError}</p>
                   ) : installedModelIds.length === 0 ? (
-                    <p className="mt-1 text-xs text-[#667085]">
+                    <p className="mt-1 text-xs text-ink-muted">
                       <Bilingual fr="Aucun modèle n’est actuellement signalé par llama.cpp." en="llama.cpp currently reports no installed models." />
                     </p>
                   ) : !installedModelIds.includes(llmConfig.model_name) ? (
-                    <p className="mt-1 text-xs text-[#b42318]">
+                    <p className="mt-1 text-xs text-danger">
                       <Bilingual fr="L’identifiant enregistré ne correspond à aucun modèle installé. Choisissez un identifiant ci-dessus." en="The saved ID does not match an installed model. Select an ID above." />
                     </p>
                   ) : null}
@@ -2082,7 +2066,7 @@ export default function DashboardPage() {
                   required
                 />
                 <div className="mt-4">
-                  <label className="block text-sm font-medium text-[#62686c] mb-2">
+                  <label className="block text-sm font-medium text-ink-muted mb-2">
                     <Bilingual fr="Langue OCR" en="OCR language" />
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -2100,7 +2084,7 @@ export default function DashboardPage() {
                         role="radio"
                         aria-checked={llmConfig.ocr_language === lang.code}
                         onClick={() => setLlmConfig((current) => ({ ...current, ocr_language: lang.code }))}
-                        className={`cursor-pointer rounded-lg border px-3 py-2 text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm ${llmConfig.ocr_language === lang.code ? "bg-[#edf4ff] border-[#175cd3] text-[#175cd3]" : "border-[#bfc0c1] text-[#62686c] hover:border-[#a7aaac] hover:bg-[#f7f8fa] hover:text-[#344054]"}`}
+                        className={`cursor-pointer rounded-lg border px-3 py-2 text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm ${llmConfig.ocr_language === lang.code ? "bg-brand border-brand-strong text-on-brand" : "border-line-card text-ink-muted hover:border-line-hover hover:bg-surface-subtle hover:text-ink-secondary"}`}
                       >
                         {lang.label}
                       </button>
@@ -2135,7 +2119,7 @@ export default function DashboardPage() {
                     </div>
                   </div>
                   {customOcrLanguage && (
-                    <p className="mt-1 text-xs text-[#98a2b3]">
+                    <p className="mt-1 text-xs text-ink-faint">
                       <Bilingual fr="Le code sera utilisé par PaddleOCR." en="Code will be used by PaddleOCR." />
                     </p>
                   )}
@@ -2143,7 +2127,7 @@ export default function DashboardPage() {
 
                 {/* HF Token */}
                 <div className="mt-6">
-                  <label className="block text-sm font-medium text-[#62686c] mb-2">
+                  <label className="block text-sm font-medium text-ink-muted mb-2">
                     <Bilingual fr="Token Hugging Face" en="Hugging Face Token" />
                   </label>
                   <div className="flex w-full max-w-[440px] items-end gap-2">
@@ -2176,13 +2160,13 @@ export default function DashboardPage() {
                     )}
                   </div>
                   {hfToken && (
-                    <p className="mt-1 text-xs text-[#98a2b3]">
+                    <p className="mt-1 text-xs text-ink-faint">
                       <Bilingual fr="Token déjà configuré. Modifier nécessite une confirmation." en="Token already configured. Editing requires confirmation." />
                     </p>
                   )}
                   {hfTokenConfirm && (
-                    <div className="mt-3 p-3 rounded-lg border border-[#fda29b] bg-[#fee4e2]">
-                      <p className="text-sm text-[#b42318]">
+                    <div className="mt-3 p-3 rounded-lg border border-danger-line bg-danger-bg">
+                      <p className="text-sm text-danger">
                         <Bilingual fr="Êtes-vous sûr de vouloir modifier le token Hugging Face ?" en="Are you sure you want to change the Hugging Face token?" />
                       </p>
                       <div className="mt-2 flex gap-2">
@@ -2199,20 +2183,20 @@ export default function DashboardPage() {
 
                 {/* Extraction Prompt */}
                 <div className="mt-6">
-                  <label className="block text-sm font-medium text-[#62686c] mb-2">
+                  <label className="block text-sm font-medium text-ink-muted mb-2">
                     <Bilingual fr="Prompt d'extraction LLM" en="LLM Extraction Prompt" />
                   </label>
-                  <p className="text-xs text-[#98a2b3] mb-2">
+                  <p className="text-xs text-ink-faint mb-2">
                     <Bilingual fr="Utilisez {text} comme placeholder pour le texte extrait par l'OCR." en="Use {text} as placeholder for the OCR-extracted text." />
                   </p>
                   <textarea
-                    className="w-full px-3 py-2 border border-[#bfc0c1] bg-[#f5f3f4] text-[#161a1d] rounded-lg transition-all duration-200 hover:border-[#a7aaac] hover:shadow-sm focus:outline-none focus:border-[#b1a7a6] focus:ring-2 focus:ring-[#b1a7a6]/30 font-mono text-sm"
+                    className="w-full px-3 py-2 border border-line-card bg-surface-raised text-ink placeholder:text-ink-faint rounded-lg transition-all duration-200 hover:border-line-hover hover:shadow-sm focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/30 font-mono text-sm"
                     rows={8}
                     value={extractionPrompt}
                     onChange={(event) => setExtractionPrompt(event.target.value)}
                     placeholder="Entrez le prompt d'extraction personnalisé..."
                   ></textarea>
-                  <p className="mt-1 text-xs text-[#98a2b3]">
+                  <p className="mt-1 text-xs text-ink-faint">
                     <Bilingual fr="Ce prompt est envoyé au LLM après l'OCR pour structurer les données extraites." en="This prompt is sent to the LLM after OCR to structure the extracted data." />
                   </p>
                 </div>
@@ -2242,7 +2226,7 @@ export default function DashboardPage() {
 
       {isModelUploadDialogOpen && (
         <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-[#101828]/50 p-4"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-overlay p-4"
           role="presentation"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !isUploadingModelFiles) {
@@ -2254,14 +2238,14 @@ export default function DashboardPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="model-upload-title"
-            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-6 shadow-xl"
+            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-lg border border-line bg-surface p-6 shadow-xl"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 id="model-upload-title" className="text-base font-semibold text-[#202939]">
+                <h2 id="model-upload-title" className="text-base font-semibold text-ink">
                   <Bilingual fr="Téléverser un modèle hors ligne" en="Upload an offline model" />
                 </h2>
-                <p className="mt-2 text-sm text-[#667085]">
+                <p className="mt-2 text-sm text-ink-muted">
                   <Bilingual
                     fr="Sélectionnez les fichiers GGUF du modèle, ses parties et éventuellement un projecteur. Limite de 24 Go par fichier. Les fichiers ne sont pas activés automatiquement."
                     en="Select the model GGUF file(s), shards, and optional projector. Maximum 24 GB per file. Uploads are not activated automatically."
@@ -2272,14 +2256,14 @@ export default function DashboardPage() {
                 type="button"
                 onClick={() => setIsModelUploadDialogOpen(false)}
                 disabled={isUploadingModelFiles}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#f7f8fa] disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label="Fermer"
                 title="Fermer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            <label htmlFor="gguf-model-files" className="mt-5 block text-sm font-medium text-[#62686c]">
+            <label htmlFor="gguf-model-files" className="mt-5 block text-sm font-medium text-ink-muted">
               <Bilingual fr="Fichiers GGUF" en="GGUF files" />
             </label>
             <input
@@ -2289,10 +2273,10 @@ export default function DashboardPage() {
               accept=".gguf"
               multiple
               onChange={(event) => setSelectedModelFiles(Array.from(event.target.files ?? []))}
-              className="mt-1 block w-full text-sm text-[#344054] file:mr-3 file:rounded-md file:border-0 file:bg-[#b1a7a6] file:px-3 file:py-2 file:text-sm file:font-medium file:text-[#161a1d] hover:file:bg-[#817a79]"
+              className="mt-1 block w-full text-sm text-ink-secondary file:mr-3 file:rounded-md file:border-0 file:bg-brand file:px-3 file:py-2 file:text-sm file:font-medium file:text-on-brand hover:file:bg-brand-strong"
             />
             {selectedModelFiles.length > 0 && (
-              <ul className="mt-2 space-y-1 text-xs text-[#667085]">
+              <ul className="mt-2 space-y-1 text-xs text-ink-muted">
                 {selectedModelFiles.map((file) => (
                   <li key={`${file.name}-${file.lastModified}`}>
                     {file.name} ({(file.size / 1024 ** 3).toFixed(2)} GB)
@@ -2311,14 +2295,14 @@ export default function DashboardPage() {
             >
               <Bilingual fr="Téléverser les fichiers" en="Upload files" />
             </Button>
-            <p className="mt-3 text-xs text-[#667085]">
+            <p className="mt-3 text-xs text-ink-muted">
               <Bilingual
                 fr="Pour les activer, configurez LLAMA_MODEL_PATH_IN_CONTAINER et redémarrez llama.cpp. Pour un projecteur, ajoutez aussi l’option --mmproj. Ensuite, actualisez la liste des identifiants."
                 en="To activate them, set LLAMA_MODEL_PATH_IN_CONTAINER and restart llama.cpp. For a projector, also configure --mmproj. Then refresh the model IDs."
               />
             </p>
             {uploadedModelFiles.length > 0 && (
-              <ul role="status" className="mt-3 space-y-1 border-t border-[#e7e9ed] pt-3 text-xs text-[#344054]">
+              <ul role="status" className="mt-3 space-y-1 border-t border-line-soft pt-3 text-xs text-ink-secondary">
                 {uploadedModelFiles.map((file) => (
                   <li key={file.filename}>
                     {file.filename}: <code>{file.path}</code>
@@ -2332,19 +2316,19 @@ export default function DashboardPage() {
 
       {sessionToRevoke && (
         <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-[#101828]/50 p-4"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-overlay p-4"
           role="presentation"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setSessionToRevoke(null);
           }}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="revoke-session-title" className="w-full max-w-sm rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-6 shadow-xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="revoke-session-title" className="w-full max-w-sm rounded-lg border border-line bg-surface p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 id="revoke-session-title" className="text-base font-semibold text-[#202939]"><Bilingual fr="Supprimer la session" en="Delete session" /></h2>
-                <p className="mt-2 text-sm text-[#667085]"><Bilingual fr="Voulez-vous vraiment supprimer cette session ? L'appareil devra se reconnecter." en="Are you sure you want to delete this session? The device will need to sign in again." /></p>
+                <h2 id="revoke-session-title" className="text-base font-semibold text-ink"><Bilingual fr="Supprimer la session" en="Delete session" /></h2>
+                <p className="mt-2 text-sm text-ink-muted"><Bilingual fr="Voulez-vous vraiment supprimer cette session ? L'appareil devra se reconnecter." en="Are you sure you want to delete this session? The device will need to sign in again." /></p>
               </div>
-              <button type="button" onClick={() => setSessionToRevoke(null)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#f7f8fa]" aria-label="Fermer" title="Fermer">
+              <button type="button" onClick={() => setSessionToRevoke(null)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-surface-subtle" aria-label="Fermer" title="Fermer">
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
@@ -2368,19 +2352,19 @@ export default function DashboardPage() {
 
       {showRevokeAllConfirmation && (
         <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-[#101828]/50 p-4"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-overlay p-4"
           role="presentation"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setShowRevokeAllConfirmation(false);
           }}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="revoke-all-title" className="w-full max-w-sm rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-6 shadow-xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="revoke-all-title" className="w-full max-w-sm rounded-lg border border-line bg-surface p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 id="revoke-all-title" className="text-base font-semibold text-[#202939]"><Bilingual fr="Supprimer toutes les sessions" en="Delete all sessions" /></h2>
-                <p className="mt-2 text-sm text-[#667085]"><Bilingual fr="Voulez-vous vraiment supprimer toutes les sessions actives ? Vous devrez vous reconnecter." en="Are you sure you want to delete all active sessions? You will need to sign in again." /></p>
+                <h2 id="revoke-all-title" className="text-base font-semibold text-ink"><Bilingual fr="Supprimer toutes les sessions" en="Delete all sessions" /></h2>
+                <p className="mt-2 text-sm text-ink-muted"><Bilingual fr="Voulez-vous vraiment supprimer toutes les sessions actives ? Vous devrez vous reconnecter." en="Are you sure you want to delete all active sessions? You will need to sign in again." /></p>
               </div>
-              <button type="button" onClick={() => setShowRevokeAllConfirmation(false)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#f7f8fa]" aria-label="Fermer" title="Fermer">
+              <button type="button" onClick={() => setShowRevokeAllConfirmation(false)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-surface-subtle" aria-label="Fermer" title="Fermer">
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
@@ -2403,7 +2387,7 @@ export default function DashboardPage() {
 
       {overviewDeletePdfId && (
         <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-[#101828]/50 p-4"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-overlay p-4"
           role="presentation"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !isDeletingOverviewPdf) {
@@ -2411,11 +2395,11 @@ export default function DashboardPage() {
             }
           }}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="delete-overview-pdfs-title" className="w-full max-w-md rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-6 shadow-xl">
-            <h2 id="delete-overview-pdfs-title" className="text-base font-semibold text-[#202939]">
+          <div role="dialog" aria-modal="true" aria-labelledby="delete-overview-pdfs-title" className="w-full max-w-md rounded-lg border border-line bg-surface p-6 shadow-xl">
+            <h2 id="delete-overview-pdfs-title" className="text-base font-semibold text-ink">
               <Bilingual fr="Supprimer le PDF ?" en="Delete this PDF?" />
             </h2>
-            <p className="mt-2 text-sm text-[#667085]">
+            <p className="mt-2 text-sm text-ink-muted">
               <Bilingual
                 fr="Cette action supprime définitivement le fichier PDF et ses données d’extraction."
                 en="This permanently deletes the PDF file and its extraction data."
@@ -2445,19 +2429,19 @@ export default function DashboardPage() {
 
       {showLogoutConfirmation && (
         <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-[#101828]/50 p-4"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-overlay p-4"
           role="presentation"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setShowLogoutConfirmation(false);
           }}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="logout-title" className="w-full max-w-md rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-6 shadow-xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="logout-title" className="w-full max-w-md rounded-lg border border-line bg-surface p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 id="logout-title" className="text-base font-semibold text-[#202939]"><Bilingual fr="Se déconnecter" en="Sign out" /></h2>
-                <p className="mt-2 text-sm text-[#667085]"><Bilingual fr="Voulez-vous vraiment quitter PDF Workspace ?" en="Are you sure you want to sign out of PDF Workspace?" /></p>
+                <h2 id="logout-title" className="text-base font-semibold text-ink"><Bilingual fr="Se déconnecter" en="Sign out" /></h2>
+                <p className="mt-2 text-sm text-ink-muted"><Bilingual fr="Voulez-vous vraiment quitter PDF Workspace ?" en="Are you sure you want to sign out of PDF Workspace?" /></p>
               </div>
-              <button type="button" onClick={() => setShowLogoutConfirmation(false)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#667085] hover:bg-[#f7f8fa]" aria-label="Fermer" title="Fermer">
+              <button type="button" onClick={() => setShowLogoutConfirmation(false)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-surface-subtle" aria-label="Fermer" title="Fermer">
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>

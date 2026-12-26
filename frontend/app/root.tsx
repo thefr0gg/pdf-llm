@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import {
   isRouteErrorResponse,
   Link,
@@ -10,6 +11,7 @@ import {
 
 import type { Route } from "./+types/root";
 import { Bilingual } from "./lib/i18n";
+import { APPEARANCE_STORAGE_KEY, applyAppearance, getStoredAppearance } from "./lib/theme";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
@@ -25,16 +27,44 @@ export const links: Route.LinksFunction = () => [
   },
 ];
 
+const themeInitScript = `(function(){try{var key=${JSON.stringify(APPEARANCE_STORAGE_KEY)};var saved=window.localStorage.getItem(key);var mode=saved==="light"||saved==="dark"||saved==="system"?saved:"system";var dark=mode==="dark"||(mode==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var theme=dark?"dark":"light";document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;}catch(error){document.documentElement.dataset.theme="light";document.documentElement.style.colorScheme="light";}})();`;
+
+function ThemeBoot() {
+  useEffect(() => {
+    applyAppearance(getStoredAppearance());
+
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleSystemChange = () => {
+      if (getStoredAppearance() === "system") applyAppearance("system");
+    };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== APPEARANCE_STORAGE_KEY) return;
+      applyAppearance(getStoredAppearance());
+    };
+
+    media.addEventListener("change", handleSystemChange);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      media.removeEventListener("change", handleSystemChange);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
+
+  return null;
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr">
+    <html lang="fr" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <Meta />
         <Links />
       </head>
       <body>
+        <ThemeBoot />
         {children}
         <ScrollRestoration />
         <Scripts />
@@ -66,34 +96,34 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const isNotFound = isRouteErrorResponse(error) && error.status === 404;
 
   return (
-    <main className="min-h-screen bg-[#f7f8fa] px-4 py-10 text-[#1f2933]">
+    <main className="min-h-screen bg-canvas px-4 py-10 text-ink">
       <div className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-[1120px] items-center justify-center">
         {isNotFound ? (
           <section className="text-center">
-            <p className="mt-6 text-sm font-semibold uppercase tracking-[0.12em] text-[#817a79]">404 Error</p>
-            <h1 className="mt-3 text-4xl font-semibold text-[#202939] sm:text-5xl"><Bilingual fr="Page introuvable" en="Page not found" /></h1>
-            <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-[#667085] sm:text-base">
+            <p className="mt-6 text-sm font-semibold uppercase tracking-[0.12em] text-brand-strong">404 Error</p>
+            <h1 className="mt-3 text-4xl font-semibold text-ink sm:text-5xl"><Bilingual fr="Page introuvable" en="Page not found" /></h1>
+            <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-ink-muted sm:text-base">
               The page you requested doesn't exist or may have moved.
             </p>
             <Link
               to="/documents"
-              className="mt-7 inline-flex h-10 items-center justify-center rounded-md bg-[#b1a7a6] px-5 text-sm font-medium text-[#161a1d] hover:bg-[#817a79]"
+              className="mt-7 inline-flex h-10 items-center justify-center rounded-md bg-brand px-5 text-sm font-medium text-on-brand hover:bg-brand-strong"
             >
               <Bilingual fr="Retour aux documents" en="Back to documents" />
             </Link>
           </section>
         ) : (
           <section className="w-full max-w-md text-center">
-            <h1 className="text-5xl font-bold text-[#202939]">{message}</h1>
-            <p className="mt-4 text-base text-[#667085]">{details}</p>
+            <h1 className="text-5xl font-bold text-ink">{message}</h1>
+            <p className="mt-4 text-base text-ink-muted">{details}</p>
             {stack && (
-              <pre className="mt-6 w-full overflow-x-auto rounded-lg border border-[#b3b5b7] bg-[#d3d3d3] p-4 text-left text-sm">
+              <pre className="mt-6 w-full overflow-x-auto rounded-lg border border-line bg-surface p-4 text-left text-sm">
                 <code>{stack}</code>
               </pre>
             )}
             <Link
               to="/documents"
-              className="mt-7 inline-flex h-10 items-center justify-center rounded-md bg-[#b1a7a6] px-5 text-sm font-medium text-[#161a1d] hover:bg-[#817a79]"
+              className="mt-7 inline-flex h-10 items-center justify-center rounded-md bg-brand px-5 text-sm font-medium text-on-brand hover:bg-brand-strong"
             >
               <Bilingual fr="Accéder aux documents" en="Go to documents" />
             </Link>

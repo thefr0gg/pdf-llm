@@ -72,12 +72,12 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex">
-      <div className="hidden lg:flex lg:w-1/2 bg-[#d3d3d3] items-center justify-center p-12">
-        <div className="max-w-md text-[#161a1d]">
+      <div className="hidden lg:flex lg:w-1/2 bg-surface items-center justify-center p-12">
+        <div className="max-w-md text-ink">
           <h2 className="text-3xl font-bold mb-4">
             <Bilingual fr="Bon retour" en="Welcome back" />
           </h2>
-          <p className="text-[#4f5559] text-lg">
+          <p className="text-ink-subtle text-lg">
             <Bilingual fr="Connectez-vous pour reprendre votre travail." en="Sign in to pick up right where you left off." />
           </p>
         </div>
@@ -85,10 +85,10 @@ export default function LoginPage() {
 
       <div className="flex-1 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full">
-          <h1 className="text-2xl font-bold text-[#161a1d] mb-1">
+          <h1 className="text-2xl font-bold text-ink mb-1">
             <Bilingual fr="Connexion" en="Sign in" />
           </h1>
-          <p className="text-[#62686c] mb-8">
+          <p className="text-ink-muted mb-8">
             <Bilingual fr="Saisissez vos identifiants pour continuer" en="Enter your credentials to continue" />
           </p>
 
