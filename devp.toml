@@ -4,8 +4,9 @@ config-version = "1.2"
 
 [[process]]
 name = "database"
-command = "docker compose up db"
-ready_port = 5432
+command = "docker compose -p pdf-llm-dev --env-file dev.env up --wait db && docker compose -p pdf-llm-dev --env-file dev.env logs -f db"
+ready_when = "Healthy"
+ready_timeout = 120
 
 [[process]]
 name = "backend"
@@ -15,7 +16,7 @@ depends_on = ["database"]
 ready_port = 8000
 autorestart = true
 watch = ["backend/**/*.py", "pyproject.toml"]
-env = { DB_HOST = "localhost", DB_PORT = "5432", DB_NAME = "webapp", DB_USER = "webapp", DB_PASSWORD = "webapp", CORS_ORIGINS = "http://localhost:5173", LLM_CONFIG_PATH = "../data/llm-config.json", LLM_MODELS_DIR = "../models/gguf" }
+env = { DB_HOST = "localhost", DB_PORT = "5433", DB_NAME = "webapp", DB_USER = "webapp", DB_PASSWORD = "webapp", CORS_ORIGINS = "http://localhost:5173", LLM_CONFIG_PATH = "../data/llm-config.json", LLM_MODELS_DIR = "../models/gguf" }
 
 [[process]]
 name = "frontend"
