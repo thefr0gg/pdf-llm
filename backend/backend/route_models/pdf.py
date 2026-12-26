@@ -40,16 +40,24 @@ class PdfExtractionResponse(BaseModel):
         from_attributes = True
 
 
-class PdfExtractionProgressResponse(BaseModel):
-    status: Literal["idle", "running"]
-    stage: Literal[
-        "reading_pdf",
-        "initializing_ocr",
-        "ocr",
-        "preparing_text",
-        "llm",
-        "saving",
-    ] | None = None
+PdfExtractionProgressStatus = Literal["idle", "running", "completed", "failed"]
+PdfExtractionStage = Literal[
+    "reading_pdf",
+    "initializing_ocr",
+    "ocr",
+    "preparing_text",
+    "llm",
+    "saving",
+]
+
+
+class PdfExtractionProgressEvent(BaseModel):
+    """A progress snapshot pushed over the extraction-progress WebSocket."""
+
+    type: Literal["progress"] = "progress"
+    pdf_id: str
+    status: PdfExtractionProgressStatus
+    stage: PdfExtractionStage | None = None
     current_page: int | None = None
     total_pages: int | None = None
 

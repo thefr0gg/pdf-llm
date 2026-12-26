@@ -29,7 +29,8 @@ from sqlalchemy.orm import Session
 from fastapi import (
     HTTPException,
     status,
-    Request
+    Request,
+    WebSocket,
 )
 
 # Models
@@ -191,7 +192,9 @@ class Auth(BaseModel):
     # ----------------
     # FastAPI helpers
     # ----------------
-    def get_current_user(self, request: Request) -> User:
+    def get_current_user(self, request: Request | WebSocket) -> User:
+        """Resolve the authenticated user from the HTTP or WebSocket cookie."""
+
         token = request.cookies.get("access_token")
         if not token:
             raise HTTPException(status_code=401, detail="Missing access token")

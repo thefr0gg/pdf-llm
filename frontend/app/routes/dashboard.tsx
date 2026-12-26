@@ -236,6 +236,12 @@ function ExtractionProgressLabel({ progress }: { progress: PdfExtractionProgress
     case "saving":
       return <Bilingual fr="Enregistrement du résultat" en="Saving results" />;
     default:
+      if (progress?.status === "completed") {
+        return <Bilingual fr="Extraction terminée" en="Extraction completed" />;
+      }
+      if (progress?.status === "failed") {
+        return <Bilingual fr="Extraction échouée" en="Extraction failed" />;
+      }
       return <Bilingual fr="Démarrage de l’extraction" en="Starting extraction" />;
   }
 }
@@ -940,27 +946,27 @@ export default function DashboardPage() {
     });
     setError(null);
     setMessage(null);
-    let shouldPoll = true;
-    const pollProgress = async () => {
-      while (shouldPoll) {
-        try {
-          const progress = await PdfService.getExtractionProgress(pdf.id);
-          if (!shouldPoll) return;
-          if (progress.status === "running") {
-            setExtractionProgress(progress);
-          }
-        } catch (cause) {
-          if (shouldPoll) {
-            console.error("[PDF] Failed to retrieve extraction progress", { pdfId: pdf.id, cause });
-            setError(`Could not retrieve extraction progress: ${formatError(cause)}`);
-          }
-          return;
-        }
-        await new Promise((resolve) => window.setTimeout(resolve, 750));
-      }
-    };
-    const progressPolling = pollProgress();
+
+    // The progress socket is subscribed before the extraction POST starts so
+    // fast early stages are not missed. Readiness also resolves when the
+    // socket fails, keeping progress reporting non-blocking for extraction.
+    let markReady!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      markReady = resolve;
+    });
+    const readyTimeout = window.setTimeout(markReady, 2000);
+    const progressStream = PdfService.openExtractionProgress(pdf.id, {
+      onProgress: (progress) => setExtractionProgress(progress),
+      onReady: markReady,
+      onUnavailable: (cause) => {
+        console.warn("[PDF] Extraction progress stream unavailable", { pdfId: pdf.id, cause });
+        markReady();
+      },
+    });
+
     try {
+      await ready;
+      window.clearTimeout(readyTimeout);
       const result = await PdfService.extract(pdf.id);
       console.info("[PDF] Extraction completed", { pdfId: pdf.id, pages: result.page_count });
       setPdfExtractionHistory((current) => {
@@ -978,8 +984,8 @@ export default function DashboardPage() {
       setError(errorMessage);
       return errorMessage;
     } finally {
-      shouldPoll = false;
-      await progressPolling;
+      window.clearTimeout(readyTimeout);
+      progressStream.close();
       setExtractionProgress(null);
       setIsExtracting(null);
     }

@@ -1,12 +1,27 @@
+import asyncio
+import contextlib
 import hashlib
 import math
 import time
+from functools import wraps
 from pathlib import Path
-from threading import Lock
 from typing import Any, Literal
 
 import httpx
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response, UploadFile, File, status
+from fastapi import (
+    APIRouter,
+    Body,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+    status,
+)
 from fastapi.responses import FileResponse
 from pydantic import ValidationError
 from sqlalchemy import func
@@ -18,12 +33,14 @@ from backend.auth.auth import Auth
 from backend.auth.dependency import get_auth
 from backend.database.deps import get_db
 from backend.database.tables import PdfExtraction, UploadedPdf, User
+from backend.extraction_progress import extraction_progress_broker
 from backend.route_models.pdf import (
     PdfBatchUploadItem,
     PdfBatchUploadResponse,
+    PdfExtractionProgressEvent,
     PdfExtractionRequest,
-    PdfExtractionProgressResponse,
     PdfExtractionResponse,
+    PdfExtractionStage,
     PdfOverviewResponse,
     PdfUploadLimitResponse,
     PdfUploadResponse,
@@ -44,34 +61,51 @@ from backend.resource_monitor import ProcessResourceMonitor
 from pypdf import PdfReader
 
 pdf_router = APIRouter(prefix="/api/v1/pdfs", tags=["pdfs"])
-_extraction_progress_lock = Lock()
-_extraction_progress: dict[str, PdfExtractionProgressResponse] = {}
 
 
 def _set_extraction_progress(
     pdf_id: str,
     status: Literal["running", "completed", "failed"],
-    stage: Literal[
-        "reading_pdf",
-        "initializing_ocr",
-        "ocr",
-        "preparing_text",
-        "llm",
-        "saving",
-    ] | None = None,
+    stage: PdfExtractionStage | None = None,
     current_page: int | None = None,
     total_pages: int | None = None,
-) -> None:
-    with _extraction_progress_lock:
-        if status == "running":
-            _extraction_progress[pdf_id] = PdfExtractionProgressResponse(
-                status="running",
-                stage=stage,
-                current_page=current_page,
-                total_pages=total_pages,
-            )
-        else:
-            _extraction_progress.pop(pdf_id, None)
+) -> PdfExtractionProgressEvent:
+    """Publish an extraction progress update to WebSocket subscribers.
+
+    This wrapper keeps the pipeline code readable while delegating all state
+    and cross-thread WebSocket fan-out to the shared progress broker.
+    """
+
+    return extraction_progress_broker.set_progress(
+        pdf_id=pdf_id,
+        status=status,
+        stage=stage,
+        current_page=current_page,
+        total_pages=total_pages,
+    )
+
+
+def _ensure_progress_terminal(handler):
+    """Ensure an extraction that crashes unexpectedly emits a terminal event.
+
+    Most pipeline failures explicitly publish a ``failed`` event before raising
+    an HTTPException. This guard covers unexpected exceptions and request
+    cancellation so a subscriber cannot remain stuck on a ``running`` stage.
+    """
+
+    @wraps(handler)
+    async def wrapper(*args, **kwargs):
+        pdf_id = kwargs.get("pdf_id") or (args[0] if args else None)
+        try:
+            return await handler(*args, **kwargs)
+        finally:
+            if (
+                isinstance(pdf_id, str)
+                and extraction_progress_broker.is_running(pdf_id)
+            ):
+                _set_extraction_progress(pdf_id, "failed")
+
+    return wrapper
 
 
 def _storage() -> PdfStorageManager:
@@ -450,6 +484,7 @@ async def get_pdf_overview(
 
 
 @pdf_router.post("/{pdf_id}/extract", response_model=PdfExtractionResponse)
+@_ensure_progress_terminal
 async def extract_pdf_data(
     pdf_id: str,
     request: Request,
@@ -720,27 +755,150 @@ async def extract_pdf_data(
     return extraction
 
 
-@pdf_router.get(
-    "/{pdf_id}/extraction-progress",
-    response_model=PdfExtractionProgressResponse,
-)
-async def get_pdf_extraction_progress(
-    pdf_id: str,
-    request: Request,
-    db: Session = Depends(get_db),
-    auth: Auth = Depends(get_auth),
-):
-    current_user = auth.get_current_user(request)
-    record = db.query(UploadedPdf).filter(
-        UploadedPdf.id == pdf_id,
-        UploadedPdf.user_id == current_user.matricule,
-    ).first()
-    if not record:
-        raise HTTPException(status_code=404, detail="PDF not found")
+def _allowed_websocket_origins() -> set[str]:
+    """Return normalized origins allowed to open authenticated WebSockets."""
 
-    with _extraction_progress_lock:
-        progress = _extraction_progress.get(pdf_id)
-    return progress or PdfExtractionProgressResponse(status="idle")
+    return {
+        origin.strip().rstrip("/")
+        for origin in settings.cors_origins.split(",")
+        if origin.strip()
+    }
+
+
+def _authorize_progress_socket(
+    websocket: WebSocket,
+    pdf_id: str,
+) -> tuple[str | None, int, str]:
+    """Authenticate and authorize a progress WebSocket during its handshake.
+
+    The database session is opened and closed inside this function so a
+    long-lived WebSocket does not keep a database connection checked out.
+    Returns ``(user_id, close_code, reason)``; a ``None`` user ID means the
+    handshake should be rejected with the supplied close code/reason.
+    """
+
+    session_factory = websocket.app.state.db_sessionmaker
+    with session_factory() as db:
+        auth = Auth(db=db)
+        try:
+            user = auth.get_current_user(websocket)
+        except HTTPException as exc:
+            if exc.status_code == status.HTTP_403_FORBIDDEN:
+                return None, 4403, "forbidden"
+            return None, 4401, "unauthorized"
+
+        record = (
+            db.query(UploadedPdf.id)
+            .filter(
+                UploadedPdf.id == pdf_id,
+                UploadedPdf.user_id == user.matricule,
+            )
+            .first()
+        )
+        if record is None:
+            return None, 4404, "not_found"
+        return user.matricule, 0, ""
+
+
+async def _wait_for_progress_socket_disconnect(websocket: WebSocket) -> None:
+    """Wait until the client closes the connection or disconnects."""
+
+    try:
+        while True:
+            message = await websocket.receive()
+            if message["type"] == "websocket.disconnect":
+                return
+    except WebSocketDisconnect:
+        return
+    except RuntimeError:
+        # Starlette raises RuntimeError if receive() is called after the
+        # connection has already been closed.
+        return
+
+
+@pdf_router.websocket("/{pdf_id}/extraction-progress/ws")
+async def stream_pdf_extraction_progress(websocket: WebSocket, pdf_id: str) -> None:
+    """Stream extraction pipeline progress for a single PDF over WebSocket.
+
+    The server sends an initial snapshot immediately after accepting the
+    connection, then pushes every stage/page update until a terminal
+    ``completed`` or ``failed`` event is sent.
+    """
+
+    # WebSockets do not use CORS preflight, so explicitly reject browser
+    # handshakes from origins outside the configured allowlist.
+    origin = websocket.headers.get("origin")
+    if origin and origin.rstrip("/") not in _allowed_websocket_origins():
+        logger.warning(
+            "PDF extraction progress socket rejected: pdf_id=%s origin=%s",
+            pdf_id,
+            origin,
+        )
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+
+    user_id, close_code, reason = await run_in_threadpool(
+        _authorize_progress_socket,
+        websocket,
+        pdf_id,
+    )
+    if user_id is None:
+        logger.warning(
+            "PDF extraction progress socket unauthorized: pdf_id=%s reason=%s",
+            pdf_id,
+            reason,
+        )
+        # Accepting before closing lets the browser observe the custom close
+        # code and distinguish an expired session from other failures.
+        await websocket.accept()
+        await websocket.close(code=close_code, reason=reason)
+        return
+
+    await websocket.accept()
+    queue, snapshot = extraction_progress_broker.subscribe(pdf_id)
+    logger.debug(
+        "PDF extraction progress socket connected: pdf_id=%s user=%s",
+        pdf_id,
+        user_id,
+    )
+    disconnect_task = asyncio.create_task(
+        _wait_for_progress_socket_disconnect(websocket)
+    )
+    try:
+        await websocket.send_json(snapshot.model_dump(mode="json"))
+        while True:
+            event_task = asyncio.create_task(queue.get())
+            done, _ = await asyncio.wait(
+                {event_task, disconnect_task},
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            if disconnect_task in done:
+                event_task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await event_task
+                break
+
+            event = event_task.result()
+            await websocket.send_json(event.model_dump(mode="json"))
+            if event.status in ("completed", "failed"):
+                with contextlib.suppress(RuntimeError):
+                    await websocket.close(code=status.WS_1000_NORMAL_CLOSURE)
+                break
+    except WebSocketDisconnect:
+        pass
+    except RuntimeError:
+        # The peer may disconnect between receiving an event and sending it.
+        pass
+    finally:
+        disconnect_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await disconnect_task
+        extraction_progress_broker.unsubscribe(pdf_id, queue)
+        logger.debug(
+            "PDF extraction progress socket disconnected: pdf_id=%s user=%s",
+            pdf_id,
+            user_id,
+        )
 
 
 @pdf_router.get(
@@ -820,5 +978,4 @@ async def delete_pdf(
     )
     db.delete(record)
     db.commit()
-    with _extraction_progress_lock:
-        _extraction_progress.pop(pdf_id, None)
+    extraction_progress_broker.clear(pdf_id)

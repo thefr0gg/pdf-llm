@@ -2,6 +2,33 @@ const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replac
 const BACKEND_UNAVAILABLE_MESSAGE =
   "Unable to connect to the server. Check that the backend is running and try again.";
 
+/**
+ * Build the absolute WebSocket URL for an API path.
+ * HttpOnly auth cookies are sent by the browser automatically during the
+ * WebSocket handshake, so the access token never appears in the URL.
+ */
+export function buildApiWebSocketUrl(path: string): string {
+  const url = new URL(`${API_URL}${path}`, window.location.origin);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  return url.toString();
+}
+
+/**
+ * Refresh the access-token cookie using the existing refresh-token endpoint.
+ * Returns true when the backend issued a fresh session cookie.
+ */
+export async function refreshAuthSession(): Promise<boolean> {
+  try {
+    const response = await fetchApiResponse(`${API_URL}/api/v1/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -52,11 +79,7 @@ async function request<T>(
 
   console.debug("[API] Response received", { method: options.method || "GET", path, status: response.status });
   if (response.status === 401 && retry && path !== "/api/v1/auth/refresh") {
-    const refreshResponse = await fetchApiResponse(`${API_URL}/api/v1/auth/refresh`, {
-      method: "POST",
-      credentials: "include",
-    });
-    if (refreshResponse.ok) return request<T>(path, options, false);
+    if (await refreshAuthSession()) return request<T>(path, options, false);
   }
 
   const data = await parseResponse(response);
