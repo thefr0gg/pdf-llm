@@ -203,6 +203,8 @@ function ExtractionMetrics({
     { key: "analysis-chars", label: <Bilingual fr="Caractères de sortie" en="Output characters" />, value: formatCount(extraction.analysis_chars) },
     { key: "prompt-tokens", label: <Bilingual fr="Tokens d’entrée" en="Prompt tokens" />, value: formatCount(extraction.llm_prompt_tokens) },
     { key: "completion-tokens", label: <Bilingual fr="Tokens de sortie" en="Completion tokens" />, value: formatCount(extraction.llm_completion_tokens) },
+    { key: "rag-references", label: <Bilingual fr="Passages RAG" en="RAG passages" />, value: formatCount(extraction.rag_reference_count) },
+    { key: "rag-duration", label: <Bilingual fr="Temps RAG" en="RAG time" />, value: formatDuration(extraction.rag_duration_ms) },
   ];
 
   return (
@@ -232,8 +234,12 @@ function ExtractionProgressLabel({ progress }: { progress: PdfExtractionProgress
       );
     case "preparing_text":
       return <Bilingual fr="Préparation du texte OCR" en="Preparing OCR text" />;
+    case "retrieval":
+      return <Bilingual fr="Recherche de passages similaires" en="Finding similar passages" />;
     case "llm":
       return <Bilingual fr="Analyse par le modèle" en="Analyzing with the model" />;
+    case "indexing":
+      return <Bilingual fr="Indexation du document" en="Indexing document" />;
     case "saving":
       return <Bilingual fr="Enregistrement du résultat" en="Saving results" />;
     default:

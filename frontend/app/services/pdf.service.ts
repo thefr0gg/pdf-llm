@@ -32,7 +32,9 @@ export type PdfExtractionStage =
   | "initializing_ocr"
   | "ocr"
   | "preparing_text"
+  | "retrieval"
   | "llm"
+  | "indexing"
   | "saving";
 
 export interface PdfExtractionProgress {
@@ -139,6 +141,10 @@ export interface PdfExtractionResponse {
   llm_completion_tokens: number | null;
   llm_model: string | null;
   ocr_language: string | null;
+  rag_reference_count: number | null;
+  rag_reference_docs: number | null;
+  rag_indexed_chunks: number | null;
+  rag_duration_ms: number | null;
   created_at: string;
 }
 

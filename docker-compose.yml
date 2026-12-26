@@ -1,6 +1,9 @@
 services:
   db:
-    image: ${POSTGRES_IMAGE:-postgres:16-alpine}
+    # pgvector build of the official Postgres image; required for RAG
+    # (the vector extension). Override with POSTGRES_IMAGE if your registry
+    # mirrors a different pgvector image.
+    image: ${POSTGRES_IMAGE:-pgvector/pgvector:pg16}
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER:-webapp}
@@ -49,6 +52,8 @@ services:
       LLM_BASE_URL: http://llama:8080/v1
       LLM_MODELS_DIR: /models
       LLM_MODEL_UPLOAD_MAX_GB: ${LLM_MODEL_UPLOAD_MAX_GB:-24}
+      # Keep the RAG embedding model weights in the persistent llm_data volume.
+      HF_HOME: /app/data/hf-cache
     depends_on:
       db:
         condition: service_healthy

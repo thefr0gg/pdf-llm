@@ -34,6 +34,10 @@ class PdfExtractionResponse(BaseModel):
     llm_completion_tokens: int | None = None
     llm_model: str | None = None
     ocr_language: str | None = None
+    rag_reference_count: int | None = None
+    rag_reference_docs: int | None = None
+    rag_indexed_chunks: int | None = None
+    rag_duration_ms: int | None = None
     created_at: datetime
 
     class Config:
@@ -46,7 +50,9 @@ PdfExtractionStage = Literal[
     "initializing_ocr",
     "ocr",
     "preparing_text",
+    "retrieval",
     "llm",
+    "indexing",
     "saving",
 ]
 

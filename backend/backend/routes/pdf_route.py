@@ -57,6 +57,13 @@ from backend.llm.extraction_schema import (
 )
 from backend.logger import logger
 from backend.pdf_ocr import recognize_pdf_pages
+from backend.rag import (
+    RAG_SYSTEM_PROMPT_ADDENDUM,
+    build_extraction_context,
+    embedding_model_name,
+    index_pdf_chunks,
+    prepare_rag_context,
+)
 from backend.resource_monitor import ProcessResourceMonitor
 from pypdf import PdfReader
 
@@ -606,7 +613,50 @@ async def extract_pdf_data(
             detail="OCR did not detect any text in this PDF.",
         )
 
-    bounded_text = extracted_text[:16000]
+    document_ocr_confidence = _average_ocr_confidence(ocr_data)
+
+    rag_started = time.perf_counter()
+    rag_context = None
+    if settings.rag_enabled:
+        _set_extraction_progress(
+            pdf_id,
+            "running",
+            "retrieval",
+            current_page=page_count,
+            total_pages=page_count,
+        )
+        logger.info("PDF RAG retrieval started: pdf_id=%s", pdf_id)
+        try:
+            rag_context = await run_in_threadpool(
+                prepare_rag_context,
+                request.app.state.db_sessionmaker,
+                pages=ocr_data,
+                exclude_pdf_id=pdf_id,
+            )
+        except Exception as exc:
+            # Extraction must not fail because retrieval is unavailable; fall
+            # back to the plain truncated-text prompt.
+            logger.exception(
+                "PDF RAG retrieval failed; falling back to truncated text: pdf_id=%s error=%s",
+                pdf_id,
+                exc,
+            )
+            rag_context = None
+
+    if rag_context is not None:
+        bounded_text = build_extraction_context(
+            selected_text=rag_context.selected_text,
+            references=rag_context.references,
+        )
+        logger.info(
+            "PDF RAG context ready: pdf_id=%s document_chars=%d references=%d elapsed=%.2fs",
+            pdf_id,
+            rag_context.document_chars,
+            len(rag_context.references),
+            time.perf_counter() - rag_started,
+        )
+    else:
+        bounded_text = extracted_text[:16000]
     extraction_prompt = config["extraction_prompt"].replace("{text}", bounded_text)
     custom_prompt = payload.custom_prompt.strip() if payload and payload.custom_prompt else ""
     if custom_prompt:
@@ -624,12 +674,16 @@ async def extract_pdf_data(
     )
     logger.info("PDF LLM extraction started: pdf_id=%s model=%s text_chars=%d base_url=%s", pdf_id, config["model_name"], len(extracted_text), settings.llm_base_url)
 
+    system_prompt = LLM_EXTRACTION_SYSTEM_PROMPT
+    if rag_context is not None and rag_context.references:
+        system_prompt = f"{LLM_EXTRACTION_SYSTEM_PROMPT}\n\n{RAG_SYSTEM_PROMPT_ADDENDUM}"
+
     try:
         completion = await chat_completion(
             base_url=settings.llm_base_url,
             model=config["model_name"],
             messages=[
-                {"role": "system", "content": LLM_EXTRACTION_SYSTEM_PROMPT},
+                {"role": "system", "content": system_prompt},
                 {"role": "user", "content": extraction_prompt},
             ],
             max_tokens=2048,
@@ -705,6 +759,48 @@ async def extract_pdf_data(
         ) from exc
     analysis = structured_analysis.model_dump_json(indent=2)
 
+    rag_duration_ms: int | None = None
+    rag_indexed_chunks: int | None = None
+    if rag_context is not None:
+        _set_extraction_progress(
+            pdf_id,
+            "running",
+            "indexing",
+            current_page=page_count,
+            total_pages=page_count,
+        )
+        logger.info(
+            "PDF RAG indexing started: pdf_id=%s chunks=%d",
+            pdf_id,
+            len(rag_context.chunks),
+        )
+        try:
+            rag_indexed_chunks = await run_in_threadpool(
+                index_pdf_chunks,
+                request.app.state.db_sessionmaker,
+                pdf_id=pdf_id,
+                user_id=current_user.matricule,
+                chunks=rag_context.chunks,
+                embeddings=rag_context.embeddings,
+                ocr_avg_confidence=document_ocr_confidence,
+                model_name=embedding_model_name(),
+            )
+        except Exception as exc:
+            # The extraction itself is complete and valid; corpus indexing is
+            # best-effort so a vector-store hiccup cannot lose results.
+            logger.exception(
+                "PDF RAG indexing failed: pdf_id=%s error=%s",
+                pdf_id,
+                exc,
+            )
+        rag_duration_ms = round((time.perf_counter() - rag_started) * 1000)
+        logger.info(
+            "PDF RAG indexing completed: pdf_id=%s indexed_chunks=%s elapsed_ms=%s",
+            pdf_id,
+            rag_indexed_chunks,
+            rag_duration_ms,
+        )
+
     logger.info("PDF extraction completed: pdf_id=%s total_elapsed=%.2fs analysis_chars=%d", pdf_id, total_duration_ms / 1000, len(analysis))
     _set_extraction_progress(
         pdf_id,
@@ -732,6 +828,16 @@ async def extract_pdf_data(
         llm_completion_tokens=completion.completion_tokens,
         llm_model=config["model_name"],
         ocr_language=ocr_language,
+        rag_reference_count=(
+            len(rag_context.references) if rag_context is not None else None
+        ),
+        rag_reference_docs=(
+            len({passage.pdf_id for passage in rag_context.references})
+            if rag_context is not None
+            else None
+        ),
+        rag_indexed_chunks=rag_indexed_chunks,
+        rag_duration_ms=rag_duration_ms,
     )
     db.add(extraction)
     try:

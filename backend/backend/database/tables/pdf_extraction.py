@@ -44,6 +44,10 @@ class PdfExtraction(Base):
     llm_completion_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     llm_model: Mapped[str | None] = mapped_column(String(255), nullable=True)
     ocr_language: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    rag_reference_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rag_reference_docs: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rag_indexed_chunks: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rag_duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )

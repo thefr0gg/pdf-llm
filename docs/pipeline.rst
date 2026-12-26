@@ -12,16 +12,32 @@ Request flow
 3. Renders each page to an image with ``pypdfium2`` and runs PaddleOCR.
 4. Stores each page's recognized text and raw PaddleOCR prediction JSON in the
    result. Temporary image paths are removed from stored prediction JSON.
-5. Joins the OCR text in page order. The text passed to the LLM and the
+5. When RAG is enabled (``RAG_ENABLED=true``), chunks the per-page OCR text,
+   embeds every chunk with the configured sentence-transformers model, selects
+   the most representative chunks within ``RAG_DOCUMENT_CHAR_BUDGET``
+   characters, and retrieves similar passages from the pgvector corpus
+   (``pdf_text_chunks``) using cosine distance, excluding the PDF being
+   extracted. Reference passages from previously processed documents are
+   prepended to the prompt under ``REFERENCE PASSAGES`` and a system-prompt
+   addendum instructs the model to use them only to clarify unclear text,
+   never as a source of facts. When RAG is disabled or unavailable, the
+   plain OCR text truncated to 16,000 characters is used instead.
+6. Joins the OCR text in page order. The text passed to the LLM and the
    ``extracted_text`` stored in history are limited to the first 16,000
-   characters. ``extracted_text_chars`` records the full OCR character count
-   before truncation.
-6. Sends a chat-completion request to ``LLM_BASE_URL`` with the configured
+   characters (or the RAG-selected text plus references). ``extracted_text_chars``
+   records the full OCR character count before truncation.
+7. Sends a chat-completion request to ``LLM_BASE_URL`` with the configured
    ``model_name``, extraction prompt, a 2,048-token output limit, and a
    constrained JSON response schema.
-7. Validates and normalizes the model response against the extraction schema.
+8. Validates and normalizes the model response against the extraction schema.
    Invalid or empty responses fail the request and are not saved.
-8. Saves a valid result and its metrics as a ``pdf_extractions`` row.
+9. When RAG was used, the document's fresh chunks and embeddings replace the
+   earlier corpus rows for this PDF, so later extractions can retrieve them.
+   Indexing is best-effort: an indexing failure never fails an otherwise
+   successful extraction.
+10. Saves a valid result and its metrics as a ``pdf_extractions`` row, including
+    RAG observability metrics (reference count, reference documents, indexed
+    chunks, RAG duration).
 
 OCR is run on every page, including digitally generated PDFs. There is no
 separate embedded-text extraction path that bypasses OCR.
