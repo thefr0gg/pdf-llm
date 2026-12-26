@@ -148,7 +148,7 @@ function PdfExtractionDetails({
   unavailableOcrData?: ReactNode;
 }) {
   return (
-    <article className="rounded-md border border-[#e7e9ed] p-4">
+    <article className="p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">{title}</h2>
         <time className="text-xs text-[#98a2b3]" dateTime={extraction.created_at}>
