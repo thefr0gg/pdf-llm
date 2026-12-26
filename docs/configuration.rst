@@ -140,6 +140,77 @@ backend when necessary. The admin token endpoint attempts to update a local
 without mounting that file into the backend container; an API update may
 therefore not survive a container restart.
 
+RAG (retrieval-augmented extraction)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+When ``RAG_ENABLED=true`` (the default), PDF extraction augments the prompt
+with similar passages retrieved from a pgvector corpus of previously processed
+documents. The backend uses PostgreSQL with the pgvector extension
+(``pgvector/pgvector:pg16`` in the default Compose stack). The embedding model
+weights are downloaded from Hugging Face on first use unless pre-warmed with
+``scripts/download_rag_models.py``; they live in the ``llm_data`` volume under
+``HF_HOME=/app/data/hf-cache``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 32 18 50
+
+   * - Variable
+     - Default
+     - Purpose
+   * - ``RAG_ENABLED``
+     - ``true``
+     - Enable retrieval-augmented extraction. Set to ``false`` to fall back to
+       plain truncated-text extraction.
+   * - ``RAG_EMBEDDING_MODEL``
+     - ``sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2``
+     - Sentence-Transformers model id or local path used to embed chunks and
+       retrieval queries.
+   * - ``RAG_EMBEDDING_DIMENSIONS``
+     - ``384``
+     - Expected vector dimension. Must match the embedding model; changing it
+       requires re-indexing the corpus (re-extract documents or clear
+       ``pdf_text_chunks``).
+   * - ``RAG_DEVICE``
+     - ``cpu``
+     - Device passed to SentenceTransformer (``cpu`` or ``cuda``).
+   * - ``RAG_CHUNK_SIZE``
+     - ``900``
+     - Maximum characters per OCR text chunk.
+   * - ``RAG_CHUNK_OVERLAP``
+     - ``150``
+     - Overlap between consecutive character windows when splitting long text.
+   * - ``RAG_INDEX_MAX_CHUNKS``
+     - ``400``
+     - Maximum chunks kept for a document; larger documents are re-chunked with
+       wider chunks instead of producing thousands of tiny chunks.
+   * - ``RAG_DOCUMENT_CHAR_BUDGET``
+     - ``12000``
+     - Characters of the current document sent to the LLM when RAG is enabled.
+   * - ``RAG_REFERENCE_TOP_K``
+     - ``6``
+     - Maximum reference passages retrieved from the corpus per extraction.
+   * - ``RAG_REFERENCE_QUERIES``
+     - ``4``
+     - Number of representative chunks used as retrieval queries.
+   * - ``RAG_REFERENCE_MIN_SIMILARITY``
+     - ``0.55``
+     - Minimum cosine similarity for a retrieved passage to be included.
+   * - ``RAG_REFERENCE_CHAR_BUDGET``
+     - ``4000``
+     - Total characters allowed across all reference passages.
+   * - ``RAG_MAX_PASSAGES_PER_PDF``
+     - ``2``
+     - Maximum passages taken from any single source document.
+
+Retrieval excludes the PDF currently being extracted, deduplicates across
+queries, caps repetition per source document, and fits the character budget.
+Indexing replaces a document's earlier corpus rows on every re-extraction and
+is best-effort: an indexing failure never fails an otherwise successful
+extraction. Extraction history records RAG observability metrics
+(``rag_reference_count``, ``rag_reference_docs``, ``rag_indexed_chunks``,
+``rag_duration_ms``).
+
 Logging and CORS
 ~~~~~~~~~~~~~~~~
 
