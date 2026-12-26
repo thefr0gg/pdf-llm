@@ -5,6 +5,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Any, Literal
 
+import httpx
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response, UploadFile, File, status
 from fastapi.responses import FileResponse
 from pydantic import ValidationError
@@ -75,6 +76,15 @@ def _set_extraction_progress(
 
 def _storage() -> PdfStorageManager:
     return PdfStorageManager(settings.pdf_storage_dir, settings.pdf_max_bytes)
+
+
+def _chat_template_kwargs_for_model(model_name: str) -> dict[str, object] | None:
+    # The configured model name may be a llama.cpp model ID or a full path
+    # (for example "/models/qwen3.5-4b-q4_k_m.gguf").
+    basename = Path(model_name.replace("\\", "/")).name.lower()
+    if basename.startswith("qwen3"):
+        return {"enable_thinking": False}
+    return None
 
 
 def _sha256_file(path: Path) -> str:
@@ -590,12 +600,27 @@ async def extract_pdf_data(
             max_tokens=2048,
             timeout_seconds=settings.llm_timeout_seconds,
             response_format=LLM_EXTRACTION_RESPONSE_FORMAT,
-            chat_template_kwargs=(
-                {"enable_thinking": False}
-                if config["model_name"].lower().startswith("qwen3")
-                else None
+            chat_template_kwargs=_chat_template_kwargs_for_model(
+                config["model_name"]
             ),
         )
+    except httpx.TimeoutException as exc:
+        _set_extraction_progress(pdf_id, "failed", "llm")
+        logger.error(
+            "PDF LLM extraction timed out: pdf_id=%s model=%s timeout_seconds=%d error=%s",
+            pdf_id,
+            config["model_name"],
+            settings.llm_timeout_seconds,
+            exc,
+            exc_info=True,
+        )
+        raise HTTPException(
+            status_code=504,
+            detail=(
+                "The local LLM did not respond within the configured timeout. "
+                "Increase LLM_TIMEOUT_SECONDS if prompt processing is slow."
+            ),
+        ) from exc
     except Exception as exc:
         _set_extraction_progress(pdf_id, "failed", "llm")
         logger.error("PDF LLM extraction failed: pdf_id=%s model=%s error=%s", pdf_id, config["model_name"], exc, exc_info=True)

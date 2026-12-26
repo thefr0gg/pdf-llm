@@ -118,8 +118,11 @@ PDF, OCR, and model settings
      - ``http://llama:8080/v1``
      - OpenAI-compatible endpoint used by PDF extraction and model discovery.
    * - ``LLM_TIMEOUT_SECONDS``
-     - ``120``
-     - Timeout for the PDF pipeline's chat-completion request.
+     - ``300``
+     - Idle timeout in seconds for the PDF pipeline's streamed
+       chat-completion request. It bounds connection time, the wait before the
+       first streamed token (prompt prefill), and the gap between streamed
+       chunks, rather than the total generation time.
    * - ``LLM_MODELS_DIR``
      - ``<repository>/models/gguf``
      - Directory for admin-uploaded GGUF files. Compose overrides it to

@@ -120,7 +120,7 @@ def main() -> None:
         "LLM_MAX_MEMORY_MB=8192",
         "LLM_CONFIG_PATH=data/llm-config.json",
         "LLM_BASE_URL=http://llama:8080/v1",
-        "LLM_TIMEOUT_SECONDS=120",
+        "LLM_TIMEOUT_SECONDS=300",
         f"LLAMA_EXTERNAL_PORT={llama_external_port}",
         f"LLAMA_IMAGE={llama_image}",
         f"LLAMA_MODEL_PATH_IN_CONTAINER={llama_model}",

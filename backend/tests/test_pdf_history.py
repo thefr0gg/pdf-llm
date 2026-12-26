@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -374,7 +375,7 @@ class PdfHistoryTests(unittest.TestCase):
                 return_value={
                     "ocr_language": "en",
                     "extraction_prompt": "{text}",
-                    "model_name": "qwen3.5-4b-q4_k_m",
+                    "model_name": "/models/qwen3.5-4b-q4_k_m.gguf",
                 },
             ),
             patch.object(
@@ -426,7 +427,10 @@ class PdfHistoryTests(unittest.TestCase):
                 )
                 self.assertEqual(result.json()["llm_prompt_tokens"], 42)
                 self.assertEqual(result.json()["llm_completion_tokens"], 7)
-                self.assertEqual(result.json()["llm_model"], "qwen3.5-4b-q4_k_m")
+                self.assertEqual(
+                    result.json()["llm_model"],
+                    "/models/qwen3.5-4b-q4_k_m.gguf",
+                )
                 self.assertEqual(result.json()["ocr_language"], "en")
                 self.assertEqual(
                     result.json()["ocr_data"][0]["predictions"][0]["res"]["rec_scores"],
@@ -480,6 +484,48 @@ class PdfHistoryTests(unittest.TestCase):
             headers={"x-user": "other"},
         )
         self.assertEqual(unauthorized.status_code, 404)
+
+    def test_llm_timeout_returns_gateway_timeout(self):
+        uploaded = self._upload(b"%PDF-1.7\nscanned sample")
+        pdf_id = uploaded.json()["id"]
+        timeout = httpx.ReadTimeout(
+            "timed out",
+            request=httpx.Request("POST", "http://llama/v1/chat/completions"),
+        )
+
+        with (
+            patch.object(
+                pdf_route,
+                "PdfReader",
+                return_value=SimpleNamespace(pages=[object()]),
+            ),
+            patch.object(
+                pdf_route,
+                "recognize_pdf_pages",
+                return_value={0: {"text": "recognized text", "predictions": []}},
+            ),
+            patch.object(
+                pdf_route,
+                "get_llm_config",
+                return_value={
+                    "ocr_language": "en",
+                    "extraction_prompt": "{text}",
+                    "model_name": "/models/qwen3.5-4b-q4_k_m.gguf",
+                },
+            ),
+            patch.object(
+                pdf_route,
+                "chat_completion",
+                side_effect=timeout,
+            ),
+        ):
+            result = self.client.post(f"/api/v1/pdfs/{pdf_id}/extract")
+
+        self.assertEqual(result.status_code, 504)
+        self.assertIn("configured timeout", result.json()["detail"])
+        history = self.client.get(f"/api/v1/pdfs/{pdf_id}/extractions")
+        self.assertEqual(history.status_code, 200)
+        self.assertEqual(history.json(), [])
 
     def test_empty_or_truncated_llm_answer_is_not_saved(self):
         invalid_responses = [

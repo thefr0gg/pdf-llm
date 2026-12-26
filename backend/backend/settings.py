@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     llm_max_memory_mb: int = 8192
     llm_config_path: str = "data/llm-config.json"
     llm_base_url: str = "http://llama:8080/v1"
-    llm_timeout_seconds: int = 120
+    llm_timeout_seconds: int = 300
     llm_models_dir: str = str(Path(__file__).resolve().parents[2] / "models" / "gguf")
     llm_model_upload_max_gb: int = Field(default=24, ge=1)
 
