@@ -134,10 +134,12 @@ uploads and can inspect extraction history for any PDF.
    * - ``POST /{pdf_id}/extract``
      - —
      - OCRs the PDF, calls the configured LLM, and saves a successful run.
-   * - ``GET /{pdf_id}/extraction-progress``
+   * - ``WS /{pdf_id}/extraction-progress/ws``
      - —
-     - Reports the current pipeline stage and OCR page progress for an
-       extraction in progress.
+     - Streams extraction pipeline progress for one PDF. The connection uses
+       the ``access_token`` cookie, verifies PDF ownership once during the
+       handshake, and immediately sends the current progress snapshot. See
+       :ref:`extraction-progress-websocket` for the message format.
    * - ``GET /{pdf_id}/extractions``
      - —
      - Lists successful extraction-history entries, newest first. The PDF owner
@@ -153,6 +155,36 @@ uploads and can inspect extraction history for any PDF.
 An upload must have a ``.pdf`` filename, start with the PDF signature, and not
 exceed ``PDF_MAX_BYTES`` (25 MiB by default). Duplicate detection is based on
 the SHA-256 of exact file bytes and is scoped to the uploading user.
+
+.. _extraction-progress-websocket:
+
+Extraction progress WebSocket
+-----------------------------
+
+``WS /api/v1/pdfs/{pdf_id}/extraction-progress/ws`` pushes extraction status
+instead of requiring repeated HTTP polling. Browsers authenticate with the
+same HTTP-only ``access_token`` cookie used by the REST API, and the server
+verifies ownership before subscribing the connection. The server sends an
+initial snapshot immediately, then one message for every pipeline update::
+
+    {
+      "type": "progress",
+      "pdf_id": "<uuid>",
+      "status": "idle | running | completed | failed",
+      "stage": "reading_pdf | initializing_ocr | ocr | preparing_text | llm | saving | null",
+      "current_page": 1,
+      "total_pages": 5
+    }
+
+Only ``running`` snapshots are retained for later subscribers. ``completed``
+and ``failed`` are terminal events sent to currently connected clients before
+the server closes the socket; a reconnect after completion therefore receives
+an ``idle`` snapshot. The connection is rejected with close code ``4401`` when
+the cookie is missing or expired, ``4403`` for an inactive account, ``4404``
+when the PDF is missing or not owned by the user, and ``1008`` for a browser
+origin outside ``CORS_ORIGINS``. Progress uses an in-process broker, matching
+the single-Uvicorn-worker deployment; multi-process deployments would require
+an external pub/sub transport.
 
 LLM discovery and administration
 --------------------------------

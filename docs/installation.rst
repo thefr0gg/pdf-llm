@@ -168,14 +168,14 @@ Build the Sphinx HTML documentation from the repository root:
 
 .. code-block:: powershell
 
-   poetry run sphinx-build -b html backend/docs backend/docs/_build/html
+   poetry run sphinx-build -b html docs docs/_build/html
 
-The generated site is in ``backend/docs/_build/html``. For a live local preview
+The generated site is in ``docs/_build/html``. For a live local preview
 that rebuilds when source files change, run:
 
 .. code-block:: powershell
 
-   poetry run sphinx-autobuild backend/docs backend/docs/_build/html --host 127.0.0.1 --port 9000
+   poetry run sphinx-autobuild docs docs/_build/html --host 127.0.0.1 --port 9000
 
 Open ``http://127.0.0.1:9000``. The ``docs`` process in ``devp.toml`` uses the
 same source, output directory, host, and port.

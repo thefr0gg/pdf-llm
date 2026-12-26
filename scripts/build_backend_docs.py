@@ -28,8 +28,8 @@ log = logging.getLogger("rich")
 # Get the script directory
 script_dir = Path(__file__).parent
 
-# Construct the docs path
-docs_path = script_dir.parent / "backend/docs"
+# Construct the docs path (documentation lives at the repository root)
+docs_path = script_dir.parent / "docs"
 
 
 def install_libs_packages() -> None:

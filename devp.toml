@@ -28,6 +28,6 @@ autorestart = true
 
 [[process]]
 name = "docs"
-command = "poetry run sphinx-autobuild backend/docs backend/docs/_build/html --host 127.0.0.1 --port 9000"
+command = "poetry run sphinx-autobuild docs docs/_build/html --host 127.0.0.1 --port 9000"
 autostart = false
 ready_port = 9000
