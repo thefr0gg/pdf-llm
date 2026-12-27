@@ -25,9 +25,12 @@ export function Button({
     "font-medium rounded-md border cursor-pointer inline-flex items-center justify-center active:translate-y-px disabled:cursor-not-allowed disabled:active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas";
 
   const variantStyles = {
-    primary: "border-brand bg-brand text-on-brand hover:border-brand-hover hover:bg-brand-hover disabled:border-control-disabled disabled:bg-control-disabled disabled:text-ink-faint",
-    secondary: "border-line-strong bg-surface text-ink hover:bg-control-hover disabled:border-control-disabled disabled:bg-control-disabled disabled:text-ink-faint",
-    danger: "border-danger-line bg-danger-bg text-danger hover:bg-danger-bg-hover disabled:border-control-disabled disabled:bg-control-disabled disabled:text-ink-faint",
+    primary:
+      "border-brand bg-brand text-on-brand hover:border-brand-hover hover:bg-brand-hover disabled:border-control-disabled disabled:bg-control-disabled disabled:text-ink-faint",
+    secondary:
+      "border-line-strong bg-surface text-ink hover:bg-control-hover disabled:border-control-disabled disabled:bg-control-disabled disabled:text-ink-faint",
+    danger:
+      "border-danger-line bg-danger-bg text-danger hover:bg-danger-bg-hover disabled:border-control-disabled disabled:bg-control-disabled disabled:text-ink-faint",
   };
 
   const sizeStyles = {
@@ -43,7 +46,7 @@ export function Button({
         variantStyles[variant],
         sizeStyles[size],
         isLoading && "opacity-50 cursor-not-allowed",
-        className
+        className,
       )}
       disabled={disabled || isLoading}
       {...props}
@@ -93,10 +96,7 @@ export function Input({ label, error, className, id, type, ...props }: InputProp
   return (
     <div className="w-full">
       {label && (
-        <label
-          htmlFor={inputId}
-          className="block text-sm font-medium text-ink-secondary mb-1"
-        >
+        <label htmlFor={inputId} className="block text-sm font-medium text-ink-secondary mb-1">
           {label}
         </label>
       )}
@@ -108,7 +108,7 @@ export function Input({ label, error, className, id, type, ...props }: InputProp
             "w-full px-3 py-2 border border-line-strong bg-surface text-sm text-ink placeholder:text-ink-faint rounded-md transition-colors duration-150 hover:border-brand focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/30",
             isPassword && "pr-10",
             error && "border-danger focus:ring-danger",
-            className
+            className,
           )}
           {...props}
         />
@@ -120,9 +120,11 @@ export function Input({ label, error, className, id, type, ...props }: InputProp
             onClick={() => setIsPasswordVisible((visible) => !visible)}
             className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md border-0 bg-transparent p-0 text-ink-muted hover:bg-transparent hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
-            {isPasswordVisible
-              ? <EyeOff className="h-4 w-4" aria-hidden="true" />
-              : <Eye className="h-4 w-4" aria-hidden="true" />}
+            {isPasswordVisible ? (
+              <EyeOff className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Eye className="h-4 w-4" aria-hidden="true" />
+            )}
           </button>
         )}
       </div>
@@ -137,10 +139,7 @@ interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function Card({ className, children, ...props }: CardProps) {
   return (
-    <div
-      className={cn("sheet p-6", className)}
-      {...props}
-    >
+    <div className={cn("sheet p-6", className)} {...props}>
       {children}
     </div>
   );
@@ -160,10 +159,7 @@ export function Alert({ type = "info", className, children, ...props }: AlertPro
   };
 
   return (
-    <div
-      className={cn("border rounded-lg p-4", typeStyles[type], className)}
-      {...props}
-    >
+    <div className={cn("border rounded-lg p-4", typeStyles[type], className)} {...props}>
       {children}
     </div>
   );
@@ -187,14 +183,7 @@ export function Loader({ size = "md" }: LoaderProps) {
       fill="none"
       viewBox="0 0 24 24"
     >
-      <circle
-        className="opacity-25"
-        cx="12"
-        cy="12"
-        r="10"
-        stroke="currentColor"
-        strokeWidth="4"
-      />
+      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
       <path
         className="opacity-75"
         fill="currentColor"

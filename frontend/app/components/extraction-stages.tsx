@@ -2,7 +2,15 @@ import { Bilingual } from "../lib/i18n";
 import type { PdfExtractionProgress, PdfExtractionStage } from "../services/pdf.service";
 
 // In the order the backend runs them; starting OCR belongs to the OCR step.
-const STEPS: PdfExtractionStage[] = ["reading_pdf", "ocr", "preparing_text", "retrieval", "llm", "indexing", "saving"];
+const STEPS: PdfExtractionStage[] = [
+  "reading_pdf",
+  "ocr",
+  "preparing_text",
+  "retrieval",
+  "llm",
+  "indexing",
+  "saving",
+];
 
 export function ExtractionProgressLabel({ progress }: { progress: PdfExtractionProgress | null }) {
   switch (progress?.stage) {
@@ -51,7 +59,10 @@ export function ExtractionStages({ progress }: { progress: PdfExtractionProgress
         let fill = done || index < current ? 1 : 0;
         // OCR is the long step, so its segment follows the pages.
         if (index === current && !done) {
-          fill = step === "ocr" && pages > 0 ? Math.max(0.08, (progress?.current_page ?? 0) / pages) : 0.6;
+          fill =
+            step === "ocr" && pages > 0
+              ? Math.max(0.08, (progress?.current_page ?? 0) / pages)
+              : 0.6;
         }
         return (
           <span key={step} className="h-1.5 flex-1 overflow-hidden bg-surface-track">

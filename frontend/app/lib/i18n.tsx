@@ -6,11 +6,7 @@ interface BilingualProps {
   className?: string;
 }
 
-export function Bilingual({
-  fr,
-  frClassName,
-  className,
-}: BilingualProps) {
+export function Bilingual({ fr, frClassName, className }: BilingualProps) {
   return <span className={`${frClassName ?? ""} ${className ?? ""}`}>{fr}</span>;
 }
 

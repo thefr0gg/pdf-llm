@@ -270,9 +270,7 @@ export class PdfService {
 
     const connect = () => {
       if (closed || terminalReceived) return;
-      const ws = new WebSocket(
-        buildApiWebSocketUrl(API_ENDPOINTS.PDFS.EXTRACTION_PROGRESS_WS(id)),
-      );
+      const ws = new WebSocket(buildApiWebSocketUrl(API_ENDPOINTS.PDFS.EXTRACTION_PROGRESS_WS(id)));
       socket = ws;
 
       ws.onopen = () => {
@@ -384,10 +382,16 @@ export class PdfService {
   }
 
   static async getReviewQueue(reviewed: boolean): Promise<PdfReviewQueueItem[]> {
-    return apiClient.get<PdfReviewQueueItem[]>(`${API_ENDPOINTS.PDFS.REVIEW_QUEUE}?reviewed=${reviewed}`);
+    return apiClient.get<PdfReviewQueueItem[]>(
+      `${API_ENDPOINTS.PDFS.REVIEW_QUEUE}?reviewed=${reviewed}`,
+    );
   }
 
-  static async review(id: string, extractionId: string, data: LlmExtractionData & { corrected_pages?: string[] }): Promise<PdfExtractionResponse> {
+  static async review(
+    id: string,
+    extractionId: string,
+    data: LlmExtractionData & { corrected_pages?: string[] },
+  ): Promise<PdfExtractionResponse> {
     return apiClient.put<PdfExtractionResponse>(API_ENDPOINTS.PDFS.REVIEW(id, extractionId), data);
   }
 

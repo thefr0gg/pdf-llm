@@ -38,6 +38,7 @@ export const API_ENDPOINTS = {
     PAGE_IMAGE: (id: string, page: number) => `${API_V1}/pdfs/${id}/pages/${page}`,
     REVIEW_QUEUE: `${API_V1}/pdfs/review-queue`,
     REVIEW_OVERVIEW: `${API_V1}/pdfs/review-overview`,
-    REVIEW: (id: string, extractionId: string) => `${API_V1}/pdfs/${id}/extractions/${extractionId}/review`,
+    REVIEW: (id: string, extractionId: string) =>
+      `${API_V1}/pdfs/${id}/extractions/${extractionId}/review`,
   },
 };

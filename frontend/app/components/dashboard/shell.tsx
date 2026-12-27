@@ -31,7 +31,16 @@ function Brand() {
   );
 }
 
-export function Shell({ tabs, activeTab, busy, userName, role, onNavigate, onLogout, children }: ShellProps) {
+export function Shell({
+  tabs,
+  activeTab,
+  busy,
+  userName,
+  role,
+  onNavigate,
+  onLogout,
+  children,
+}: ShellProps) {
   const [reveal, setReveal] = useState(() => !revealed);
 
   useEffect(() => {
@@ -71,10 +80,12 @@ export function Shell({ tabs, activeTab, busy, userName, role, onNavigate, onLog
         {settings && divider(settings)}
         <div className="mr-4 mt-4 border-t border-line pt-4">
           <p className="truncate px-1 text-sm font-semibold">{userName}</p>
-          <p className="px-1 text-xs text-ink-muted">
-            {role}
-          </p>
-          <button type="button" onClick={onLogout} className="mt-2 flex w-full items-center gap-2 rounded-md px-1 py-2 text-left text-sm font-medium text-danger hover:bg-danger-bg">
+          <p className="px-1 text-xs text-ink-muted">{role}</p>
+          <button
+            type="button"
+            onClick={onLogout}
+            className="mt-2 flex w-full items-center gap-2 rounded-md px-1 py-2 text-left text-sm font-medium text-danger hover:bg-danger-bg"
+          >
             <LogOut className="h-4 w-4" aria-hidden="true" />
             <Bilingual fr="Se déconnecter" en="Sign out" />
           </button>
@@ -85,7 +96,11 @@ export function Shell({ tabs, activeTab, busy, userName, role, onNavigate, onLog
         <header className="sticky top-0 z-10 bg-surface-track px-4 pt-3 lg:hidden">
           <div className="flex items-center justify-between">
             <Brand />
-            <button type="button" onClick={onLogout} className="flex items-center gap-1 text-sm font-medium text-danger">
+            <button
+              type="button"
+              onClick={onLogout}
+              className="flex items-center gap-1 text-sm font-medium text-danger"
+            >
               <LogOut className="h-4 w-4" aria-hidden="true" />
               <Bilingual fr="Se déconnecter" en="Sign out" />
             </button>
@@ -105,7 +120,9 @@ export function Shell({ tabs, activeTab, busy, userName, role, onNavigate, onLog
             ))}
           </nav>
         </header>
-        <div className={`mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8 ${reveal ? "reveal" : ""}`}>
+        <div
+          className={`mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8 ${reveal ? "reveal" : ""}`}
+        >
           {children}
         </div>
       </main>

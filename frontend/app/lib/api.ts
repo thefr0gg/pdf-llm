@@ -72,11 +72,7 @@ async function parseResponse(response: Response): Promise<unknown> {
   return response.text();
 }
 
-async function request<T>(
-  path: string,
-  options: RequestInit = {},
-  retry = true,
-): Promise<T> {
+async function request<T>(path: string, options: RequestInit = {}, retry = true): Promise<T> {
   console.debug("[API] Request started", { method: options.method || "GET", path });
   const response = await fetchApiResponse(`${API_URL}${path}`, {
     ...options,
@@ -87,13 +83,25 @@ async function request<T>(
     },
   });
 
-  console.debug("[API] Response received", { method: options.method || "GET", path, status: response.status });
+  console.debug("[API] Response received", {
+    method: options.method || "GET",
+    path,
+    status: response.status,
+  });
   if (response.status === 401 && retry && path !== "/api/v1/auth/refresh") {
     if (await refreshAuthSession()) return request<T>(path, options, false);
   }
 
   const data = await parseResponse(response);
-  if (response.status === 403 && typeof data === "object" && data !== null && "detail" in data && String((data as { detail: unknown }).detail).toLowerCase().includes("inactive")) {
+  if (
+    response.status === 403 &&
+    typeof data === "object" &&
+    data !== null &&
+    "detail" in data &&
+    String((data as { detail: unknown }).detail)
+      .toLowerCase()
+      .includes("inactive")
+  ) {
     window.location.href = "/login";
   }
   if (!response.ok) {
@@ -118,10 +126,7 @@ export async function fetchBlob(path: string): Promise<Blob> {
   return response.blob();
 }
 
-async function uploadForm<T>(
-  path: string,
-  form: FormData,
-): Promise<T> {
+async function uploadForm<T>(path: string, form: FormData): Promise<T> {
   const response = await fetchApiResponse(`${API_URL}${path}`, {
     method: "POST",
     credentials: "include",

@@ -9,16 +9,18 @@ export function useAuthRequired() {
 
   useEffect(() => {
     let cancelled = false;
-    getCurrentUser().then((currentUser) => {
-      if (cancelled) return;
-      setUser(currentUser);
-      setIsAuthenticated(currentUser !== null);
-      setIsChecking(false);
-    }).catch((cause: unknown) => {
-      if (cancelled) return;
-      setAuthError(cause);
-      setIsChecking(false);
-    });
+    getCurrentUser()
+      .then((currentUser) => {
+        if (cancelled) return;
+        setUser(currentUser);
+        setIsAuthenticated(currentUser !== null);
+        setIsChecking(false);
+      })
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        setAuthError(cause);
+        setIsChecking(false);
+      });
     return () => {
       cancelled = true;
     };

@@ -99,9 +99,9 @@
   --theme-brand-strong: #1b2a88;
   --theme-on-brand: #ffffff;
 
-  --theme-overlay: rgba(14,19,48,0.55);
+  --theme-overlay: rgba(14, 19, 48, 0.55);
   --theme-focus: #2436a8;
-  --theme-row-hover: rgba(36,54,168,0.05);
+  --theme-row-hover: rgba(36, 54, 168, 0.05);
 
   --theme-success: #17704a;
   --theme-success-line: #9fd6bc;
@@ -158,9 +158,9 @@
   --theme-brand-strong: #b4c2ff;
   --theme-on-brand: #0e1330;
 
-  --theme-overlay: rgba(3,5,18,0.72);
+  --theme-overlay: rgba(3, 5, 18, 0.72);
   --theme-focus: #8ea2ff;
-  --theme-row-hover: rgba(142,162,255,0.07);
+  --theme-row-hover: rgba(142, 162, 255, 0.07);
 
   --theme-success: #72d3a4;
   --theme-success-line: #2b6a50;
@@ -284,28 +284,52 @@ tbody tr:hover {
   .reveal > * {
     animation: var(--animate-rise);
   }
-  .reveal > :nth-child(2) { animation-delay: 70ms; }
-  .reveal > :nth-child(3) { animation-delay: 140ms; }
-  .reveal > :nth-child(4) { animation-delay: 210ms; }
-  .reveal > :nth-child(n + 5) { animation-delay: 280ms; }
+  .reveal > :nth-child(2) {
+    animation-delay: 70ms;
+  }
+  .reveal > :nth-child(3) {
+    animation-delay: 140ms;
+  }
+  .reveal > :nth-child(4) {
+    animation-delay: 210ms;
+  }
+  .reveal > :nth-child(n + 5) {
+    animation-delay: 280ms;
+  }
 }
 
 @keyframes rise {
-  from { opacity: 0; transform: translateY(10px); }
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }
 
 @keyframes stamp-land {
-  0% { opacity: 0; transform: rotate(-14deg) scale(2); }
-  65% { opacity: 1; transform: rotate(-4deg) scale(0.94); }
-  100% { opacity: 1; transform: rotate(-4deg) scale(1); }
+  0% {
+    opacity: 0;
+    transform: rotate(-14deg) scale(2);
+  }
+  65% {
+    opacity: 1;
+    transform: rotate(-4deg) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-4deg) scale(1);
+  }
 }
 
 @keyframes draw-line {
-  from { stroke-dashoffset: 1; }
+  from {
+    stroke-dashoffset: 1;
+  }
 }
 
 @keyframes marker-swipe {
-  from { background-size: 0% 100%; }
+  from {
+    background-size: 0% 100%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

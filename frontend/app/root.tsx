@@ -78,9 +78,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   if (isRouteErrorResponse(error)) {
     message = error.status === 404 ? "404" : "Erreur";
     details =
-      error.status === 404
-        ? "La page demandée est introuvable."
-        : error.statusText || details;
+      error.status === 404 ? "La page demandée est introuvable." : error.statusText || details;
   } else if (import.meta.env.DEV && error && error instanceof Error) {
     details = error.message;
     stack = error.stack;
@@ -91,7 +89,9 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return (
     <main className="flex min-h-screen items-center bg-canvas px-4 py-10 text-ink">
       <section className="sheet reveal mx-auto w-full max-w-lg p-8">
-        <p className="w-fit"><span className="stamp text-danger">{isNotFound ? "Introuvable" : "Erreur"}</span></p>
+        <p className="w-fit">
+          <span className="stamp text-danger">{isNotFound ? "Introuvable" : "Erreur"}</span>
+        </p>
         <h1 className="mt-6 text-3xl font-semibold">
           {isNotFound ? <Bilingual fr="Page introuvable" en="Page not found" /> : message}
         </h1>
@@ -101,7 +101,10 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
             <code>{stack}</code>
           </pre>
         )}
-        <Link to="/documents" className="mt-7 inline-flex h-10 items-center rounded-md bg-brand px-5 text-sm font-medium text-on-brand hover:bg-brand-hover">
+        <Link
+          to="/documents"
+          className="mt-7 inline-flex h-10 items-center rounded-md bg-brand px-5 text-sm font-medium text-on-brand hover:bg-brand-hover"
+        >
           <Bilingual fr="Retour aux documents" en="Back to documents" />
         </Link>
       </section>

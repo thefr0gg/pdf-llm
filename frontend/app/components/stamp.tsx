@@ -18,5 +18,7 @@ export function Stamp({
   land?: boolean;
   className?: string;
 }) {
-  return <span className={cn("stamp", TONES[tone], land && "animate-stamp", className)}>{children}</span>;
+  return (
+    <span className={cn("stamp", TONES[tone], land && "animate-stamp", className)}>{children}</span>
+  );
 }

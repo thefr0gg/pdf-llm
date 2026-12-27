@@ -68,7 +68,7 @@ export class UserService {
 
   static async getUsers(limit = 20, offset = 0): Promise<UserListResponse> {
     return apiClient.get<UserListResponse>(
-      `${API_ENDPOINTS.USERS.LIST}?limit=${limit}&offset=${offset}`
+      `${API_ENDPOINTS.USERS.LIST}?limit=${limit}&offset=${offset}`,
     );
   }
 
