@@ -100,6 +100,29 @@ def _dates(text: str) -> set[tuple[int, int, int]]:
     return found
 
 
+def restore_printed_amounts(
+    analysis: LLMExtractionData, ocr_pages: list[dict]
+) -> LLMExtractionData:
+    """Move a currency code the page does not print next to an amount.
+
+    Copying the form of the examples, the model writes ``5.50 USD`` where the
+    page says ``5.50``. Such a value then looks absent from the page.
+    """
+    page = _fold("\n".join(str(item.get("text") or "") for item in ocr_pages))
+    data = analysis.model_dump()
+    for amount in data["amounts"]:
+        value = amount["value"]
+        code = _CURRENCY.search(value)
+        if not code or _fold(value) in page:
+            continue
+        bare = " ".join(_CURRENCY.sub(" ", value).split())
+        if _fold(bare) and _fold(bare) in page:
+            amount["value"] = bare
+            name = code.group().upper()
+            amount["currency"] = amount["currency"] or ("EUR" if name.startswith("EURO") else name)
+    return LLMExtractionData.model_validate(data)
+
+
 def _nearly_in(wanted: str, text: str) -> bool:
     """Whether a stretch of ``text`` is ``wanted`` with a few letters changed."""
     if len(wanted) < _NEAR_MIN_LENGTH or any(char.isdigit() for char in wanted):

@@ -74,6 +74,7 @@ from backend.rag import (
     drop_copied_values,
     index_record,
     prepare_rag_context,
+    restore_printed_amounts,
 )
 from backend.resource_monitor import ProcessResourceMonitor
 from pypdf import PdfReader
@@ -1031,7 +1032,7 @@ async def extract_pdf_data(
     total_duration_ms = round((time.perf_counter() - operation_started) * 1000)
     ocr_duration_ms = round(ocr_elapsed * 1000)
     llm_duration_ms = round(llm_elapsed * 1000)
-    merged = merge_extractions(part_results)
+    merged = restore_printed_amounts(merge_extractions(part_results), ocr_data)
     if references:
         merged, copied = drop_copied_values(merged, ocr_data, references)
         if copied:

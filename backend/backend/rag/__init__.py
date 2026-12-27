@@ -23,7 +23,11 @@ from backend.rag.prompt import (
     RAG_SYSTEM_PROMPT_ADDENDUM,
     build_extraction_context,
 )
-from backend.rag.records import drop_copied_values, index_record
+from backend.rag.records import (
+    drop_copied_values,
+    index_record,
+    restore_printed_amounts,
+)
 from backend.rag.store import ReferencePassage, index_pdf_chunks, retrieve_reference_passages
 
 __all__ = [
@@ -38,6 +42,7 @@ __all__ = [
     "index_pdf_chunks",
     "drop_copied_values",
     "index_record",
+    "restore_printed_amounts",
     "prepare_rag_context",
     "retrieve_reference_passages",
     "warmup_embedding_model",

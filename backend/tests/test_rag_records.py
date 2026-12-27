@@ -2,7 +2,12 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from backend.llm.extraction_schema import LLMExtractionData
-from backend.rag.records import drop_copied_values, index_record, render_record
+from backend.rag.records import (
+    drop_copied_values,
+    index_record,
+    render_record,
+    restore_printed_amounts,
+)
 from backend.rag.store import ReferencePassage
 from backend.settings import settings
 
@@ -164,6 +169,20 @@ class DropCopiedValuesTests(unittest.TestCase):
             key_values=[{"label": "Tisch", "value": "20"}, {"label": "Note", "value": "nulle part"}],
         )
         self.assertEqual(removed, [])
+
+
+class RestorePrintedAmountsTests(unittest.TestCase):
+    def restore(self, value: str, currency: str | None = None):
+        changed = analysis(amounts=[{"label": "Total", "value": value, "currency": currency}])
+        amount = restore_printed_amounts(changed, pages()).amounts[0]
+        return amount.value, amount.currency
+
+    def test_moves_an_added_code_to_the_currency(self):
+        self.assertEqual(self.restore("7,60 EUR"), ("7,60", "EUR"))
+        self.assertEqual(self.restore("7,60 euros"), ("7,60", "EUR"))
+
+    def test_leaves_a_value_the_page_does_not_hold(self):
+        self.assertEqual(self.restore("9,99 EUR"), ("9,99 EUR", None))
 
 
 class IndexRecordTests(unittest.TestCase):
