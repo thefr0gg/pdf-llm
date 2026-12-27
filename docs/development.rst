@@ -70,6 +70,8 @@ Checks before committing
 
 .. code-block:: powershell
 
+   poetry run ruff check backend scripts/eval_extraction.py
+   poetry run ruff format --check backend
    poetry run python -m compileall -q backend/backend scripts
    docker compose config --quiet
    npm run lint --prefix frontend
@@ -90,12 +92,15 @@ A new table
     Export it from ``database/tables/__init__.py`` so Alembic sees it.
 
 A new progress stage
-    Update ``route_models/pdf.py``, the route, ``pdf.service.ts``, and
-    ``features/documents/extraction-stages.tsx``.
+    Update ``route_models/pdf.py``, ``pdf/pipeline.py``, ``pdf.service.ts``, and
+    ``features/documents/extraction-stages.tsx``. A step that cannot continue
+    raises ``ExtractionError``.
 
 A new route
-    Call ``auth.get_current_user(request)`` and check scopes yourself. Declare
-    fixed paths before ``/{pdf_id}``.
+    Take the account from ``require_user``, ``require_admin``,
+    ``require_reviewer``, or ``require_uploader`` (``auth/dependency.py``). In
+    ``routes/pdf/`` the order in ``__init__.py`` keeps fixed paths ahead of
+    ``/{pdf_id}``.
 
 Migrations
 ----------

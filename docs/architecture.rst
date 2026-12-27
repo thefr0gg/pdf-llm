@@ -36,12 +36,15 @@ All paths are under ``backend/backend/``.
    * - ``settings.py``
      - Environment configuration
    * - ``routes/``
-     - HTTP and WebSocket endpoints; the pipeline is orchestrated in
-       ``pdf_route.py``
+     - HTTP and WebSocket endpoints: ``pdf/`` and ``llm/`` are packages with
+       one module per group of routes
+   * - ``pdf/``
+     - The extraction pipeline, one function per step (``pipeline.py``), with
+       upload handling and shared database reads
    * - ``route_models/``
      - Request and response schemas
    * - ``auth/``
-     - Passwords, tokens, current user
+     - Passwords, tokens, current user, permission dependencies
    * - ``database/``
      - Connection, migrations at startup, ORM tables
    * - ``storage/``
