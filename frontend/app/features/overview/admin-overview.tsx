@@ -101,7 +101,7 @@ export function AdminOverview({ state, onOpen, onUpload }: Props) {
               <select
                 value={uploaderId}
                 onChange={(event) => state.setUploaderId(event.target.value)}
-                className="h-10 w-full rounded-lg border border-line-card bg-surface-raised px-3 py-0 text-base leading-6 text-ink transition-all duration-200 hover:border-line-hover hover:shadow-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"
+                className="w-full"
               >
                 <option value="">Tous les utilisateurs</option>
                 {(overview?.uploads_by_user ?? []).map((uploader) => (

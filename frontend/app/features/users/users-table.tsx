@@ -6,9 +6,8 @@ import { roleOf, type Role } from "~/lib/roles";
 import type { User } from "~/lib/auth";
 import type { UserListResponse } from "~/services/user.service";
 
-// Reads as plain cell content; the list of choices appears only on click.
-const SELECT =
-  "cursor-pointer appearance-none border [field-sizing:content] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-default";
+// Sized to the chosen word, so it sits in the cell like content.
+const SELECT = "[field-sizing:content] min-h-0";
 
 interface Props {
   users: UserListResponse | null;
@@ -81,17 +80,11 @@ export function UsersTable({ users, onEdit, onRoleChange, onStatusChange }: Prop
                             setPending({ matricule: item.matricule, role: next });
                           else onRoleChange(item.matricule, next);
                         }}
-                        className={`${SELECT} -ml-2 rounded-md border-transparent bg-transparent px-2 py-1 text-sm text-ink-muted enabled:hover:border-line-card`}
+                        className={`${SELECT} -ml-2 border-transparent bg-transparent px-2 py-1 text-ink-muted enabled:hover:border-line-strong`}
                       >
-                        <option className="bg-surface text-ink" value="user">
-                          Utilisateur
-                        </option>
-                        <option className="bg-surface text-ink" value="reviewer">
-                          Réviseur
-                        </option>
-                        <option className="bg-surface text-ink" value="admin">
-                          Admin
-                        </option>
+                        <option value="user">Utilisateur</option>
+                        <option value="reviewer">Réviseur</option>
+                        <option value="admin">Admin</option>
                       </select>
                     </td>
                     <td className="py-4 pr-3">
@@ -109,12 +102,8 @@ export function UsersTable({ users, onEdit, onRoleChange, onStatusChange }: Prop
                         }
                         className={`${SELECT} rounded-[2px] px-2 py-0.5 text-xs font-medium ${item.is_active ? "border-success-line bg-success-badge text-success" : "border-danger-line bg-danger-bg text-danger"}`}
                       >
-                        <option className="bg-surface text-ink" value="active">
-                          Actif
-                        </option>
-                        <option className="bg-surface text-ink" value="inactive">
-                          Inactif
-                        </option>
+                        <option value="active">Actif</option>
+                        <option value="inactive">Inactif</option>
                       </select>
                     </td>
                     <td className="py-4 text-right">

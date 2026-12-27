@@ -82,7 +82,7 @@ export function ModelIdField({ value, onChange }: Props) {
           value={value}
           onChange={(event) => onChange(event.target.value)}
           required
-          className="min-w-0 flex-1 rounded-lg border border-line-card bg-surface-raised px-3 py-2 text-ink focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/30"
+          className="min-w-0 flex-1"
         >
           {value && !isInstalled && (
             <option value={value}>{`Configuré, non installé : ${value}`}</option>
