@@ -28,7 +28,7 @@ def main() -> None:
         port=settings.db_port,
     )
     session_factory = sessionmaker(
-        bind=create_engine(database.database_uri), expire_on_commit=False
+        bind=create_engine(database.database_uri, hide_parameters=True), expire_on_commit=False
     )
 
     with session_factory() as db:

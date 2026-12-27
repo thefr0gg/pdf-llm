@@ -7,6 +7,8 @@ rule matches what the review screen flags (``review-panel.tsx``).
 
 from __future__ import annotations
 
+import re
+
 from sqlalchemy.orm import sessionmaker
 
 from backend.llm.extraction_schema import LLMExtractionData
@@ -22,6 +24,12 @@ def _fold(value: str) -> str:
     return "".join(char for char in value.lower() if char.isalnum())
 
 
+def _one_line(value: str) -> str:
+    """Keep a value on its own line, so it cannot pose as another part of the
+    record. Control characters, which PostgreSQL may reject, are dropped."""
+    return " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", value).split())
+
+
 class _Evidence:
     """What the OCR read, and which parts of it it was unsure about."""
 
@@ -34,14 +42,37 @@ class _Evidence:
                 lines = layout_text(page.get("predictions") or [])[2]
             self.uncertain.extend(filter(None, map(_fold, lines)))
 
+    def doubts_prose(self, prose: str) -> bool:
+        """Free text is not copied from the page, so check what it repeats:
+        uncertain text, and figures that the OCR never read."""
+        folded = _fold(prose)
+        figures = (_fold(word) for word in re.findall(r"\S*\d\S*", prose))
+        return any(figure not in self.text for figure in figures) or any(
+            len(read) >= 3 and read in folded for read in self.uncertain
+        )
+
     def doubts(self, value: str) -> bool:
         wanted = _fold(value)
-        if wanted and wanted not in self.text:
+        # Nothing to check it by, such as punctuation only, is doubtful too.
+        if not wanted or wanted not in self.text:
             return True
         return len(wanted) >= 2 and any(
             wanted in read or (len(read) >= 3 and read in wanted)
             for read in self.uncertain
         )
+
+
+def _flattened(analysis: LLMExtractionData) -> LLMExtractionData:
+    def clean(value):
+        if isinstance(value, str):
+            return _one_line(value)
+        if isinstance(value, list):
+            return [clean(item) for item in value]
+        if isinstance(value, dict):
+            return {key: clean(item) for key, item in value.items()}
+        return value
+
+    return LLMExtractionData.model_validate(clean(analysis.model_dump()))
 
 
 def render_record(
@@ -50,6 +81,7 @@ def render_record(
     verified: bool,
 ) -> str | None:
     """One labelled line per fact, or ``None`` if nothing can be passed on."""
+    analysis = _flattened(analysis)
     evidence = None if verified else _Evidence(ocr_pages)
     held_back = False
 
@@ -82,7 +114,9 @@ def render_record(
             lines.append(f"{item.label}: {item.value}")
 
     # The summary is free text and may repeat a value that was just left out.
-    if analysis.summary and not held_back:
+    if analysis.summary and not held_back and not (
+        evidence and evidence.doubts_prose(analysis.summary)
+    ):
         lines.append(f"Summary: {analysis.summary}")
     if analysis.document_type:
         lines.insert(0, f"Document type: {analysis.document_type}")
@@ -114,7 +148,7 @@ def index_record(
         )
         if record
         else []
-    )
+    )[: settings.rag_index_max_chunks]
     return index_pdf_chunks(
         session_factory,
         pdf_id=pdf_id,

@@ -55,6 +55,8 @@ class Database:
 
         database_engine = sqlalchemy.create_engine(
             url=self.database_uri,
+            # Errors must not carry document text into the logs.
+            hide_parameters=True,
             pool_size=20,
             max_overflow=10,
             pool_recycle=3600 * 3,
