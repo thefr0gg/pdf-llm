@@ -1070,7 +1070,6 @@ async def extract_pdf_data(
                 len(copied),
                 dict(Counter(field for field, _ in copied)),
             )
-            logger.debug("Removed values: pdf_id=%s values=%s", pdf_id, copied)
     analysis = merged.model_dump_json(indent=2)
     logger.info(
         "PDF LLM extraction completed: pdf_id=%s elapsed=%.2fs analysis_chars=%d",
