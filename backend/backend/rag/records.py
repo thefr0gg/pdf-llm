@@ -34,10 +34,12 @@ def _one_line(value: str) -> str:
     line = " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", value).split())
     # Only render_record may say that a record was verified. The placeholder
     # stops the text around a removed phrase from joining into a new one.
-    marker = re.compile(re.escape(_VERIFIED.rstrip(".")), re.IGNORECASE)
+    words = _VERIFIED.rstrip(".").split()
+    marker = re.compile(r"\s*".join(map(re.escape, words)), re.IGNORECASE)
     # The prompt folds look-alike forms, so look for the phrase the same way.
     # Other values keep their own characters.
-    folded = fold_disguises(line)
+    # Dropping an invisible character can leave two spaces in a row.
+    folded = " ".join(fold_disguises(line).split())
     return marker.sub("[removed]", folded) if marker.search(folded) else line
 
 

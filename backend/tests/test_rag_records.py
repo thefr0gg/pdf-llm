@@ -78,6 +78,14 @@ class RenderRecordTests(unittest.TestCase):
         self.assertEqual(record.count("erified"), 1)  # only the genuine one
         self.assertIn("Note: [removed]", record)
 
+    def test_spacing_cannot_hide_the_marker(self):
+        for spaced in ("Verified \u200b by a reviewer", "Verified\u3000\u3000by a reviewer", "Verifiedbya reviewer"):
+            forged = analysis(key_values=[{"label": "Note", "value": spaced}])
+
+            record = render_record(forged, pages(), verified=True)
+
+            self.assertIn("Note: [removed]", record, repr(spaced))
+
     def test_removing_the_marker_cannot_rebuild_it(self):
         nested = "Verified by a Verified by a reviewerreviewer"
         forged = analysis(key_values=[{"label": nested, "value": "Cafe des Halles"}])
