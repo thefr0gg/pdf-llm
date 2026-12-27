@@ -1,11 +1,12 @@
 import json
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from tests.test_accounts import make_sessions
 
 from backend.auth.auth import Auth
 from backend.auth.dependency import get_auth
@@ -20,10 +21,9 @@ from backend.llm.extraction_schema import LLMExtractionData
 from backend.rag.reindex import reindex_imported
 from backend.routes import rag_route
 from backend.settings import settings
-from tests.test_accounts import make_sessions
 
 SHA_A, SHA_B = "a" * 64, "b" * 64
-NOW = datetime.now(timezone.utc)
+NOW = datetime.now(UTC)
 
 
 def analysis(title: str) -> str:

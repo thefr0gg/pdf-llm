@@ -4,7 +4,6 @@ from threading import Lock
 
 from backend.settings import settings
 
-
 _config_lock = Lock()
 
 

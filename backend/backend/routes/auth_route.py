@@ -5,27 +5,25 @@ Authentication routes: login, logout, refresh, me.
 file: backend/backend/routes/auth_route.py
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from fastapi.responses import ORJSONResponse
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from backend.auth.auth import Auth
 from backend.auth.dependency import get_auth
-from backend.database.tables import User, RefreshToken
-from backend.settings import settings
-from backend.route_models import (
-    LoginRequest,
-    UserResponse,
-    MessageResponse,
-    ChangePasswordRequest,
-    SessionResponse,
-    SessionListResponse,
-)
+from backend.database.tables import RefreshToken, User
 from backend.rate_limiter.depends import RateLimiter
+from backend.route_models import (
+    ChangePasswordRequest,
+    LoginRequest,
+    MessageResponse,
+    SessionListResponse,
+    SessionResponse,
+    UserResponse,
+)
+from backend.settings import settings
 
 # Logger
-from backend.logger import logger
 
 auth_router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -147,7 +145,7 @@ async def list_sessions(request: Request, auth: Auth = Depends(get_auth)):
         except HTTPException:
             current_token_id = None
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     records = (
         auth.db.query(RefreshToken)
         .filter(

@@ -2,7 +2,6 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import ORJSONResponse
 
 # Rate limiter
-from backend.rate_limiter import FastAPILimiter
 from backend.rate_limiter.depends import RateLimiter
 
 home_router = APIRouter(prefix="/api/v1", tags=["home"])

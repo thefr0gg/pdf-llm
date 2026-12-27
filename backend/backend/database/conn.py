@@ -5,9 +5,9 @@ This file contains a class for handling connections to the database.
 file:backend/backend/database/conn.py
 """
 
-import sqlalchemy
-
 from urllib.parse import quote
+
+import sqlalchemy
 from sqlalchemy_utils import database_exists
 
 

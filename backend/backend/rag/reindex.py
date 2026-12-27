@@ -26,7 +26,7 @@ def reindex_imported(session_factory: sessionmaker) -> int:
     with session_factory() as db:
         chunks = db.query(RagImportedChunk).all()
         embeddings = embed_texts([chunk.content for chunk in chunks])
-        for chunk, embedding in zip(chunks, embeddings):
+        for chunk, embedding in zip(chunks, embeddings, strict=True):
             chunk.embedding = embedding
             chunk.embedding_model = embedding_model_name()
         db.commit()

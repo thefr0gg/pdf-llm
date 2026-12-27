@@ -5,7 +5,7 @@ import io
 import math
 import time
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from functools import wraps
 from pathlib import Path
 from typing import Any, Literal
@@ -27,6 +27,7 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse
 from pydantic import ValidationError
+from pypdf import PdfReader
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -36,7 +37,31 @@ from backend.auth.auth import Auth
 from backend.auth.dependency import get_auth
 from backend.database.deps import get_db
 from backend.database.tables import PdfExtraction, UploadedPdf, User
+from backend.extraction import (
+    MAX_OUTPUT_TOKENS,
+    TEMPERATURES,
+    build_messages,
+    chat_template_kwargs_for_model,
+    merge_extractions,
+    split_document,
+)
 from backend.extraction_progress import extraction_progress_broker
+from backend.llm import chat_completion
+from backend.llm.config import get_llm_config
+from backend.llm.extraction_schema import (
+    LLM_EXTRACTION_RESPONSE_FORMAT,
+    LLMExtractionData,
+)
+from backend.logger import logger
+from backend.pdf_ocr import PageTooLargeError, recognize_pdf_pages, render_page
+from backend.rag import (
+    ReferencePassage,
+    drop_copied_values,
+    index_record,
+    prepare_rag_context,
+    restore_printed_amounts,
+)
+from backend.resource_monitor import ProcessResourceMonitor
 from backend.route_models.pdf import (
     PdfBatchUploadItem,
     PdfBatchUploadResponse,
@@ -54,31 +79,6 @@ from backend.route_models.pdf import (
 )
 from backend.settings import settings
 from backend.storage.pdf_storage import PdfStorageManager
-from backend.llm import chat_completion
-from backend.llm.config import get_llm_config
-from backend.llm.extraction_schema import (
-    LLM_EXTRACTION_RESPONSE_FORMAT,
-    LLMExtractionData,
-)
-from backend.extraction import (
-    MAX_OUTPUT_TOKENS,
-    TEMPERATURES,
-    build_messages,
-    chat_template_kwargs_for_model,
-    merge_extractions,
-    split_document,
-)
-from backend.logger import logger
-from backend.pdf_ocr import PageTooLargeError, recognize_pdf_pages, render_page
-from backend.rag import (
-    ReferencePassage,
-    drop_copied_values,
-    index_record,
-    prepare_rag_context,
-    restore_printed_amounts,
-)
-from backend.resource_monitor import ProcessResourceMonitor
-from pypdf import PdfReader
 
 pdf_router = APIRouter(prefix="/api/v1/pdfs", tags=["pdfs"])
 
@@ -690,7 +690,7 @@ async def get_review_overview(
     )
     # Includes results later replaced by a new extraction: the work was done.
     mine = _review_rows(db).filter(PdfExtraction.reviewed_by == current_user.matricule)
-    week_ago = datetime.now(timezone.utc) - timedelta(days=7)
+    week_ago = datetime.now(UTC) - timedelta(days=7)
 
     return PdfReviewOverviewResponse(
         pending_total=pending.count(),
@@ -747,7 +747,7 @@ async def review_extraction(
         extraction.corrected_pages = None if cleaned == original else cleaned
     extraction.corrected_analysis = analysis.model_dump_json(indent=2)
     extraction.reviewed_by = current_user.matricule
-    extraction.reviewed_at = datetime.now(timezone.utc)
+    extraction.reviewed_at = datetime.now(UTC)
     db.commit()
     db.refresh(extraction)
 

@@ -19,7 +19,6 @@ from backend.rag.prompt import fold_disguises
 from backend.rag.store import ReferencePassage, index_pdf_chunks
 from backend.settings import settings
 
-
 _VERIFIED = "Verified by a reviewer."
 
 # Currencies the model may add to an amount the page prints bare.

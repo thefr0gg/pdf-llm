@@ -12,9 +12,9 @@ from backend.auth.auth import Auth
 from backend.auth.dependency import get_auth
 from backend.llm import (
     get_llm,
+    get_llm_config,
     list_model_ids,
     reset_llm,
-    get_llm_config,
     set_llm_config,
 )
 from backend.logger import logger
@@ -26,7 +26,6 @@ from backend.route_models.llm import (
     UploadedModelsResponse,
 )
 from backend.settings import settings
-
 
 llm_router = APIRouter(tags=["llm"])
 MAX_MODEL_FILES_PER_UPLOAD = 32

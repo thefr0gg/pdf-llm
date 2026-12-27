@@ -5,9 +5,8 @@ This file contains the gloal logger used accross the backend.
 file:backend/backend/logger.py
 """
 
-import sys
 import logging
-
+import sys
 from logging import getLogger
 from logging.handlers import RotatingFileHandler
 

@@ -1,7 +1,6 @@
 import unittest
 
 from backend.rag.chunking import (
-    TextChunk,
     build_index_chunks,
     chunk_page_text,
     chunk_pages,

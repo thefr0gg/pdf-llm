@@ -1,7 +1,7 @@
 """Lazy local LLM loading and text generation."""
 
+from collections.abc import Iterator
 from threading import Lock
-from typing import Iterator
 
 
 class LocalLLM:
@@ -20,7 +20,6 @@ class LocalLLM:
             if self.model is not None:
                 return
 
-            import torch
             from transformers import AutoModelForCausalLM, AutoTokenizer
 
             tokenizer = AutoTokenizer.from_pretrained(
@@ -88,6 +87,7 @@ class LocalLLM:
         assert self.model is not None
 
         import threading
+
         import torch
         from transformers import TextIteratorStreamer
 
@@ -122,8 +122,7 @@ class LocalLLM:
         thread = threading.Thread(target=generate, daemon=True)
         thread.start()
 
-        for text in streamer:
-            yield text
+        yield from streamer
 
 
 _llm: LocalLLM | None = None

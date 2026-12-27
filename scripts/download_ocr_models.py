@@ -33,8 +33,8 @@ import argparse
 import shutil
 import subprocess
 import time
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 COMPOSE_SERVICE = "backend"

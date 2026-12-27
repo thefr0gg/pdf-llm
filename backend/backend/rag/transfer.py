@@ -8,7 +8,7 @@ removing them restores what was there before.
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import func
 from sqlalchemy.orm import sessionmaker
@@ -76,7 +76,7 @@ def export_records(session_factory: sessionmaker) -> RagExportFile:
     return RagExportFile(
         format=EXPORT_FORMAT,
         version=1,
-        exported_at=datetime.now(timezone.utc),
+        exported_at=datetime.now(UTC),
         skipped=skipped,
         records=list(records.values()),
     )
@@ -132,7 +132,9 @@ def import_records(
                 embedding=embedding,
                 embedding_model=model_name,
             )
-            for (sha256, name, index, content), embedding in zip(chunks, embeddings)
+            for (sha256, name, index, content), embedding in zip(
+                chunks, embeddings, strict=True
+            )
         )
         db.commit()
     return RagImportResponse(added=len(hashes) - replaced, replaced=replaced)

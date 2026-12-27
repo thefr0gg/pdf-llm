@@ -5,7 +5,7 @@ Creation of the first administrator.
 file: backend/backend/auth/bootstrap.py
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
@@ -49,7 +49,7 @@ def ensure_administrator(session: Session, matricule: str, password: str) -> Non
         user.password_hash = auth.hash_password(password)
     # Sessions from before the recovery must not inherit the role. ``restored_at``
     # rejects the access tokens, revocation the refresh tokens.
-    user.restored_at = datetime.now(timezone.utc)
+    user.restored_at = datetime.now(UTC)
     auth.revoke_all_user_tokens(matricule)
     user.scopes = ",".join(
         sorted(set(filter(None, user.scopes.split(","))) | {"admin"})

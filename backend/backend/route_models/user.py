@@ -5,21 +5,19 @@ Request/response schemas for the user CRUD routes.
 file: backend/backend/route_models/user.py
 """
 
-from typing import List, Optional
-
 from pydantic import BaseModel, Field
 
 from backend.route_models.auth import UserResponse
 
 
 class UserUpdateRequest(BaseModel):
-    matricule: Optional[str] = Field(default=None, min_length=1, max_length=320)
-    first_name: Optional[str] = Field(default=None, max_length=100)
-    family_name: Optional[str] = Field(default=None, max_length=100)
-    is_active: Optional[bool] = None
-    is_reviewer: Optional[bool] = None
-    is_admin: Optional[bool] = None
-    new_password: Optional[str] = Field(default=None, min_length=8, max_length=128)
+    matricule: str | None = Field(default=None, min_length=1, max_length=320)
+    first_name: str | None = Field(default=None, max_length=100)
+    family_name: str | None = Field(default=None, max_length=100)
+    is_active: bool | None = None
+    is_reviewer: bool | None = None
+    is_admin: bool | None = None
+    new_password: str | None = Field(default=None, min_length=8, max_length=128)
 
 
 class CreateUserRequest(BaseModel):
@@ -35,7 +33,7 @@ class CreateUserRequest(BaseModel):
 
 
 class UserListResponse(BaseModel):
-    items: List[UserResponse]
+    items: list[UserResponse]
     total: int
     limit: int
     offset: int

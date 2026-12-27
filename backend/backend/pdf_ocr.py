@@ -4,15 +4,15 @@ import json
 import math
 import os
 import time
+from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
-from typing import Any, Callable, TypedDict
+from typing import Any, TypedDict
 
 from backend.logger import logger
 from backend.ocr_noise import clean_line, is_cjk_page
 from backend.settings import settings
-
 
 # Suppress PaddlePaddle / oneDNN C++ library noise before PaddleOCR is imported.
 os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "1")

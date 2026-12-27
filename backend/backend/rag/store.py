@@ -110,7 +110,7 @@ def index_pdf_chunks(
                     ocr_avg_confidence=ocr_avg_confidence,
                     embedding_model=model_name,
                 )
-                for chunk, embedding in zip(chunks, embeddings)
+                for chunk, embedding in zip(chunks, embeddings, strict=True)
             ]
         )
         db.commit()

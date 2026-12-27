@@ -15,21 +15,22 @@ Features:
 file: backend/backend/rate_limiter/__init__.py
 """
 
+from collections.abc import Callable
 from math import ceil
-from typing import Callable, Optional, Union
 
 from fastapi import HTTPException
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.status import HTTP_429_TOO_MANY_REQUESTS
 from starlette.websockets import WebSocket
+
 from backend.cache import get_cache_manager
 
 # Logger
 from backend.logger import logger
 
 
-async def default_identifier(request: Union[Request, WebSocket]):
+async def default_identifier(request: Request | WebSocket):
     forwarded = request.headers.get("X-Forwarded-For")
     if forwarded:
         ip = forwarded.split(",")[0]
@@ -78,10 +79,10 @@ async def ws_default_callback(ws: WebSocket, pexpire: int):
 
 
 class FastAPILimiter:
-    prefix: Optional[str] = None
-    identifier: Optional[Callable] = None
-    http_callback: Optional[Callable] = None
-    ws_callback: Optional[Callable] = None
+    prefix: str | None = None
+    identifier: Callable | None = None
+    http_callback: Callable | None = None
+    ws_callback: Callable | None = None
 
     @classmethod
     async def init(

@@ -1,13 +1,12 @@
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 from fastapi import HTTPException
+from tests.test_accounts import make_sessions
 
 from backend.auth.auth import Auth
 from backend.database.tables import User
-
-from tests.test_accounts import make_sessions
 
 
 class AccessTokenTests(unittest.TestCase):
@@ -32,7 +31,7 @@ class AccessTokenTests(unittest.TestCase):
         self.assertEqual(self._user_for(token).matricule, "u1")
         self.db.delete(self.db.get(User, "u1"))
         self.db.commit()
-        later = datetime.now(timezone.utc) + timedelta(seconds=2)
+        later = datetime.now(UTC) + timedelta(seconds=2)
         self.db.add(User(matricule="u1", password_hash="y", created_at=later))
         self.db.commit()
 

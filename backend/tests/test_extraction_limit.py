@@ -17,7 +17,10 @@ def auth_for(matricule):
 class ExtractionSlotTests(unittest.TestCase):
     def test_each_user_is_limited_until_one_finishes(self):
         async def scenario():
-            slot = lambda user: pdf_route._extraction_slot(None, auth_for(user))
+
+            def slot(user):
+                return pdf_route._extraction_slot(None, auth_for(user))
+
             first, second = slot("u1"), slot("u1")
             await anext(first)
             await anext(second)

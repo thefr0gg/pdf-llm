@@ -5,19 +5,19 @@ User CRUD routes.
 file: backend/backend/routes/user_route.py
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from backend.auth.auth import Auth
 from backend.auth.dependency import get_auth
-from backend.logger import logger
 from backend.database.tables import User
+from backend.logger import logger
 from backend.route_models import (
     CreateUserRequest,
+    UserListResponse,
     UserResponse,
     UserUpdateRequest,
-    UserListResponse,
 )
 
 user_router = APIRouter(prefix="/api/v1/users", tags=["users"])
@@ -79,7 +79,7 @@ async def create_user(
     user.first_name = payload.first_name.strip() or user.first_name or ""
     user.family_name = payload.family_name.strip() or user.family_name or ""
     if existing:
-        user.restored_at = datetime.now(timezone.utc)
+        user.restored_at = datetime.now(UTC)
     user.password_hash = auth.hash_password(payload.password)
     user.is_active = payload.is_active
     user.scopes = ",".join(
@@ -184,7 +184,7 @@ async def update_user(
                 from sqlalchemy import text, update
 
                 auth.db.execute(text("PRAGMA defer_foreign_keys=ON"))
-                from backend.database.tables import RefreshToken, AuthLog, UploadedPdf
+                from backend.database.tables import AuthLog, RefreshToken, UploadedPdf
 
                 auth.db.execute(
                     update(RefreshToken)
@@ -268,7 +268,7 @@ async def delete_user(matricule: str, request: Request, auth: Auth = Depends(get
         )
 
     user.is_active = False
-    user.deleted_at = datetime.now(timezone.utc)
+    user.deleted_at = datetime.now(UTC)
     user.deleted_by = current_user.matricule
     auth._save_user(user)
     auth.revoke_all_user_tokens(matricule)

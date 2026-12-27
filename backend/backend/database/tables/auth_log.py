@@ -6,8 +6,7 @@ file: backend/backend/database/tables/auth_log.py
 """
 
 import uuid
-
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import (
     DateTime,
@@ -36,5 +35,5 @@ class AuthLog(Base):
     user_agent: Mapped[str] = mapped_column(String(512), default="", nullable=False)
 
     timestamp: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )

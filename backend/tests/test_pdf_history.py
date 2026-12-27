@@ -3,7 +3,7 @@ import io
 import json
 import struct
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -20,8 +20,8 @@ from backend.auth.dependency import get_auth
 from backend.database.deps import get_db
 from backend.database.tables import Base, PdfExtraction, UploadedPdf, User
 from backend.llm.client import ChatCompletionResult
-from backend.pdf_ocr import _recognized_ocr_data, layout_text
 from backend.llm.extraction_schema import LLM_EXTRACTION_RESPONSE_FORMAT
+from backend.pdf_ocr import _recognized_ocr_data, layout_text
 from backend.routes import pdf_route
 from backend.settings import settings
 from backend.storage.pdf_storage import PdfStorageManager
@@ -146,7 +146,7 @@ class PdfHistoryTests(unittest.TestCase):
 
     def test_pdf_overview_is_paginated_scoped_and_includes_latest_ocr_metrics(self):
         tester_pdf = self._upload(b"%PDF-1.7\ntester scan").json()
-        other_pdf = self._upload(b"%PDF-1.7\nother scan", user="other").json()
+        self._upload(b"%PDF-1.7\nother scan", user="other")
         with self.session_factory() as db:
             db.add(
                 PdfExtraction(
@@ -243,11 +243,11 @@ class PdfHistoryTests(unittest.TestCase):
             filename="alpha-contract.pdf",
             user="tester",
         ).json()
-        beta_pdf = self._upload(
+        self._upload(
             b"%PDF-1.7\nbeta",
             filename="beta-report.pdf",
             user="other",
-        ).json()
+        )
         self._upload(
             b"%PDF-1.7\nolder report",
             filename="older-report.pdf",
@@ -275,7 +275,6 @@ class PdfHistoryTests(unittest.TestCase):
             filename="single-delete.pdf",
             user="other",
         ).json()
-        storage = PdfStorageManager(settings.pdf_storage_dir)
         with self.session_factory() as db:
             single_stored_name = db.get(UploadedPdf, single_pdf["id"]).stored_name
             db.add(
@@ -373,7 +372,7 @@ class PdfHistoryTests(unittest.TestCase):
                     page_count=1,
                     extracted_text="recognized",
                     analysis="{}",
-                    created_at=datetime(2026, 1, day, tzinfo=timezone.utc),
+                    created_at=datetime(2026, 1, day, tzinfo=UTC),
                 )
                 db.add(extraction)
                 db.commit()
@@ -432,9 +431,9 @@ class PdfHistoryTests(unittest.TestCase):
             "key_values": [],
         }
         reviewer = {"x-user": "other", "x-scopes": "reviewer"}
-        put = lambda **extra: self.client.put(
-            url, json={**fields, **extra}, headers=reviewer
-        )
+
+        def put(**extra):
+            return self.client.put(url, json={**fields, **extra}, headers=reviewer)
 
         saved = put(corrected_pages=["Total 7,60"]).json()
 
@@ -482,7 +481,7 @@ class PdfHistoryTests(unittest.TestCase):
                         extracted_text="recognized",
                         analysis="{}",
                         reviewed_by=reviewed_by,
-                        reviewed_at=datetime.now(timezone.utc) if reviewed_by else None,
+                        reviewed_at=datetime.now(UTC) if reviewed_by else None,
                     )
                 )
             db.commit()

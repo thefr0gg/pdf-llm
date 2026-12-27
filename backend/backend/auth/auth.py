@@ -6,28 +6,27 @@ file: backend/backend/auth/auth.py
 """
 
 import uuid
+from datetime import UTC, datetime, timedelta
 
-from typing import Optional, List
-from datetime import datetime, timedelta, timezone
-from pydantic import BaseModel, Field
-from jose import jwt, JWTError
-from passlib.context import CryptContext
-from sqlalchemy.orm import Session
 from fastapi import (
     HTTPException,
-    status,
     Request,
     WebSocket,
+    status,
 )
+from jose import JWTError, jwt
+from passlib.context import CryptContext
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
 # Models
-from backend.auth.models import TokenPayload, RefreshTokenData
+from backend.auth.models import RefreshTokenData, TokenPayload
+
+# Database tables
+from backend.database.tables import AuthLog, RefreshToken, User
 
 # Settings
 from backend.settings import settings
-
-# Database tables
-from backend.database.tables import User, RefreshToken, AuthLog
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
@@ -57,18 +56,18 @@ class Auth(BaseModel):
     def create_access_token(
         self,
         user_id: str,
-        scopes: List[str],
-        expires: Optional[timedelta] = None,
+        scopes: list[str],
+        expires: timedelta | None = None,
     ) -> str:
 
-        expire = datetime.now(timezone.utc) + (
+        expire = datetime.now(UTC) + (
             expires or timedelta(minutes=settings.access_token_expire_minutes)
         )
 
         payload = {
             "sub": user_id,
             "scopes": scopes,
-            "iat": datetime.now(timezone.utc),
+            "iat": datetime.now(UTC),
             "exp": expire,
             "jti": str(uuid.uuid4()),
         }
@@ -77,9 +76,7 @@ class Auth(BaseModel):
 
     def create_refresh_token(self, user_id: str, device_id: str) -> str:
         token_id = str(uuid.uuid4())
-        expire = datetime.now(timezone.utc) + timedelta(
-            days=settings.refresh_token_expire_days
-        )
+        expire = datetime.now(UTC) + timedelta(days=settings.refresh_token_expire_days)
 
         payload = {
             "sub": user_id,
@@ -106,22 +103,23 @@ class Auth(BaseModel):
             if payload.get("type") == "refresh":
                 raise JWTError("Not an access token")
             return TokenPayload(**payload)
-        except JWTError:
+        except JWTError as exc:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid access token",
-            )
+            ) from exc
 
     def verify_refresh_token(self, token: str) -> RefreshTokenData:
         try:
             payload = jwt.decode(
                 token, settings.secret_key, algorithms=[settings.algorithm]
             )
-        except JWTError:
-            raise HTTPException(status_code=401, detail="Invalid refresh token")
+        except JWTError as exc:
+            raise HTTPException(
+                status_code=401, detail="Invalid refresh token"
+            ) from exc
 
         token_id = payload["jti"]
-        user_id = payload["sub"]
 
         record = self._get_refresh_token(token_id)
 
@@ -164,7 +162,7 @@ class Auth(BaseModel):
         record = self._get_refresh_token(old.token_id)
         record.revoked = True
         record.replaced_by = jwt.get_unverified_claims(new_token)["jti"]
-        record.rotated_at = datetime.now(timezone.utc)
+        record.rotated_at = datetime.now(UTC)
         self.db.commit()
         return new_token
 
@@ -187,8 +185,8 @@ class Auth(BaseModel):
 
         rotated_at = record.rotated_at
         if rotated_at.tzinfo is None:  # SQLite drops the time zone
-            rotated_at = rotated_at.replace(tzinfo=timezone.utc)
-        if datetime.now(timezone.utc) - rotated_at <= REUSE_GRACE:
+            rotated_at = rotated_at.replace(tzinfo=UTC)
+        if datetime.now(UTC) - rotated_at <= REUSE_GRACE:
             return
 
         while record.replaced_by:
@@ -211,7 +209,7 @@ class Auth(BaseModel):
         )
         self.db.commit()
 
-    def _get_refresh_token(self, token_id: str) -> Optional[RefreshToken]:
+    def _get_refresh_token(self, token_id: str) -> RefreshToken | None:
         return (
             self.db.query(RefreshToken)
             .filter(RefreshToken.token_id == token_id)
@@ -239,7 +237,7 @@ class Auth(BaseModel):
         if payload.iat is not None:
             valid_from = user.restored_at or user.created_at
             if valid_from.tzinfo is None:  # SQLite drops the time zone
-                valid_from = valid_from.replace(tzinfo=timezone.utc)
+                valid_from = valid_from.replace(tzinfo=UTC)
             if payload.iat.timestamp() < int(valid_from.timestamp()):
                 raise HTTPException(status_code=401, detail="Invalid access token")
 
@@ -276,7 +274,7 @@ class Auth(BaseModel):
     # ----------------
     # Authentication
     # ----------------
-    def authenticate_user(self, matricule: str, password: str) -> Optional[User]:
+    def authenticate_user(self, matricule: str, password: str) -> User | None:
         user = self._get_user_by_matricule(matricule)
         if not user or user.deleted_at:
             return None
@@ -304,10 +302,10 @@ class Auth(BaseModel):
     # ----------------
     # User persistence
     # ----------------
-    def _get_user(self, matricule: str) -> Optional[User]:
+    def _get_user(self, matricule: str) -> User | None:
         return self.db.query(User).filter(User.matricule == matricule).first()
 
-    def _get_user_by_matricule(self, matricule: str) -> Optional[User]:
+    def _get_user_by_matricule(self, matricule: str) -> User | None:
         return self.db.query(User).filter(User.matricule == matricule).first()
 
     def _save_user(self, user: User) -> None:

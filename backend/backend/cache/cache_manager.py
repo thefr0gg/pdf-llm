@@ -4,11 +4,11 @@ External cache manager for handling in-memory caching operations.
 file: backend/backend/cache/cache_manager.py
 """
 
-import threading
 import logging
+import threading
+from typing import Any
 
-from typing import Any, Optional, Type, Dict
-from cachetools import TTLCache, LRUCache, Cache
+from cachetools import Cache, LRUCache, TTLCache
 
 # Setup logger
 logger = logging.getLogger(__name__)
@@ -22,7 +22,7 @@ class CacheManager:
 
     def __init__(
         self,
-        cache_type: Type[Cache] = TTLCache,
+        cache_type: type[Cache] = TTLCache,
         max_size: int = 1000,
         ttl: int = 3600,
         **kwargs,
@@ -40,7 +40,7 @@ class CacheManager:
         self.max_size = max_size
         self.ttl = ttl
         self.lock = threading.RLock()
-        self.cache: Optional[Cache] = None
+        self.cache: Cache | None = None
         self._init_cache(**kwargs)
         logger.info(
             f"CacheManager initialized: type={cache_type.__name__}, max_size={max_size}, ttl={ttl}s"
@@ -65,9 +65,9 @@ class CacheManager:
                 )
         except Exception as e:
             logger.error(f"Failed to initialize cache: {str(e)}", exc_info=True)
-            raise Exception(f"Failed to initialize cache: {str(e)}")
+            raise Exception(f"Failed to initialize cache: {str(e)}") from e
 
-    def get(self, key: str) -> Optional[Any]:
+    def get(self, key: str) -> Any | None:
         """
         Retrieve a value from the cache.
 
@@ -249,7 +249,7 @@ class CacheManager:
 
 
 # Global cache manager instance
-_cache_manager: Optional[CacheManager] = None
+_cache_manager: CacheManager | None = None
 
 
 def get_cache_manager() -> CacheManager:
@@ -272,7 +272,7 @@ def get_cache_manager() -> CacheManager:
 
 
 def init_cache_manager(
-    cache_type: Type[Cache] = TTLCache, max_size: int = 1000, ttl: int = 3600, **kwargs
+    cache_type: type[Cache] = TTLCache, max_size: int = 1000, ttl: int = 3600, **kwargs
 ) -> CacheManager:
     """
     Initialize the global cache manager.

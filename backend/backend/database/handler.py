@@ -5,18 +5,15 @@ This file contains a database class for handling database interactions.
 file:backend/backend/database/handler.py
 """
 
-import sqlalchemy
-
 from pathlib import Path
 
+import sqlalchemy
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import inspect
 from sqlalchemy.orm import sessionmaker
 
 # Database connection
-from backend.database.conn import Database
-
 # Logger
 from backend.logger import logger
 

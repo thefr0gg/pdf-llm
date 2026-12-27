@@ -5,23 +5,23 @@ This is where our api is defined, along side the routes.
 file:backend/backend/api.py
 """
 
+import time
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from contextlib import asynccontextmanager
-import time
-
-# Routes
-from backend.routes import routes
+# Logger
+from backend.logger import logger
 
 # Rate limiter
 from backend.rate_limiter import FastAPILimiter
 
+# Routes
+from backend.routes import routes
+
 # Settings
 from backend.settings import settings
-
-# Logger
-from backend.logger import logger
 
 
 @asynccontextmanager

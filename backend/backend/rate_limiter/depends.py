@@ -6,19 +6,17 @@ file: backend/backend/rate_limiter/depends.py
 """
 
 import time
-import logging
-
-from typing import Annotated, Callable, Optional
+from collections.abc import Callable
+from typing import Annotated
 
 from pydantic import Field
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.websockets import WebSocket
 
-from backend.rate_limiter import FastAPILimiter
-
 # Logger
 from backend.logger import logger
+from backend.rate_limiter import FastAPILimiter
 
 
 class RateLimiter:
@@ -29,8 +27,8 @@ class RateLimiter:
         seconds: Annotated[int, Field(ge=-1)] = 0,
         minutes: Annotated[int, Field(ge=-1)] = 0,
         hours: Annotated[int, Field(ge=-1)] = 0,
-        identifier: Optional[Callable] = None,
-        callback: Optional[Callable] = None,
+        identifier: Callable | None = None,
+        callback: Callable | None = None,
     ):
         self.times = times
         # Convert all time units to seconds for cache TTL
@@ -83,7 +81,7 @@ class RateLimiter:
 
         except Exception as e:
             logger.error(f"Rate limiter error for key={key}: {str(e)}", exc_info=True)
-            raise Exception(f"Cache rate limiter error: {str(e)}")
+            raise Exception(f"Cache rate limiter error: {str(e)}") from e
 
     async def __call__(self, request: Request, response: Response):
         cache = FastAPILimiter.get_cache()
