@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate } from "react-router";
 import { Card, EmptyState, Loading, PageHeader } from "~/components/ui";
 import { DocumentList } from "~/features/documents/document-list";
 import { ExtractionDetails } from "~/features/documents/extraction-details";
 import { UploadHistory } from "~/features/documents/upload-history";
+import { useUploads } from "~/features/documents/uploads-session";
 import { useDocuments } from "~/features/documents/use-documents";
-import { useExtraction } from "~/features/documents/use-extraction";
 import { useExtractionHistory } from "~/features/documents/use-extraction-history";
 import { useNotify } from "~/features/session/notifications";
 import { useSession } from "~/features/session/session";
@@ -25,10 +25,16 @@ function DocumentsPage() {
   const notify = useNotify();
   const files = useDocuments();
   const history = useExtractionHistory();
-  const extraction = useExtraction(history.add);
+  const { extraction, lastResult } = useUploads();
   const [showHistory, setShowHistory] = useState(false);
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+
+  // An extraction may finish while its saved results are on screen.
+  const addResult = history.add;
+  useEffect(() => {
+    if (lastResult) addResult(lastResult.pdfId, lastResult.result);
+  }, [lastResult, addResult]);
 
   const nameOf = (id: string | null) => files.documents.find((pdf) => pdf.id === id)?.original_name;
 

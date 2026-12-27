@@ -4,6 +4,7 @@ import { Outlet, useLocation, useNavigate } from "react-router";
 import type { Route } from "./+types/app-layout";
 import { Shell, type ShellTab } from "~/components/layout/shell";
 import { Button, ConfirmDialog, Loader } from "~/components/ui";
+import { UploadsProvider } from "~/features/documents/uploads-session";
 import { NotifyProvider, useNotify } from "~/features/session/notifications";
 import { SessionContext, type Session } from "~/features/session/session";
 import { ApiError } from "~/lib/api";
@@ -169,20 +170,22 @@ export default function AppLayout() {
   return (
     <SessionContext.Provider value={session}>
       <NotifyProvider page={pathname}>
-        <Shell
-          tabs={tabsFor(role)}
-          activeTab={pathname.split("/")[1]}
-          busy={busy}
-          userName={fullName(session.user) || session.user.matricule}
-          role={ROLE_LABELS[role]}
-          onNavigate={(path) => navigate(path)}
-          onLogout={() => setConfirmingSignOut(true)}
-        >
-          {/* A page starts afresh each time it is opened. */}
-          <Fragment key={pathname}>
-            <Outlet />
-          </Fragment>
-        </Shell>
+        <UploadsProvider>
+          <Shell
+            tabs={tabsFor(role)}
+            activeTab={pathname.split("/")[1]}
+            busy={busy}
+            userName={fullName(session.user) || session.user.matricule}
+            role={ROLE_LABELS[role]}
+            onNavigate={(path) => navigate(path)}
+            onLogout={() => setConfirmingSignOut(true)}
+          >
+            {/* A page starts afresh each time it is opened. */}
+            <Fragment key={pathname}>
+              <Outlet />
+            </Fragment>
+          </Shell>
+        </UploadsProvider>
         {confirmingSignOut && <SignOutDialog onClose={() => setConfirmingSignOut(false)} />}
       </NotifyProvider>
     </SessionContext.Provider>

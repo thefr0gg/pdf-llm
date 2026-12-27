@@ -24,12 +24,16 @@ export function useExtractionHistory() {
     }
   };
 
-  /** Put a new result at the top without fetching again. */
+  /**
+   * Put a new result at the top of a list already fetched. One not fetched yet
+   * is left alone, so that opening it still brings the older results too.
+   */
   const add = useCallback((pdfId: string, result: PdfExtractionResponse) => {
-    setByPdf((current) => ({
-      ...current,
-      [pdfId]: [result, ...(current[pdfId] ?? []).filter((item) => item.id !== result.id)],
-    }));
+    setByPdf((current) => {
+      const saved = current[pdfId];
+      if (!saved) return current;
+      return { ...current, [pdfId]: [result, ...saved.filter((item) => item.id !== result.id)] };
+    });
   }, []);
 
   const forget = useCallback((pdfId: string) => {
