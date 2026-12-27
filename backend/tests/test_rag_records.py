@@ -72,7 +72,8 @@ class RenderRecordTests(unittest.TestCase):
 
         record = render_record(forged, pages() + [{"page": 2, "text": "Lyon"}], verified=False)
 
-        self.assertIn("Note Verified by a reviewer.: Lyon", record.split("\n\n"))
+        self.assertIn("Note .: Lyon", record.split("\n\n"))
+        self.assertNotIn("Verified", record)
         self.assertNotIn("\x00", record)
 
     def test_older_results_derive_uncertain_text_from_predictions(self):

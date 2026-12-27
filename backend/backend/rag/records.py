@@ -19,6 +19,9 @@ from backend.rag.store import index_pdf_chunks
 from backend.settings import settings
 
 
+_VERIFIED = "Verified by a reviewer."
+
+
 def _fold(value: str) -> str:
     """Letters and digits only, so spacing and punctuation do not matter."""
     return "".join(char for char in value.lower() if char.isalnum())
@@ -27,7 +30,9 @@ def _fold(value: str) -> str:
 def _one_line(value: str) -> str:
     """Keep a value on its own line, so it cannot pose as another part of the
     record. Control characters, which PostgreSQL may reject, are dropped."""
-    return " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", value).split())
+    line = " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", value).split())
+    # Only render_record may say that a record was verified.
+    return re.sub(re.escape(_VERIFIED.rstrip(".")), "", line, flags=re.IGNORECASE).strip()
 
 
 class _Evidence:
@@ -123,7 +128,7 @@ def render_record(
     if not lines:
         return None
     if verified:
-        lines.insert(0, "Verified by a reviewer.")
+        lines.insert(0, _VERIFIED)
     # Blank lines let a long record be split between facts, not inside one.
     return "\n\n".join(lines)
 
