@@ -80,6 +80,17 @@ class AccountDeletionTests(unittest.TestCase):
                 self.assertEqual(db.query(model).count(), 0, model.__name__)
         self.assertFalse(stored.exists())
 
+    def test_administrators_cannot_be_deleted(self):
+        with self.sessions() as db:
+            db.add(User(matricule="chief", password_hash="x", scopes="admin"))
+            db.commit()
+
+        response = self.client.delete("/api/v1/users/chief")
+
+        self.assertEqual(response.status_code, 403, response.text)
+        with self.sessions() as db:
+            self.assertIsNotNone(db.get(User, "chief"))
+
 
 class RefreshTokenReplayTests(unittest.TestCase):
     def setUp(self):

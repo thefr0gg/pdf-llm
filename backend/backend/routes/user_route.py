@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from backend.auth.auth import Auth
 from backend.auth.dependency import get_auth
+from backend.logger import logger
 from backend.database.tables import AuthLog, PdfExtraction, RefreshToken, UploadedPdf, User
 from backend.settings import settings
 from backend.storage.pdf_storage import PdfStorageManager
@@ -172,6 +173,11 @@ async def delete_user(matricule: str, request: Request, auth: Auth = Depends(get
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
+    # As with disabling. Deleting the bootstrap administrator would also free
+    # its matricule for public registration, to be promoted at the next start.
+    if "admin" in user.scopes.split(","):
+        raise HTTPException(status_code=403, detail="Administrator accounts cannot be deleted")
+
     pdfs = auth.db.query(UploadedPdf).filter(UploadedPdf.user_id == matricule).all()
     stored_names = [pdf.stored_name for pdf in pdfs]
     # Sessions and sign-in records do not cascade in the database.
@@ -187,6 +193,8 @@ async def delete_user(matricule: str, request: Request, auth: Auth = Depends(get
     auth.db.flush()
     auth.db.delete(user)
     auth.db.commit()
+
+    logger.info("Account deleted: matricule=%s by=%s", matricule, current_user.matricule)
 
     # Files go last, so a failed delete cannot leave records without files.
     storage = PdfStorageManager(settings.pdf_storage_dir, settings.pdf_max_bytes)
