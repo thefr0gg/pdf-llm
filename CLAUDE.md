@@ -61,7 +61,7 @@ poetry run alembic revision --autogenerate -m "describe change"
 
 ## Backend architecture
 
-**Startup** (`backend/api.py`): initializes the in-memory cache and rate limiter, builds `DatabaseHandler`, which **applies Alembic migrations to head automatically**, then creates or re-promotes the bootstrap admin. ORM models must be exported from `database/tables/__init__.py` to be seen by Alembic.
+**Startup** (`backend/api.py`): initializes the in-memory cache and rate limiter, builds `DatabaseHandler`, which **applies Alembic migrations to head automatically**, then, only if no active admin exists, creates or restores the bootstrap admin (`auth/bootstrap.py`). ORM models must be exported from `database/tables/__init__.py` to be seen by Alembic.
 
 **Extraction pipeline** is orchestrated inline in `routes/pdf_route.py` (`extract_pdf_data`): read PDF → OCR all pages (`pdf_ocr.py`, in a threadpool) → optional RAG (`rag/`) → llama.cpp chat completion (`llm/client.py`) → validate against `llm/extraction_schema.py` → index chunks → save a `PdfExtraction` row with timing, resource and token metrics. `docs/pipeline.rst` describes it in detail.
 

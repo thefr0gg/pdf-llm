@@ -50,35 +50,15 @@ async def lifespan(api: FastAPI):
     api.state.db_sessionmaker = handler.database_session
 
     if settings.bootstrap_admin_matricule and settings.bootstrap_admin_password:
-        from backend.auth.auth import Auth
-        from backend.database.tables import User
+        from backend.auth.bootstrap import ensure_administrator
 
         session = handler.database_session()
         try:
-            admin = session.query(User).filter(
-                User.matricule == settings.bootstrap_admin_matricule
-            ).first()
-            auth = Auth(db=session)
-
-            if admin is None:
-                admin = User(
-                    matricule=settings.bootstrap_admin_matricule,
-                    password_hash=auth.hash_password(settings.bootstrap_admin_password),
-                    is_active=True,
-                    scopes="admin",
-                )
-                session.add(admin)
-                logger.info(
-                    "Created bootstrap administrator: matricule=%s",
-                    settings.bootstrap_admin_matricule,
-                )
-            else:
-                scopes = set(filter(None, admin.scopes.split(',')))
-                scopes.add("admin")
-                admin.scopes = ",".join(sorted(scopes))
-                admin.is_active = True
-
-            session.commit()
+            ensure_administrator(
+                session,
+                settings.bootstrap_admin_matricule,
+                settings.bootstrap_admin_password,
+            )
         finally:
             session.close()
 

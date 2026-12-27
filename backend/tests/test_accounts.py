@@ -13,6 +13,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from backend.auth.auth import Auth
+from backend.auth.bootstrap import ensure_administrator
 from backend.auth.dependency import get_auth
 from backend.database.tables import AuthLog, Base, PdfExtraction, RefreshToken, UploadedPdf, User
 from backend.routes import auth_route, user_route
@@ -149,6 +150,25 @@ class AccountDeletionTests(unittest.TestCase):
         self.assertEqual(promoted.json()["scopes"], "admin")
         self.assertEqual(demoted.json()["scopes"], "reviewer")
         self.assertEqual(last.status_code, 403, last.text)
+
+    def test_a_restart_does_not_give_back_a_removed_admin_role(self):
+        with self.sessions() as db:
+            ensure_administrator(db, "root", "first-password")
+            db.add(User(matricule="chief", password_hash="x", scopes="admin"))
+            db.get(User, "root").scopes = ""
+            db.commit()
+
+            ensure_administrator(db, "root", "first-password")
+            self.assertEqual(db.get(User, "root").scopes, "")
+
+            # With no active administrator left, it is the way back in.
+            db.get(User, "chief").is_active = False
+            db.commit()
+            ensure_administrator(db, "root", "first-password")
+            self.assertEqual(db.get(User, "root").scopes, "admin")
+            self.assertEqual(
+                [log.event_type for log in db.query(AuthLog)], ["admin_recovered"]
+            )
 
     def test_accounts_cannot_be_created_without_signing_in(self):
         app = FastAPI()

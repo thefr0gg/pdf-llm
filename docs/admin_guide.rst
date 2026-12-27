@@ -5,9 +5,14 @@ The first administrator
 -----------------------
 
 If ``BOOTSTRAP_ADMIN_MATRICULE`` and ``BOOTSTRAP_ADMIN_PASSWORD`` are both set,
-the backend creates that account as an administrator at startup. If the account
-already exists, it is re-activated and given the ``admin`` scope, and its
-password is left unchanged.
+the backend creates that account as an administrator at startup, but only while
+no active administrator exists. Otherwise the variables are ignored, so removing
+the account's role or renaming it survives a restart.
+
+If every administrator has been lost (for example through a direct database
+edit), restart the backend: the configured account is re-activated and given the
+``admin`` scope, keeping its password. This is recorded as ``admin_recovered``
+in the sign-in history.
 
 Managing accounts
 -----------------
@@ -22,8 +27,7 @@ Role and status
     Choose them from the lists on the account's row. Making an account a
     reviewer stops it uploading documents; earlier uploads are kept. Granting
     or removing **Admin** asks for confirmation, and the only active
-    administrator cannot lose it. The bootstrap administrator gets the role
-    back when the server restarts.
+    administrator cannot lose it.
 
 Edit
     Change the matricule, names, or password.

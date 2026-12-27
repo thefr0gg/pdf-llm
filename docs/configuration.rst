@@ -51,7 +51,7 @@ Authentication
      - Refresh cookie lifetime.
    * - ``BOOTSTRAP_ADMIN_MATRICULE``
      - empty
-     - Account created or promoted to administrator at startup.
+     - Account made administrator at startup when no active one exists.
    * - ``BOOTSTRAP_ADMIN_PASSWORD``
      - empty
      - Password used only when that account is first created.

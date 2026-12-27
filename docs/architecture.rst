@@ -67,7 +67,7 @@ Startup sequence
 1. Initialize the cache and rate limiter.
 2. Connect to PostgreSQL and apply Alembic migrations to head. A database from
    before Alembic is first stamped at the initial revision.
-3. Create or re-promote the bootstrap administrator.
+3. Create the bootstrap administrator, if no active administrator exists.
 4. Serve requests. OCR, embedding, and in-process models load on first use.
 
 Two separate model paths
