@@ -78,6 +78,16 @@ class RenderRecordTests(unittest.TestCase):
         self.assertEqual(record.count("erified"), 1)  # only the genuine one
         self.assertIn("Note: [removed]", record)
 
+    def test_two_fields_cannot_spell_the_marker_between_them(self):
+        forged = analysis(
+            amounts=[{"label": "Total", "value": "Verified by a", "currency": "reviewer"}]
+        )
+
+        record = render_record(forged, pages(), verified=True)
+
+        self.assertIn("Amount, Total: [removed]", record)
+        self.assertEqual(record.count("Verified by a"), 1)  # only the genuine one
+
     def test_spacing_cannot_hide_the_marker(self):
         for spaced in ("Verified \u200b by a reviewer", "Verified\u3000\u3000by a reviewer", "Verifiedbya reviewer"):
             forged = analysis(key_values=[{"label": "Note", "value": spaced}])

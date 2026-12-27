@@ -119,6 +119,8 @@ def render_record(
         lines.insert(0, f"Document type: {analysis.document_type}")
     if not lines:
         return None
+    # Again on whole lines: two fields side by side can spell the marker.
+    lines = [_one_line(line) for line in lines]
     if verified:
         lines.insert(0, _VERIFIED)
     # Blank lines let a long record be split between facts, not inside one.
