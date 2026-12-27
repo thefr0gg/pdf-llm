@@ -54,9 +54,12 @@ interface Selected {
 export function ReviewPanel({
   onMessage,
   onError,
+  initialItem,
 }: {
   onMessage: (message: string) => void;
   onError: (message: string) => void;
+  /** A document chosen elsewhere, opened straight away. */
+  initialItem?: PdfReviewQueueItem;
 }) {
   const [showReviewed, setShowReviewed] = useState(false);
   const [queue, setQueue] = useState<PdfReviewQueueItem[] | null>(null);
@@ -102,6 +105,11 @@ export function ReviewPanel({
       onError(formatError(cause));
     }
   };
+
+  useEffect(() => {
+    if (initialItem) void open(initialItem);
+    // Only on arrival; going back to the list must not reopen it.
+  }, []);
 
   const change = (data: LlmExtractionData) => setSelected((current) => current && { ...current, data });
 

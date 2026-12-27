@@ -9,11 +9,13 @@ import { useAuthRequired } from "~/lib/hooks";
 import { formatError } from "~/lib/utils";
 import { ApiError } from "~/lib/api";
 import { AuthService, type Session } from "~/services/auth.service";
-import { PdfService, type PdfExtractionProgress, type PdfExtractionResponse, type PdfOverviewItem, type PdfOverviewResponse, type UploadedPdf } from "~/services/pdf.service";
+import { PdfService, type PdfExtractionProgress, type PdfExtractionResponse, type PdfOverviewItem, type PdfOverviewResponse, type PdfReviewQueueItem, type UploadedPdf } from "~/services/pdf.service";
 import { UserService, type CreateUserRequest, type HfTokenResponse, type LLMConfig, type UploadedModelFile, type UserListResponse } from "~/services/user.service";
 import { SettingsPanel, type SettingsTab } from "~/components/dashboard/settings-panel";
 import { UsersPanel, type EditingAccount } from "~/components/dashboard/users-panel";
 import { ReviewPanel } from "~/components/dashboard/review-panel";
+import { ReviewerOverview } from "~/components/dashboard/reviewer-overview";
+import { UserOverview } from "~/components/dashboard/user-overview";
 import { Toast } from "~/components/toast";
 import { Shell } from "~/components/dashboard/shell";
 import { ExtractionProgressLabel, ExtractionStages } from "~/components/extraction-stages";
@@ -351,6 +353,8 @@ export default function DashboardPage() {
   const location = useLocation();
   const isAdmin = user?.scopes.split(",").includes("admin") ?? false;
   const canReview = isAdmin || (user?.scopes.split(",").includes("reviewer") ?? false);
+  // Reviewers check other people's documents and upload none of their own.
+  const isReviewer = canReview && !isAdmin;
 
   const [activeTab, setActiveTab] = useState<Tab>(() => {
     const segment = location.pathname.split("/")[1] as Tab | undefined;
@@ -524,7 +528,9 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!user) return;
     let isCurrent = true;
-    if (activeTab === "documents") {
+    if (activeTab === "documents" && isReviewer) {
+      navigate("/overview", { replace: true });
+    } else if (activeTab === "documents") {
       setIsLoadingDocuments(true);
       setIsUploadLimitLoaded(false);
       PdfService.list()
@@ -548,7 +554,7 @@ export default function DashboardPage() {
           if (isCurrent) setError(formatError(cause));
         })
     }
-    if (activeTab === "overview") {
+    if (activeTab === "overview" && !isReviewer) {
       setIsLoadingOverview(true);
       PdfService.getOverview(10, overviewOffset, {
         search: overviewSearch,
@@ -587,6 +593,8 @@ export default function DashboardPage() {
   }, [
     activeTab,
     isAdmin,
+    isReviewer,
+    navigate,
     overviewOffset,
     overviewRefreshKey,
     overviewSearch,
@@ -1029,12 +1037,12 @@ export default function DashboardPage() {
         <Bilingual fr="Vue générale" en="Overview" />
       </div>
     ) },
-    { id: "documents", label: (
+    ...(isReviewer ? [] : [{ id: "documents" as Tab, label: (
       <div className="flex items-center gap-2">
         <File className="h-4 w-4" aria-hidden="true" />
         <Bilingual fr="Documents" en="Documents" />
       </div>
-    ) },
+    ) }]),
     ...(canReview ? [{ id: "review" as Tab, label: (
       <div className="flex items-center gap-2">
         <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
@@ -1062,7 +1070,11 @@ export default function DashboardPage() {
         activeTab={activeTab}
         busy={!!isExtracting || isBatchExtracting}
         userName={[user.first_name, user.family_name].filter(Boolean).join(" ") || user.matricule}
-        isAdmin={isAdmin}
+        role={isAdmin
+          ? <Bilingual fr="Administrateur" en="Administrator" />
+          : isReviewer
+            ? <Bilingual fr="Réviseur" en="Reviewer" />
+            : <Bilingual fr="Utilisateur" en="User" />}
         onNavigate={(path) => { navigate(path); setMessage(null); setError(null); }}
         onLogout={() => setShowLogoutConfirmation(true)}
       >
@@ -1119,7 +1131,7 @@ export default function DashboardPage() {
           {activeTab === "overview" && (
             selectedOverviewPdf ? (
               <div className="space-y-5">
-                <OverviewPdfDetails pdf={selectedOverviewPdf} />
+                {isAdmin && <OverviewPdfDetails pdf={selectedOverviewPdf} />}
                 <Card>
                   <h2 className="text-base font-semibold text-ink">
                     <Bilingual fr="Données d’extraction" en="Extraction data" />
@@ -1147,6 +1159,26 @@ export default function DashboardPage() {
                   )}
                 </Card>
               </div>
+            ) : isReviewer ? (
+              <ReviewerOverview
+                onOpen={(item) => navigate("/review", { state: { open: item } })}
+                onShowQueue={() => navigate("/review")}
+                onError={setError}
+              />
+            ) : !isAdmin ? (
+              <UserOverview
+                overview={pdfOverview}
+                isLoading={isLoadingOverview}
+                search={overviewSearch}
+                offset={overviewOffset}
+                onSearchChange={(search) => {
+                  setOverviewSearch(search);
+                  setOverviewOffset(0);
+                }}
+                onOffsetChange={setOverviewOffset}
+                onOpen={(pdf) => void openOverviewPdf(pdf)}
+                onUpload={() => navigate("/documents")}
+              />
             ) : (
             <div className="space-y-5">
               <dl className="sheet grid divide-y divide-line-soft sm:grid-cols-2 sm:divide-x sm:divide-y-0">
@@ -1892,7 +1924,8 @@ export default function DashboardPage() {
           )}
 
           {activeTab === "review" && canReview && (
-            <ReviewPanel onMessage={setMessage} onError={setError} />
+            <ReviewPanel
+              initialItem={(location.state as { open?: PdfReviewQueueItem } | null)?.open} onMessage={setMessage} onError={setError} />
           )}
 
           {activeTab === "users" && isAdmin && (

@@ -41,7 +41,7 @@ Roles
      - Administrator
    * - Upload, extract, and delete own documents
      - Yes
-     - Yes
+     - No
      - Yes
    * - Read other users' documents and extractions
      - No

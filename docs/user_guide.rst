@@ -21,11 +21,13 @@ Navigation
      - What it is for
      - Who sees it
    * - **Vue générale** (Overview)
-     - Document counts, storage used, and the list of uploads
+     - Users: their documents and whether each is verified. Reviewers: what
+       awaits review and what they verified. Administrators: everyone's uploads,
+       storage, and OCR metrics
      - Everyone
    * - **Documents**
      - Upload, extract, and read results
-     - Everyone
+     - Users, administrators
    * - **Vérification** (Review)
      - Check and correct extractions (:doc:`reviewer_guide`)
      - Reviewers, administrators

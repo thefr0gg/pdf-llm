@@ -3,6 +3,7 @@ import io
 import json
 import struct
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -340,6 +341,68 @@ class PdfHistoryTests(unittest.TestCase):
         self.assertEqual(result.json()["analysis"], "{}")
         self.assertEqual(json.loads(result.json()["corrected_analysis"]), corrected)
         self.assertEqual(self.client.get("/api/v1/pdfs/review-queue", headers=reviewer).json(), [])
+
+    def test_reviewers_cannot_upload(self):
+        reviewer = {"x-user": "other", "x-scopes": "reviewer"}
+        files = {"file": ("scan.pdf", b"%PDF-1.7\nnope", "application/pdf")}
+
+        single = self.client.post("/api/v1/pdfs", headers=reviewer, files=files)
+        batch = self.client.post(
+            "/api/v1/pdfs/batch",
+            headers=reviewer,
+            files=[("files", files["file"])],
+        )
+        admin = self.client.post(
+            "/api/v1/pdfs",
+            headers={"x-user": "administrator", "x-scopes": "admin,reviewer"},
+            files=files,
+        )
+
+        self.assertEqual(single.status_code, 403)
+        self.assertEqual(batch.status_code, 403)
+        self.assertEqual(admin.status_code, 201)
+
+    def test_overviews_show_each_role_its_own_work(self):
+        waiting = self._upload(b"%PDF-1.7\nwaiting").json()["id"]
+        done = self._upload(b"%PDF-1.7\ndone").json()["id"]
+        self._upload(b"%PDF-1.7\nnever extracted")
+        with self.session_factory() as db:
+            for pdf_id, reviewed_by in ((waiting, None), (done, "other")):
+                db.add(
+                    PdfExtraction(
+                        pdf_id=pdf_id,
+                        page_count=1,
+                        extracted_text="recognized",
+                        analysis="{}",
+                        reviewed_by=reviewed_by,
+                        reviewed_at=datetime.now(timezone.utc) if reviewed_by else None,
+                    )
+                )
+            db.commit()
+        reviewer = {"x-user": "other", "x-scopes": "reviewer"}
+
+        mine = self.client.get("/api/v1/pdfs/overview", headers={"x-user": "tester"}).json()
+        self.assertEqual(
+            mine["status_counts"], {"not_extracted": 1, "pending": 1, "verified": 1}
+        )
+        self.assertEqual(
+            {item["id"]: item["status"] for item in mine["items"]}[done], "verified"
+        )
+        # A reviewer's general overview holds nothing of other people's.
+        self.assertEqual(
+            self.client.get("/api/v1/pdfs/overview", headers=reviewer).json()["total"], 0
+        )
+
+        work = self.client.get("/api/v1/pdfs/review-overview", headers=reviewer).json()
+        self.assertEqual(work["pending_total"], 1)
+        self.assertEqual([item["pdf_id"] for item in work["pending"]], [waiting])
+        self.assertEqual([item["pdf_id"] for item in work["reviewed"]], [done])
+        self.assertEqual(work["reviewed_total"], 1)
+        self.assertEqual(work["reviewed_last_7_days"], 1)
+        self.assertEqual(
+            self.client.get("/api/v1/pdfs/review-overview", headers={"x-user": "tester"}).status_code,
+            403,
+        )
 
     def test_page_images_match_ocr_scale_and_follow_read_access(self):
         import pypdfium2 as pdfium

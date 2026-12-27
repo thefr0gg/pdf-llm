@@ -2,7 +2,15 @@ Reviewer Guide
 ==============
 
 Reviewers confirm that extracted data matches the document. Administrators can
-review as well.
+review as well. A reviewer account cannot upload documents and has no
+**Documents** page.
+
+Your overview
+-------------
+
+**Vue générale** (Overview) shows how many documents await review, how many you
+have verified in total and in the last 7 days, the 10 that have waited longest,
+and your 10 latest verifications. Open any of them from there.
 
 The review queue
 ----------------

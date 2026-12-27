@@ -5,7 +5,7 @@ import io
 import math
 import time
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 from pathlib import Path
 from typing import Any, Literal
@@ -45,6 +45,7 @@ from backend.route_models.pdf import (
     PdfExtractionResponse,
     PdfExtractionStage,
     PdfOverviewResponse,
+    PdfReviewOverviewResponse,
     PdfReviewQueueItem,
     PdfUploadLimitResponse,
     PdfUploadResponse,
@@ -127,6 +128,60 @@ def _ensure_progress_terminal(handler):
 def _can_review(user: User) -> bool:
     """Reviewers and admins may read and verify anyone's extractions."""
     return bool({"admin", "reviewer"} & set(user.scopes.split(",")))
+
+
+def _ensure_can_upload(user: User) -> None:
+    """Reviewers check other people's documents; they do not add their own."""
+    scopes = set(user.scopes.split(","))
+    if "reviewer" in scopes and "admin" not in scopes:
+        raise HTTPException(status_code=403, detail="Reviewers cannot upload documents")
+
+
+def _latest_extraction_ids(db: Session):
+    """Each PDF's extractions numbered from the newest (``position`` 1)."""
+    return db.query(
+        PdfExtraction.id.label("id"),
+        PdfExtraction.pdf_id.label("pdf_id"),
+        func.row_number()
+        .over(
+            partition_by=PdfExtraction.pdf_id,
+            order_by=(PdfExtraction.created_at.desc(), PdfExtraction.id.desc()),
+        )
+        .label("position"),
+    ).subquery()
+
+
+def _review_rows(db: Session):
+    """Extractions joined with what a review list shows about them."""
+    return (
+        db.query(
+            PdfExtraction.pdf_id,
+            PdfExtraction.id,
+            PdfExtraction.created_at,
+            PdfExtraction.reviewed_by,
+            PdfExtraction.reviewed_at,
+            UploadedPdf.original_name,
+            User.matricule,
+            User.first_name,
+            User.family_name,
+        )
+        .join(UploadedPdf, UploadedPdf.id == PdfExtraction.pdf_id)
+        .join(User, User.matricule == UploadedPdf.user_id)
+    )
+
+
+def _review_item(row) -> PdfReviewQueueItem:
+    return PdfReviewQueueItem(
+        pdf_id=row.pdf_id,
+        extraction_id=row.id,
+        original_name=row.original_name,
+        uploader_name=" ".join(
+            name for name in (row.first_name, row.family_name) if name
+        ) or row.matricule,
+        extracted_at=row.created_at,
+        reviewed_by=row.reviewed_by,
+        reviewed_at=row.reviewed_at,
+    )
 
 
 def _storage() -> PdfStorageManager:
@@ -293,6 +348,7 @@ async def upload_pdf(
     db: Session = Depends(get_db),
 ):
     current_user = auth.get_current_user(request)
+    _ensure_can_upload(current_user)
     storage = _storage()
     result = await _upload_pdf_for_user(file, current_user.matricule, db, storage)
     if result.duplicate:
@@ -316,7 +372,9 @@ async def upload_pdfs(
     auth: Auth = Depends(get_auth),
     db: Session = Depends(get_db),
 ):
-    user_id = auth.get_current_user(request).matricule
+    current_user = auth.get_current_user(request)
+    _ensure_can_upload(current_user)
+    user_id = current_user.matricule
     max_files = get_llm_config()["max_pdf_files_per_upload"]
     if not files:
         raise HTTPException(status_code=400, detail="At least one PDF is required")
@@ -366,7 +424,8 @@ async def get_pdf_overview(
     auth: Auth = Depends(get_auth),
 ):
     current_user = auth.get_current_user(request)
-    sees_all = _can_review(current_user)
+    # Only admins oversee everyone here; reviewers have /review-overview.
+    sees_all = "admin" in current_user.scopes.split(",")
 
     pdf_query = db.query(UploadedPdf, User).join(
         User, User.matricule == UploadedPdf.user_id
@@ -417,6 +476,23 @@ async def get_pdf_overview(
         .all()
     )
 
+    newest = _latest_extraction_ids(db)
+    status_query = (
+        db.query(
+            func.count(UploadedPdf.id),
+            func.count(PdfExtraction.id),
+            func.count(PdfExtraction.reviewed_at),
+        )
+        .outerjoin(
+            newest,
+            (newest.c.pdf_id == UploadedPdf.id) & (newest.c.position == 1),
+        )
+        .outerjoin(PdfExtraction, PdfExtraction.id == newest.c.id)
+    )
+    if not sees_all:
+        status_query = status_query.filter(UploadedPdf.user_id == current_user.matricule)
+    documents, extracted, verified = status_query.one()
+
     pdf_ids = [pdf.id for pdf, _ in pdf_rows]
     latest_extractions: dict[str, PdfExtraction] = {}
     if pdf_ids:
@@ -458,6 +534,11 @@ async def get_pdf_overview(
                 "size_bytes": pdf.size_bytes,
                 "content_sha256": pdf.content_sha256,
                 "created_at": pdf.created_at,
+                "status": (
+                    "not_extracted" if latest is None
+                    else "verified" if latest.reviewed_at
+                    else "pending"
+                ),
                 "ocr_duration_ms": latest.ocr_duration_ms if latest else None,
                 "ocr_process_cpu_time_ms": (
                     latest.ocr_process_cpu_time_ms if latest else None
@@ -487,6 +568,11 @@ async def get_pdf_overview(
             }
             for matricule, first_name, family_name, scopes, upload_count in user_counts
         ],
+        "status_counts": {
+            "not_extracted": documents - extracted,
+            "pending": extracted - verified,
+            "verified": verified,
+        },
         "total": total,
         "filtered_total": filtered_total,
         "total_size_bytes": total_size_bytes,
@@ -506,30 +592,10 @@ async def get_review_queue(
     if not _can_review(auth.get_current_user(request)):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
 
-    ranked = db.query(
-        PdfExtraction.id.label("id"),
-        func.row_number()
-        .over(
-            partition_by=PdfExtraction.pdf_id,
-            order_by=(PdfExtraction.created_at.desc(), PdfExtraction.id.desc()),
-        )
-        .label("position"),
-    ).subquery()
+    ranked = _latest_extraction_ids(db)
     rows = (
-        db.query(
-            PdfExtraction.pdf_id,
-            PdfExtraction.id,
-            PdfExtraction.created_at,
-            PdfExtraction.reviewed_by,
-            PdfExtraction.reviewed_at,
-            UploadedPdf.original_name,
-            User.matricule,
-            User.first_name,
-            User.family_name,
-        )
+        _review_rows(db)
         .join(ranked, PdfExtraction.id == ranked.c.id)
-        .join(UploadedPdf, UploadedPdf.id == PdfExtraction.pdf_id)
-        .join(User, User.matricule == UploadedPdf.user_id)
         .filter(
             ranked.c.position == 1,
             PdfExtraction.reviewed_at.is_not(None)
@@ -540,20 +606,44 @@ async def get_review_queue(
         .limit(100)
         .all()
     )
-    return [
-        PdfReviewQueueItem(
-            pdf_id=row.pdf_id,
-            extraction_id=row.id,
-            original_name=row.original_name,
-            uploader_name=" ".join(
-                name for name in (row.first_name, row.family_name) if name
-            ) or row.matricule,
-            extracted_at=row.created_at,
-            reviewed_by=row.reviewed_by,
-            reviewed_at=row.reviewed_at,
-        )
-        for row in rows
-    ]
+    return [_review_item(row) for row in rows]
+
+
+@pdf_router.get("/review-overview", response_model=PdfReviewOverviewResponse)
+async def get_review_overview(
+    request: Request,
+    db: Session = Depends(get_db),
+    auth: Auth = Depends(get_auth),
+):
+    """What is waiting to be checked, and what the caller has already checked."""
+    current_user = auth.get_current_user(request)
+    if not _can_review(current_user):
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
+
+    ranked = _latest_extraction_ids(db)
+    pending = (
+        _review_rows(db)
+        .join(ranked, PdfExtraction.id == ranked.c.id)
+        .filter(ranked.c.position == 1, PdfExtraction.reviewed_at.is_(None))
+    )
+    # Includes results later replaced by a new extraction: the work was done.
+    mine = _review_rows(db).filter(PdfExtraction.reviewed_by == current_user.matricule)
+    week_ago = datetime.now(timezone.utc) - timedelta(days=7)
+
+    return PdfReviewOverviewResponse(
+        pending_total=pending.count(),
+        reviewed_total=mine.count(),
+        reviewed_last_7_days=mine.filter(PdfExtraction.reviewed_at >= week_ago).count(),
+        # The longest-waiting come first.
+        pending=[
+            _review_item(row)
+            for row in pending.order_by(PdfExtraction.created_at.asc()).limit(10)
+        ],
+        reviewed=[
+            _review_item(row)
+            for row in mine.order_by(PdfExtraction.reviewed_at.desc()).limit(10)
+        ],
+    )
 
 
 @pdf_router.put(

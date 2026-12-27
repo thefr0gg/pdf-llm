@@ -81,6 +81,7 @@ function isExtractionProgressMessage(
 export interface PdfOverviewItem extends UploadedPdf {
   uploader_name: string;
   uploader_is_admin: boolean;
+  status: "not_extracted" | "pending" | "verified";
   ocr_duration_ms: number | null;
   ocr_process_cpu_time_ms: number | null;
   ocr_process_peak_rss_bytes: number | null;
@@ -98,6 +99,7 @@ export interface PdfUploadsByUser {
 export interface PdfOverviewResponse {
   items: PdfOverviewItem[];
   uploads_by_user: PdfUploadsByUser[];
+  status_counts: { not_extracted: number; pending: number; verified: number };
   total: number;
   filtered_total: number;
   total_size_bytes: number;
@@ -159,6 +161,14 @@ export interface PdfReviewQueueItem {
   extracted_at: string;
   reviewed_by: string | null;
   reviewed_at: string | null;
+}
+
+export interface PdfReviewOverview {
+  pending_total: number;
+  reviewed_total: number;
+  reviewed_last_7_days: number;
+  pending: PdfReviewQueueItem[];
+  reviewed: PdfReviewQueueItem[];
 }
 
 export interface PdfOcrPageData {
@@ -376,6 +386,10 @@ export class PdfService {
 
   static async listExtractions(id: string): Promise<PdfExtractionResponse[]> {
     return apiClient.get<PdfExtractionResponse[]>(`${API_ENDPOINTS.PDFS.DOWNLOAD(id)}/extractions`);
+  }
+
+  static async getReviewOverview(): Promise<PdfReviewOverview> {
+    return apiClient.get<PdfReviewOverview>(API_ENDPOINTS.PDFS.REVIEW_OVERVIEW);
   }
 
   static async getReviewQueue(reviewed: boolean): Promise<PdfReviewQueueItem[]> {

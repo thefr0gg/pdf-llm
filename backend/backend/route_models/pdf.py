@@ -104,6 +104,15 @@ class PdfUploadLimitResponse(BaseModel):
     max_files_per_upload: int
 
 
+PdfDocumentStatus = Literal["not_extracted", "pending", "verified"]
+
+
+class PdfStatusCounts(BaseModel):
+    not_extracted: int
+    pending: int
+    verified: int
+
+
 class PdfOverviewItem(BaseModel):
     id: str
     user_id: str
@@ -114,6 +123,7 @@ class PdfOverviewItem(BaseModel):
     size_bytes: int
     content_sha256: str | None
     created_at: datetime
+    status: PdfDocumentStatus
     ocr_duration_ms: int | None = None
     ocr_process_cpu_time_ms: int | None = None
     ocr_process_peak_rss_bytes: int | None = None
@@ -131,6 +141,7 @@ class PdfUploadsByUser(BaseModel):
 class PdfOverviewResponse(BaseModel):
     items: list[PdfOverviewItem]
     uploads_by_user: list[PdfUploadsByUser]
+    status_counts: PdfStatusCounts
     total: int
     filtered_total: int
     total_size_bytes: int
@@ -146,3 +157,11 @@ class PdfReviewQueueItem(BaseModel):
     extracted_at: datetime
     reviewed_by: str | None
     reviewed_at: datetime | None
+
+
+class PdfReviewOverviewResponse(BaseModel):
+    pending_total: int
+    reviewed_total: int
+    reviewed_last_7_days: int
+    pending: list[PdfReviewQueueItem]
+    reviewed: list[PdfReviewQueueItem]

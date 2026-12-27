@@ -16,7 +16,7 @@ interface ShellProps {
   activeTab: string;
   busy: boolean;
   userName: string;
-  isAdmin: boolean;
+  role: ReactNode;
   onNavigate: (path: string) => void;
   onLogout: () => void;
   children: ReactNode;
@@ -31,7 +31,7 @@ function Brand() {
   );
 }
 
-export function Shell({ tabs, activeTab, busy, userName, isAdmin, onNavigate, onLogout, children }: ShellProps) {
+export function Shell({ tabs, activeTab, busy, userName, role, onNavigate, onLogout, children }: ShellProps) {
   const [reveal, setReveal] = useState(() => !revealed);
 
   useEffect(() => {
@@ -72,7 +72,7 @@ export function Shell({ tabs, activeTab, busy, userName, isAdmin, onNavigate, on
         <div className="mr-4 mt-4 border-t border-line pt-4">
           <p className="truncate px-1 text-sm font-semibold">{userName}</p>
           <p className="px-1 text-xs text-ink-muted">
-            {isAdmin ? <Bilingual fr="Administrateur" en="Administrator" /> : <Bilingual fr="Utilisateur" en="User" />}
+            {role}
           </p>
           <button type="button" onClick={onLogout} className="mt-2 flex w-full items-center gap-2 rounded-md px-1 py-2 text-left text-sm font-medium text-danger hover:bg-danger-bg">
             <LogOut className="h-4 w-4" aria-hidden="true" />

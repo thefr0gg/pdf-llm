@@ -85,7 +85,7 @@ poetry run alembic revision --autogenerate -m "describe change"
 
 **RAG embedding dimension** is read from settings by both the ORM model and migration `0009`, so changing it on an existing database needs a new migration and a re-indexed corpus.
 
-**Auth**: JWTs in HttpOnly cookies with refresh-token rotation. Routes call `auth.get_current_user(request)` themselves and check for `"admin"` in the comma-separated `user.scopes`. Users are keyed by `matricule`. Admins can grant the `reviewer` scope: reviewers and admins can read anyone's PDFs and verify extractions (`/review` page; corrections are stored in `corrected_analysis`, the original `analysis` is kept, and RAG does not use them yet).
+**Auth**: JWTs in HttpOnly cookies with refresh-token rotation. Routes call `auth.get_current_user(request)` themselves and check for `"admin"` in the comma-separated `user.scopes`. Users are keyed by `matricule`. Admins can grant the `reviewer` scope: reviewers and admins can read anyone's PDFs and verify extractions; reviewers who are not admins cannot upload. `/overview` differs by role (`/review` page; corrections are stored in `corrected_analysis`, the original `analysis` is kept, and RAG does not use them yet).
 
 ## Frontend architecture
 

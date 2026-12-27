@@ -151,7 +151,9 @@ Prefix ``/api/v1/pdfs``.
    * - ``GET /overview``
      - User
      - Paged list and totals. ``limit`` 1–100 (10), ``offset``, ``search``,
-       ``user_id``. Reviewers see all users.
+       ``user_id``. Admins see all users, others only themselves. Items carry
+       ``status`` (``not_extracted``, ``pending``, ``verified``), totalled in
+       ``status_counts``.
    * - ``GET /{pdf_id}``
      - Owner, Reviewer
      - Download the file.
@@ -170,12 +172,17 @@ Prefix ``/api/v1/pdfs``.
    * - ``GET /review-queue?reviewed=false``
      - Reviewer
      - Latest extraction per document, up to 100.
+   * - ``GET /review-overview``
+     - Reviewer
+     - Pending and own-reviewed totals, the 10 longest-waiting documents, and
+       the caller's 10 latest reviews.
    * - ``PUT /{pdf_id}/extractions/{extraction_id}/review``
      - Reviewer
      - Body is a complete analysis object. Returns the extraction.
 
 Upload rules: ``.pdf`` name, PDF signature, at most ``PDF_MAX_BYTES``.
-Duplicates are detected per user by SHA-256.
+Duplicates are detected per user by SHA-256. Both upload routes answer ``403``
+to a reviewer who is not also an administrator.
 
 An extraction response contains the columns in :doc:`data_model`. ``analysis``
 and ``corrected_analysis`` are **strings containing JSON**; parse them, and

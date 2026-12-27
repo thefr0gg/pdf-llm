@@ -20,6 +20,8 @@ Create
 
 Edit
     Change the matricule, names, password, active state, or reviewer role.
+    Making an account a reviewer stops it uploading documents; earlier uploads
+    are kept.
     Setting a new password signs the user out.
 
 Disable
