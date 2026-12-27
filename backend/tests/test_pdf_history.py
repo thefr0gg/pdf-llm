@@ -366,6 +366,28 @@ class PdfHistoryTests(unittest.TestCase):
             response = self.client.get(f"/api/v1/pdfs/{pdf_id}/pages/{missing}")
             self.assertEqual(response.status_code, 404)
 
+    def test_history_returns_the_text_ocr_was_unsure_about(self):
+        pdf_id = self._upload(b"%PDF-1.7\nuncertain sample").json()["id"]
+        with self.session_factory() as db:
+            db.add(
+                PdfExtraction(
+                    pdf_id=pdf_id,
+                    page_count=2,
+                    extracted_text="recognized",
+                    analysis="{}",
+                    ocr_data=[
+                        {"page": 1, "text": "58,9", "predictions": [], "low_confidence": ["58,9"]},
+                        {"page": 2, "text": "old result", "predictions": []},
+                    ],
+                )
+            )
+            db.commit()
+
+        response = self.client.get(f"/api/v1/pdfs/{pdf_id}/extractions")
+
+        pages = response.json()[0]["ocr_data"]
+        self.assertEqual([page["low_confidence"] for page in pages], [["58,9"], None])
+
     def test_ocr_conversion_preserves_json_predictions(self):
         prediction = SimpleNamespace(
             json={

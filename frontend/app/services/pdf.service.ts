@@ -166,7 +166,7 @@ export interface PdfOcrPageData {
   text: string;
   predictions: Record<string, unknown>[];
   /** Absent on results saved before rows were rebuilt. */
-  low_confidence?: string[];
+  low_confidence?: string[] | null;
 }
 
 async function fetchBlob(path: string): Promise<Blob> {

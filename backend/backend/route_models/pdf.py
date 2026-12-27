@@ -12,6 +12,8 @@ class PdfOcrPageData(BaseModel):
     page: int
     text: str
     predictions: list[dict[str, Any]]
+    # Null on results saved before rows were rebuilt.
+    low_confidence: list[str] | None = None
 
 
 class PdfExtractionResponse(BaseModel):
