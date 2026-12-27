@@ -40,6 +40,15 @@ class LlmConfigTests(unittest.TestCase):
                         max_pdf_files_per_upload=limit,
                     )
 
+    def test_prompt_without_the_text_placeholder_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "placeholder"):
+            set_llm_config(
+                model_path="model.gguf",
+                model_name="test-model",
+                max_memory_mb=8192,
+                extraction_prompt="Extract the totals.",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -83,6 +83,10 @@ class SplitDocumentTests(unittest.TestCase):
 
 class BuildMessagesTests(unittest.TestCase):
     def test_explains_markers_only_when_present(self):
+        saved_without_placeholder = build_messages("abc", extraction_prompt="Extract totals.")
+        self.assertEqual(
+            saved_without_placeholder[1]["content"], "Extract totals.\n\nPDF TEXT:\nabc"
+        )
         plain = build_messages("abc", extraction_prompt="{text}")
         marked = build_messages("abc \u27e8?0.40\u27e9", extraction_prompt="{text}")
         self.assertNotIn("low confidence", plain[0]["content"])

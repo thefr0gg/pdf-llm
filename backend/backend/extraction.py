@@ -85,6 +85,9 @@ def build_messages(
             f"(Part {part_number} of {part_count} of one document. Extract only "
             f"what appears in this part.)\n{text}"
         )
+    # A prompt saved without the placeholder must still carry the document.
+    if "{text}" not in extraction_prompt:
+        extraction_prompt = f"{extraction_prompt}\n\nPDF TEXT:\n{{text}}"
     user_prompt = extraction_prompt.replace("{text}", text)
     if custom_prompt:
         user_prompt = (

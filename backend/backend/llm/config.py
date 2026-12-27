@@ -66,6 +66,8 @@ def set_llm_config(
         raise ValueError("OCR language is required")
     if not extraction_prompt:
         raise ValueError("Extraction prompt is required")
+    if "{text}" not in extraction_prompt:
+        raise ValueError("Extraction prompt must contain the {text} placeholder")
     if not 1 <= max_pdf_files_per_upload <= 100:
         raise ValueError("Maximum PDFs per upload must be between 1 and 100")
 
