@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from fastapi import HTTPException
 
-from backend.routes import pdf_route
+from backend.routes.pdf import extract
 
 
 def auth_for(matricule):
@@ -19,7 +19,7 @@ class ExtractionSlotTests(unittest.TestCase):
         async def scenario():
 
             def slot(user):
-                return pdf_route._extraction_slot(None, auth_for(user))
+                return extract._extraction_slot(None, auth_for(user))
 
             first, second = slot("u1"), slot("u1")
             await anext(first)
@@ -40,10 +40,10 @@ class ExtractionSlotTests(unittest.TestCase):
                 await held.aclose()
 
         with patch.object(
-            pdf_route, "get_llm_config", return_value={"max_pdf_files_per_upload": 2}
+            extract, "get_llm_config", return_value={"max_pdf_files_per_upload": 2}
         ):
             asyncio.run(scenario())
-        self.assertEqual(pdf_route._active_extractions, {})
+        self.assertEqual(extract._active_extractions, {})
 
 
 if __name__ == "__main__":

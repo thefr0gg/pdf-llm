@@ -21,8 +21,9 @@ from backend.database.deps import get_db
 from backend.database.tables import Base, PdfExtraction, UploadedPdf, User
 from backend.llm.client import ChatCompletionResult
 from backend.llm.extraction_schema import LLM_EXTRACTION_RESPONSE_FORMAT
+from backend.pdf import pipeline
 from backend.pdf_ocr import _recognized_ocr_data, layout_text
-from backend.routes import pdf_route
+from backend.routes.pdf import pdf_router, review
 from backend.settings import settings
 from backend.storage.pdf_storage import PdfStorageManager
 
@@ -74,7 +75,7 @@ class PdfHistoryTests(unittest.TestCase):
             db.commit()
 
         app = FastAPI()
-        app.include_router(pdf_route.pdf_router)
+        app.include_router(pdf_router)
         app.dependency_overrides[get_auth] = lambda: FakeAuth()
         app.dependency_overrides[get_db] = self._get_db
         self.client = TestClient(app)
@@ -391,7 +392,7 @@ class PdfHistoryTests(unittest.TestCase):
         self.client.app.state.db_sessionmaker = self.session_factory
         url = f"/api/v1/pdfs/{pdf_id}/extractions/{{}}/review"
 
-        with patch.object(pdf_route, "index_record") as index:
+        with patch.object(review, "index_record") as index:
             self.client.put(url.format(ids[0]), json=corrected, headers=reviewer)
             index.assert_not_called()
             self.client.put(url.format(ids[1]), json=corrected, headers=reviewer)
@@ -401,7 +402,7 @@ class PdfHistoryTests(unittest.TestCase):
         self.assertTrue(index.call_args.kwargs["verified"])
         self.assertEqual(index.call_args.kwargs["analysis"].document_type, "receipt")
 
-        with patch.object(pdf_route, "index_record", side_effect=RuntimeError("down")):
+        with patch.object(review, "index_record", side_effect=RuntimeError("down")):
             saved = self.client.put(
                 url.format(ids[1]), json=corrected, headers=reviewer
             )
@@ -598,8 +599,8 @@ class PdfHistoryTests(unittest.TestCase):
 
         long_text = {0: {"text": "word " * 100, "predictions": []}}
         with (
-            patch.object(pdf_route, "recognize_pdf_pages", return_value=long_text),
-            patch.object(pdf_route, "chat_completion") as llm_mock,
+            patch.object(pipeline, "recognize_pdf_pages", return_value=long_text),
+            patch.object(pipeline, "chat_completion") as llm_mock,
             patch.object(settings, "rag_document_char_budget", 100),
             patch.object(settings, "llm_max_document_parts", 2),
         ):
@@ -645,12 +646,12 @@ class PdfHistoryTests(unittest.TestCase):
 
         with (
             patch.object(
-                pdf_route,
+                pipeline,
                 "PdfReader",
                 return_value=SimpleNamespace(pages=[object(), object()]),
             ),
             patch.object(
-                pdf_route,
+                pipeline,
                 "recognize_pdf_pages",
                 return_value={
                     0: {
@@ -680,7 +681,7 @@ class PdfHistoryTests(unittest.TestCase):
                 },
             ) as ocr_mock,
             patch.object(
-                pdf_route,
+                pipeline,
                 "get_llm_config",
                 return_value={
                     "ocr_language": "en",
@@ -690,7 +691,7 @@ class PdfHistoryTests(unittest.TestCase):
                 },
             ),
             patch.object(
-                pdf_route,
+                pipeline,
                 "chat_completion",
                 return_value=ChatCompletionResult(
                     content=json.dumps(structured_analysis),
@@ -810,17 +811,17 @@ class PdfHistoryTests(unittest.TestCase):
 
         with (
             patch.object(
-                pdf_route,
+                pipeline,
                 "PdfReader",
                 return_value=SimpleNamespace(pages=[object()]),
             ),
             patch.object(
-                pdf_route,
+                pipeline,
                 "recognize_pdf_pages",
                 return_value={0: {"text": "recognized text", "predictions": []}},
             ),
             patch.object(
-                pdf_route,
+                pipeline,
                 "get_llm_config",
                 return_value={
                     "ocr_language": "en",
@@ -830,7 +831,7 @@ class PdfHistoryTests(unittest.TestCase):
                 },
             ),
             patch.object(
-                pdf_route,
+                pipeline,
                 "chat_completion",
                 side_effect=timeout,
             ),
@@ -855,17 +856,17 @@ class PdfHistoryTests(unittest.TestCase):
 
             with (
                 patch.object(
-                    pdf_route,
+                    pipeline,
                     "PdfReader",
                     return_value=SimpleNamespace(pages=[object()]),
                 ),
                 patch.object(
-                    pdf_route,
+                    pipeline,
                     "recognize_pdf_pages",
                     return_value={0: {"text": "recognized text", "predictions": []}},
                 ),
                 patch.object(
-                    pdf_route,
+                    pipeline,
                     "get_llm_config",
                     return_value={
                         "ocr_language": "en",
@@ -875,7 +876,7 @@ class PdfHistoryTests(unittest.TestCase):
                     },
                 ),
                 patch.object(
-                    pdf_route,
+                    pipeline,
                     "chat_completion",
                     return_value=ChatCompletionResult(
                         content=content,

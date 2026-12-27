@@ -15,7 +15,8 @@ from backend.auth.auth import Auth
 from backend.auth.dependency import get_auth
 from backend.database.tables import Base, User
 from backend.extraction_progress import ExtractionProgressBroker
-from backend.routes import pdf_route
+from backend.pdf import pipeline
+from backend.routes.pdf import pdf_router
 from backend.settings import settings
 
 
@@ -117,7 +118,7 @@ class PdfExtractionProgressWebSocketTests(unittest.TestCase):
             db.commit()
 
         app = FastAPI()
-        app.include_router(pdf_route.pdf_router)
+        app.include_router(pdf_router)
         app.state.db_sessionmaker = self.session_factory
         app.dependency_overrides[get_auth] = lambda: SimpleNamespace(
             get_current_user=lambda request: SimpleNamespace(
@@ -134,7 +135,7 @@ class PdfExtractionProgressWebSocketTests(unittest.TestCase):
         )
 
     def tearDown(self):
-        pdf_route.extraction_progress_broker.clear(self.pdf_id)
+        pipeline.extraction_progress_broker.clear(self.pdf_id)
         self.client.close()
         self.engine.dispose()
         settings.pdf_storage_dir = self.original_storage_dir
@@ -166,7 +167,7 @@ class PdfExtractionProgressWebSocketTests(unittest.TestCase):
         ) as websocket:
             self.assertEqual(websocket.receive_json()["status"], "idle")
 
-            pdf_route._set_extraction_progress(
+            pipeline.set_progress(
                 self.pdf_id,
                 "running",
                 "ocr",
@@ -180,7 +181,7 @@ class PdfExtractionProgressWebSocketTests(unittest.TestCase):
             self.assertEqual(running["current_page"], 1)
             self.assertEqual(running["total_pages"], 3)
 
-            pdf_route._set_extraction_progress(self.pdf_id, "completed", "saving")
+            pipeline.set_progress(self.pdf_id, "completed", "saving")
             completed = websocket.receive_json()
             self.assertEqual(completed["status"], "completed")
 
