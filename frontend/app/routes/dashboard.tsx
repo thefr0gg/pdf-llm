@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { LogOut, X, Eye, EyeOff, ArrowLeft, History, RefreshCw, Home, File, Play, Download, Trash2, Users, Server, Settings, Upload, Copy, Check, ClipboardCheck } from "lucide-react";
+import { X, Eye, EyeOff, ArrowLeft, History, RefreshCw, Home, File, Play, Download, Trash2, Users, Server, Settings, Upload, Copy, Check, ClipboardCheck } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import type { Route } from "./+types/dashboard";
 import { Button, Card, Input, Loader } from "~/components/common";
@@ -15,6 +15,7 @@ import { SettingsPanel, type SettingsTab } from "~/components/dashboard/settings
 import { UsersPanel, type EditingAccount } from "~/components/dashboard/users-panel";
 import { ReviewPanel } from "~/components/dashboard/review-panel";
 import { Toast } from "~/components/toast";
+import { Shell } from "~/components/dashboard/shell";
 import { ExtractionProgressLabel, ExtractionStages } from "~/components/extraction-stages";
 import { Bilingual } from "~/lib/i18n";
 import { useAppearance } from "~/lib/theme";
@@ -87,7 +88,7 @@ function BackButton({ onClick, children }: { onClick: () => void; children: Reac
 
 function OverviewPdfDetails({ pdf }: { pdf: PdfOverviewItem }) {
   return (
-    <Card className="rounded-lg shadow-none">
+    <Card>
       <h2 className="text-base font-semibold"><Bilingual fr="Détails du PDF" en="PDF details" /></h2>
       <dl className="mt-4 grid gap-3 border-t border-line-soft pt-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="min-w-0">
@@ -1055,86 +1056,18 @@ export default function DashboardPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-canvas text-ink">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] border-r border-line bg-surface px-4 py-5 lg:block">
-        <div className="flex h-11 items-center px-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-brand text-sm font-semibold text-on-brand">P</div>
-          <span className="ml-3 text-[15px] font-semibold">PDF Workspace</span>
-        </div>
-
-        <nav className="mt-8 space-y-1">
-          {tabs.filter((tab) => tab.id !== "settings").map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              disabled={!!isExtracting || isBatchExtracting}
-              onClick={() => { navigate(`/${tab.id}`); setMessage(null); setError(null); }}
-              className={`w-full rounded-md px-3 py-2.5 text-left text-sm font-medium cursor-pointer transition-all duration-200 hover:translate-x-0.5 hover:shadow-sm ${
-                activeTab === tab.id
-                  ? "bg-brand text-on-brand"
-                  : "text-ink-muted hover:bg-surface-subtle hover:text-ink-secondary"
-              }} ${isExtracting ? "opacity-50 cursor-not-allowed" : ""}`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </nav>
-
-        <div className="absolute bottom-5 left-4 right-4">
-          <button
-            type="button"
-            onClick={() => { navigate("/settings/appearance"); setMessage(null); setError(null); }}
-            className={`mb-1 w-full rounded-md px-3 py-2 text-left text-sm font-medium cursor-pointer transition-colors ${activeTab === "settings" ? "bg-brand text-on-brand" : "text-ink-muted hover:bg-surface-subtle hover:text-ink-secondary"}`}
-          >
-            <span className="flex items-center gap-2">
-              <Settings className="h-4 w-4" aria-hidden="true" />
-              <Bilingual fr="Paramètres" en="Settings" />
-            </span>
-          </button>
-          <div className="border-t border-line-soft pt-4">
-            <div className="mb-3 px-2">
-              <p className="truncate text-sm font-medium text-ink-secondary">{[user.first_name, user.family_name].filter(Boolean).join(" ") || user.matricule}</p>
-              <p className="mt-0.5 text-xs text-ink-faint">{isAdmin ? <Bilingual fr="Administrateur" en="Administrator" /> : <Bilingual fr="Utilisateur" en="User" />}</p>
-            </div>
-            <button type="button" onClick={() => setShowLogoutConfirmation(true)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-danger hover:bg-danger-bg">
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              <Bilingual fr="Se déconnecter" en="Sign out" />
-            </button>
-          </div>
-        </div>
-      </aside>
-
-      <main className="min-h-screen lg:ml-[248px]">
-        <header className="sticky top-0 z-10 border-b border-line bg-surface-raised px-4 py-3 lg:hidden">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-brand text-sm font-semibold text-on-brand">P</div>
-              <span className="ml-2 text-sm font-semibold">PDF Workspace</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <button type="button" onClick={() => setShowLogoutConfirmation(true)} className="flex items-center gap-1 text-sm font-medium text-danger">
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                <Bilingual fr="Se déconnecter" en="Sign out" />
-              </button>
-            </div>
-          </div>
-          <nav className="mt-3 flex gap-1 overflow-x-auto">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                disabled={!!isExtracting || isBatchExtracting}
-                onClick={() => { navigate(`/${tab.id}`); setMessage(null); setError(null); }}
-                className={`shrink-0 rounded-md px-3 py-2 text-sm font-medium ${activeTab === tab.id ? "bg-brand text-on-brand" : "text-ink-muted"}} ${isExtracting ? "opacity-50 cursor-not-allowed" : ""}`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </nav>
-        </header>
-        <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <>
+      <Shell
+        tabs={tabs.map((tab) => ({ ...tab, path: tab.id === "settings" ? "/settings/appearance" : `/${tab.id}` }))}
+        activeTab={activeTab}
+        busy={!!isExtracting || isBatchExtracting}
+        userName={[user.first_name, user.family_name].filter(Boolean).join(" ") || user.matricule}
+        isAdmin={isAdmin}
+        onNavigate={(path) => { navigate(path); setMessage(null); setError(null); }}
+        onLogout={() => setShowLogoutConfirmation(true)}
+      >
           {activeTab !== "users" && (
-          <div className="mb-8 flex items-end justify-between">
+          <div className="title-rule mb-8 flex flex-wrap items-end justify-between gap-3 pb-3">
             <div className={(activeTab === "overview" && selectedOverviewPdf) || (activeTab === "documents" && (showHistory || selectedResultPdfId)) ? "flex flex-col items-start gap-3" : "flex items-end gap-3"}>
               {activeTab === "overview" && selectedOverviewPdf && (
                 <BackButton onClick={() => setSelectedOverviewPdf(null)}>
@@ -1156,7 +1089,7 @@ export default function DashboardPage() {
                   />
                 </BackButton>
               )}
-              <h1 className="text-2xl font-semibold text-ink">
+              <h1 className="min-w-0 break-words text-3xl font-bold text-ink">
                 {activeTab === "overview" && (selectedOverviewPdf?.original_name ?? <Bilingual fr="Vue générale" en="Overview" />)}
                 {activeTab === "documents" && (
                   selectedResultPdfId
@@ -1187,7 +1120,7 @@ export default function DashboardPage() {
             selectedOverviewPdf ? (
               <div className="space-y-5">
                 <OverviewPdfDetails pdf={selectedOverviewPdf} />
-                <Card className="rounded-lg shadow-none">
+                <Card>
                   <h2 className="text-base font-semibold text-ink">
                     <Bilingual fr="Données d’extraction" en="Extraction data" />
                   </h2>
@@ -1216,20 +1149,18 @@ export default function DashboardPage() {
               </div>
             ) : (
             <div className="space-y-5">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Card className="rounded-lg shadow-none">
-                  <p className="text-sm text-ink-muted"><Bilingual fr="Documents PDF" en="PDF documents" /></p>
-                  <p className="mt-2 text-2xl font-semibold text-ink">{formatCount(pdfOverview?.total ?? null)}</p>
-                </Card>
-                <Card className="rounded-lg shadow-none">
-                  <p className="text-sm text-ink-muted"><Bilingual fr="Espace utilisé" en="Storage used" /></p>
-                  <p className="mt-2 text-2xl font-semibold text-ink">
-                    {formatFileSize(pdfOverview?.total_size_bytes)}
-                  </p>
-                </Card>
-              </div>
+              <dl className="sheet grid divide-y divide-line-soft sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+                <div className="px-6 py-4">
+                  <dt className="text-sm text-ink-muted"><Bilingual fr="Documents PDF" en="PDF documents" /></dt>
+                  <dd className="mt-1 font-display text-4xl font-bold">{formatCount(pdfOverview?.total ?? null)}</dd>
+                </div>
+                <div className="px-6 py-4">
+                  <dt className="text-sm text-ink-muted"><Bilingual fr="Espace utilisé" en="Storage used" /></dt>
+                  <dd className="mt-1 font-display text-4xl font-bold">{formatFileSize(pdfOverview?.total_size_bytes)}</dd>
+                </div>
+              </dl>
               {isAdmin && (
-                <Card className="rounded-lg shadow-none">
+                <Card>
                   <h2 className="text-base font-semibold"><Bilingual fr="Téléversements par utilisateur" en="PDF uploads by user" /></h2>
                   {isLoadingOverview ? (
                     <div className="flex justify-center border-t border-line-soft py-8" role="status">
@@ -1267,7 +1198,7 @@ export default function DashboardPage() {
                   )}
                 </Card>
               )}
-              <Card className="rounded-lg shadow-none">
+              <Card>
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="text-base font-semibold"><Bilingual fr="Documents téléversés" en="Uploaded PDFs" /></h2>
                 </div>
@@ -1391,8 +1322,8 @@ export default function DashboardPage() {
                                   <button
                                     type="button"
                                     onClick={() => setOverviewDeletePdfId(pdf.id)}
-                                    aria-label={`Delete ${pdf.original_name}`}
-                                    title="Delete PDF"
+                                    aria-label={`Supprimer ${pdf.original_name}`}
+                                    title="Supprimer le PDF"
                                     className="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-muted hover:bg-danger-bg hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                                   >
                                     <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -1420,8 +1351,8 @@ export default function DashboardPage() {
                                     <button
                                       type="button"
                                       onClick={() => setOverviewDeletePdfId(pdf.id)}
-                                      aria-label={`Delete ${pdf.original_name}`}
-                                      title="Delete PDF"
+                                      aria-label={`Supprimer ${pdf.original_name}`}
+                                      title="Supprimer le PDF"
                                       className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-danger-bg hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                                     >
                                       <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -1504,7 +1435,7 @@ export default function DashboardPage() {
           )}
 
           {activeTab === "documents" && (
-            <Card className="rounded-lg shadow-none">
+            <Card>
               {isLoadingDocuments ? (
                 <div className="flex justify-center py-12" role="status">
                   <Loader size="sm" />
@@ -1686,8 +1617,8 @@ export default function DashboardPage() {
                               className="h-8 w-8 shrink-0 bg-transparent p-0 shadow-none hover:translate-y-0 hover:bg-transparent hover:shadow-none active:translate-y-0 active:bg-transparent active:shadow-none disabled:bg-transparent"
                               onClick={() => void extractPdf(pdf)}
                               disabled={isUploading || isBatchExtracting || (!!isExtracting && isExtracting !== pdf.id)}
-                              aria-label="Extract PDF"
-                              title="Extract PDF"
+                              aria-label="Extraire les données"
+                              title="Extraire les données"
                             >
                               <Play className="h-4 w-4" aria-hidden="true" />
                             </Button>
@@ -1696,8 +1627,8 @@ export default function DashboardPage() {
                               variant="secondary"
                               className="h-8 w-8 shrink-0 bg-transparent p-0 shadow-none hover:translate-y-0 hover:bg-transparent hover:shadow-none active:translate-y-0 active:bg-transparent active:shadow-none disabled:bg-transparent"
                               onClick={() => PdfService.download(pdf).catch((cause) => setError(formatError(cause)))}
-                              aria-label="Download PDF"
-                              title="Download PDF"
+                              aria-label="Télécharger le PDF"
+                              title="Télécharger le PDF"
                             >
                               <Download className="h-4 w-4" aria-hidden="true" />
                             </Button>
@@ -1707,8 +1638,8 @@ export default function DashboardPage() {
                               className="h-8 w-8 shrink-0 border-transparent bg-transparent p-0 shadow-none hover:translate-y-0 hover:border-transparent hover:bg-transparent hover:shadow-none active:translate-y-0 active:border-transparent active:bg-transparent active:shadow-none disabled:border-transparent disabled:bg-transparent"
                               onClick={() => removePdf(pdf.id)}
                               disabled={isBatchExtracting || !!isExtracting}
-                              aria-label="Delete PDF"
-                              title="Delete PDF"
+                              aria-label="Supprimer le PDF"
+                              title="Supprimer le PDF"
                             >
                               <Trash2 className="h-4 w-4" aria-hidden="true" />
                             </Button>
@@ -1742,7 +1673,7 @@ export default function DashboardPage() {
           )}
 
           {activeTab === "model" && isAdmin && (
-            <Card className="rounded-lg shadow-none">
+            <Card>
               <h2 className="text-base font-semibold"><Bilingual fr="Modèle LLM local" en="Local LLM model" /></h2>
               <p className="mt-1 text-sm text-ink-muted">
                 <Bilingual fr="Sélectionnez un identifiant réellement servi par llama.cpp ou téléversez des fichiers GGUF pour une activation manuelle." en="Select a model ID currently served by llama.cpp, or upload GGUF files for manual activation." />
@@ -1979,8 +1910,7 @@ export default function DashboardPage() {
               onToggleAccountStatus={toggleAccountStatus}
             />
           )}
-        </div>
-      </main>
+      </Shell>
 
       {isModelUploadDialogOpen && (
         <div
@@ -1996,7 +1926,7 @@ export default function DashboardPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="model-upload-title"
-            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-lg border border-line bg-surface p-6 shadow-xl"
+            className="max-h-[90vh] w-full max-w-xl overflow-y-auto sheet animate-rise p-6 shadow-xl"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -2080,7 +2010,7 @@ export default function DashboardPage() {
             if (event.target === event.currentTarget) setSessionToRevoke(null);
           }}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="revoke-session-title" className="w-full max-w-sm rounded-lg border border-line bg-surface p-6 shadow-xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="revoke-session-title" className="w-full max-w-sm sheet animate-rise p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 id="revoke-session-title" className="text-base font-semibold text-ink"><Bilingual fr="Supprimer la session" en="Delete session" /></h2>
@@ -2116,7 +2046,7 @@ export default function DashboardPage() {
             if (event.target === event.currentTarget) setShowRevokeAllConfirmation(false);
           }}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="revoke-all-title" className="w-full max-w-sm rounded-lg border border-line bg-surface p-6 shadow-xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="revoke-all-title" className="w-full max-w-sm sheet animate-rise p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 id="revoke-all-title" className="text-base font-semibold text-ink"><Bilingual fr="Supprimer toutes les sessions" en="Delete all sessions" /></h2>
@@ -2153,7 +2083,7 @@ export default function DashboardPage() {
             }
           }}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="delete-overview-pdfs-title" className="w-full max-w-md rounded-lg border border-line bg-surface p-6 shadow-xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="delete-overview-pdfs-title" className="w-full max-w-md sheet animate-rise p-6 shadow-xl">
             <h2 id="delete-overview-pdfs-title" className="text-base font-semibold text-ink">
               <Bilingual fr="Supprimer le PDF ?" en="Delete this PDF?" />
             </h2>
@@ -2193,11 +2123,11 @@ export default function DashboardPage() {
             if (event.target === event.currentTarget) setShowLogoutConfirmation(false);
           }}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="logout-title" className="w-full max-w-md rounded-lg border border-line bg-surface p-6 shadow-xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="logout-title" className="w-full max-w-md sheet animate-rise p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 id="logout-title" className="text-base font-semibold text-ink"><Bilingual fr="Se déconnecter" en="Sign out" /></h2>
-                <p className="mt-2 text-sm text-ink-muted"><Bilingual fr="Voulez-vous vraiment quitter PDF Workspace ?" en="Are you sure you want to sign out of PDF Workspace?" /></p>
+                <p className="mt-2 text-sm text-ink-muted"><Bilingual fr="Voulez-vous vraiment quitter PDF LLM ?" en="Are you sure you want to sign out of PDF LLM?" /></p>
               </div>
               <button type="button" onClick={() => setShowLogoutConfirmation(false)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-surface-subtle" aria-label="Fermer" title="Fermer">
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -2225,7 +2155,6 @@ export default function DashboardPage() {
           }}
         />
       )}
-    </div>
+    </>
   );
 }
-

@@ -53,7 +53,7 @@ export function SettingsPanel({
       </nav>
 
       {activeTab === "appearance" && (
-        <Card className="w-full rounded-lg shadow-none">
+        <Card className="w-full">
           <h2 className="text-base font-semibold"><Bilingual fr="Apparence" en="Appearance" /></h2>
           <p className="mt-1 text-sm text-ink-muted"><Bilingual fr="Choisissez l'apparence de PDF Workspace sur cet appareil." en="Choose how PDF Workspace looks on this device." /></p>
           <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Appearance">
@@ -88,7 +88,7 @@ export function SettingsPanel({
       )}
 
       {activeTab === "password" && (
-        <Card className="w-full rounded-lg shadow-none">
+        <Card className="w-full">
           <h2 className="text-base font-semibold"><Bilingual fr="Mot de passe" en="Password" /></h2>
           <p className="mt-1 text-sm text-ink-muted"><Bilingual fr="Modifier votre mot de passe déconnectera toutes les sessions actives." en="Changing your password signs out all active sessions." /></p>
           <form onSubmit={onChangePassword} className="mt-5 space-y-4">
@@ -103,7 +103,7 @@ export function SettingsPanel({
       )}
 
       {activeTab === "devices" && (
-        <Card className="rounded-lg shadow-none">
+        <Card>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold"><Bilingual fr="Appareils connectés" en="Connected devices" /></h2>

@@ -125,7 +125,7 @@ export function ReviewPanel({
 
   if (!selected) {
     return (
-      <Card className="rounded-lg shadow-none">
+      <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold">
             {showReviewed
@@ -264,7 +264,7 @@ export function ReviewPanel({
         </section>
 
         <form id="review-form" onSubmit={save} className="min-h-0 space-y-4 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
-          <Card className="rounded-lg p-4 shadow-none">
+          <Card className="p-4">
             <h3 className="text-sm font-semibold">
               <Bilingual fr={`À contrôler (${uncertain.length})`} en={`To check (${uncertain.length})`} />
             </h3>
@@ -299,7 +299,7 @@ export function ReviewPanel({
           <p className="text-xs text-ink-muted">
             <Bilingual fr="Champ surligné : issu d’un texte incertain. Encadré rouge : introuvable tel quel dans le texte OCR." en="Highlighted field: taken from uncertain text. Red outline: not found as such in the OCR text." />
           </p>
-          <Card className="space-y-3 rounded-lg p-4 shadow-none">
+          <Card className="space-y-3 p-4">
             {SCALARS.map(({ key, label }) => (
               <Input key={key} label={label} value={data[key] ?? ""} onChange={(event) => change({ ...data, [key]: event.target.value || null })} />
             ))}
@@ -308,7 +308,7 @@ export function ReviewPanel({
           {SECTIONS.map((section) => {
             const rows = data[section.key] as unknown as Row[];
             return (
-              <Card key={section.key} className="rounded-lg p-4 shadow-none">
+              <Card key={section.key} className="p-4">
                 <h3 className="text-sm font-semibold">{section.title}</h3>
                 <div className="mt-3 space-y-2">
                   {rows.map((row, index) => (

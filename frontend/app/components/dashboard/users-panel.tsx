@@ -54,7 +54,7 @@ export function UsersPanel({
       </div>
 
       <div className="grid items-start gap-6">
-        <Card className="rounded-lg shadow-none">
+        <Card>
           <h2 className="text-base font-semibold"><Bilingual fr="Comptes" en="Accounts" /></h2>
           <div className="mt-5">
             <table className="w-full table-fixed text-left text-sm">
