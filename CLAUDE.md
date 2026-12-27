@@ -38,11 +38,12 @@ poetry run python -m unittest tests.test_rag_selection
 poetry run python -m unittest tests.test_rag_store.VectorLiteralTests.test_renders_postgresql_vector_literal
 ```
 
-Checks (there is no linter or frontend test suite):
+Checks (there is no Python linter or frontend test suite):
 
 ```powershell
 poetry run python -m compileall -q backend/backend scripts
 docker compose config --quiet
+npm run lint --prefix frontend    # ESLint and Prettier; `npm run format` applies it
 npm run typecheck --prefix frontend
 npm run build --prefix frontend
 ```
@@ -75,7 +76,7 @@ poetry run alembic revision --autogenerate -m "describe change"
 - Chunks from another embedding model are ignored. After changing it run `python -m backend.rag.reindex`.
 - The response schema is fixed. The admin's extraction prompt (with a `{text}` placeholder) changes priorities, not shape.
 - A new metric or field touches the model, a migration, `route_models/pdf.py` and `frontend/app/services/pdf.service.ts`.
-- A new progress stage touches `route_models/pdf.py`, the route, and the frontend (`pdf.service.ts`, dashboard).
+- A new progress stage touches `route_models/pdf.py`, the route, and the frontend (`pdf.service.ts`, `features/documents/extraction-stages.tsx`).
 
 **Progress** is pushed over a WebSocket by the process-local broker in `extraction_progress.py`. Like the cache and rate limiter, it assumes a single Uvicorn worker.
 
@@ -91,9 +92,11 @@ poetry run alembic revision --autogenerate -m "describe change"
 
 ## Frontend architecture
 
-- All authenticated pages (`/overview`, `/documents`, `/settings/*`, `/users`, `/model`) map to `routes/dashboard.tsx`, a single large component that picks the tab from the pathname.
+- `routes/app-layout.tsx` wraps every signed-in page (access check, navigation, messages). Each page is one file in `routes/`, with its components and hooks in `features/<area>/`.
+- Pages get the account from `useSession()` and report through `useNotify()`. A page remounts each time it is opened; state that must survive goes in a layout provider (`features/documents/uploads-session.tsx`).
+- Shared controls are in `components/ui/`; format values with `lib/format.ts`, log with `createLogger` from `lib/logger.ts`.
 - API calls go through `lib/api.ts` (sends cookies, retries once after refreshing on 401), with paths in `lib/constants.ts` and typed wrappers in `services/`.
-- The UI is French: `<Bilingual fr="…" en="…">` and `FrenchEnglish()` render **only the French string**. Supply both anyway.
+- The UI is French: `<Bilingual fr="…" en="…">` renders **only the French string**. Supply both anyway.
 - Dark mode uses semantic color tokens (`--theme-*` in `app.css`, switched by `data-theme`). Use `bg-surface`, `text-ink`, `border-line` and the like, not raw palette colors.
 - `VITE_API_URL` is baked in at build time.
 

@@ -14,21 +14,43 @@ Layout
    * - Path under ``app/``
      - Contents
    * - ``routes.ts``
-     - Route table
-   * - ``routes/dashboard.tsx``
-     - All signed-in pages; selects the tab from the address
-   * - ``routes/login.tsx``, ``routes/not-found.tsx``
-     - Sign-in and 404 pages
-   * - ``components/dashboard/``
-     - Navigation shell, settings, users, review panel, page viewer
-   * - ``components/``
-     - Shared controls, stamps, extraction progress, notifications
+     - Route table. Signed-in pages sit under one layout route
+   * - ``routes/app-layout.tsx``
+     - Access check, navigation, messages and sign-out
+   * - ``routes/``
+     - One file per page: it puts a feature's pieces together
+   * - ``features/<area>/``
+     - Components and hooks of one page: ``overview``, ``documents``,
+       ``review``, ``settings``, ``users``, ``model``
+   * - ``features/session/``
+     - The signed-in account (``useSession``) and messages (``useNotify``)
+   * - ``components/ui/``
+     - Buttons, inputs, cards, dialogs, page headers
+   * - ``components/layout/``
+     - Navigation shell and notifications
    * - ``services/``
-     - Typed API wrappers: ``auth``, ``user``, ``pdf``
+     - Typed API wrappers and the extraction progress socket
    * - ``lib/``
-     - HTTP client, endpoint constants, hooks, theme, OCR view model
+     - HTTP client, endpoint constants, formatting, roles, logging, theme,
+       OCR view model
    * - ``app.css``
      - Theme tokens, sheet and stamp styles, animations
+
+Working in the code
+-------------------
+
+**A page** loads only its own data and starts afresh each time it is opened.
+State that has to outlive a page belongs in the layout, as
+``features/documents/uploads-session.tsx`` does for this visit's uploads.
+
+**Messages.** Call ``useNotify()``: ``success``, ``error`` for a message of your
+own, and ``failure(cause)`` for a caught exception, which also logs it.
+
+**Logging.** Use ``createLogger("Area")`` from ``lib/logger.ts`` rather than
+``console``.
+
+**A new page** needs a file in ``routes/``, an entry in ``routes.ts`` and, if it
+has a navigation item, one in ``tabsFor`` in ``routes/app-layout.tsx``.
 
 Talking to the backend
 ----------------------
@@ -92,8 +114,10 @@ Commands
 
    npm install --prefix frontend
    npm run dev --prefix frontend
+   npm run lint --prefix frontend
+   npm run format --prefix frontend
    npm run typecheck --prefix frontend
    npm run build --prefix frontend
 
-There is no frontend test suite or linter. Verify interface changes in a
-browser.
+``lint`` runs ESLint and checks Prettier formatting; ``format`` applies it.
+There is no frontend test suite. Verify interface changes in a browser.

@@ -72,6 +72,7 @@ Checks before committing
 
    poetry run python -m compileall -q backend/backend scripts
    docker compose config --quiet
+   npm run lint --prefix frontend
    npm run typecheck --prefix frontend
    npm run build --prefix frontend
 
@@ -89,8 +90,8 @@ A new table
     Export it from ``database/tables/__init__.py`` so Alembic sees it.
 
 A new progress stage
-    Update ``route_models/pdf.py``, the route, ``pdf.service.ts``, and the
-    dashboard.
+    Update ``route_models/pdf.py``, the route, ``pdf.service.ts``, and
+    ``features/documents/extraction-stages.tsx``.
 
 A new route
     Call ``auth.get_current_user(request)`` and check scopes yourself. Declare
