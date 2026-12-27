@@ -31,14 +31,14 @@ class RenderRecordTests(unittest.TestCase):
 
         self.assertIn("Party (seller): Cafe des Halles", record)
         self.assertIn("Amount, Total: 7,60 EUR", record)
-        self.assertIn("Summary:", record)
+        self.assertNotIn("Summary:", record)  # until a reviewer has read it
         self.assertNotIn("RAW LINE", record)
         self.assertNotIn("Verified", record)
 
     def test_values_read_with_low_confidence_wait_for_review(self):
         record = render_record(analysis(), pages("TOTAL TTC  7,60"), verified=False)
 
-        self.assertNotIn("7,60", record)  # nor in the summary that repeats it
+        self.assertNotIn("7,60", record)
         self.assertIn("Date, date: 14/03/2026", record)
 
     def test_values_absent_from_the_ocr_text_wait_for_review(self):
@@ -47,7 +47,6 @@ class RenderRecordTests(unittest.TestCase):
         record = render_record(guessed, pages(), verified=False)
 
         self.assertNotIn("552 100 554", record)
-        self.assertNotIn("Summary:", record)
         self.assertIn("7,60", record)
 
     def test_verification_passes_everything_on(self):
@@ -58,12 +57,6 @@ class RenderRecordTests(unittest.TestCase):
         self.assertTrue(record.startswith("Verified by a reviewer."))
         for expected in ("552 100 554", "Amount, Total: 7,60 EUR", "Summary:"):
             self.assertIn(expected, record)
-
-    def test_a_summary_cannot_bring_in_what_was_never_read(self):
-        invented = analysis(summary="Paid 999,00 EUR.")
-
-        self.assertNotIn("999,00", render_record(invented, pages(), verified=False))
-        self.assertIn("999,00", render_record(invented, pages(), verified=True))
 
     def test_a_value_cannot_forge_another_line(self):
         forged = analysis(

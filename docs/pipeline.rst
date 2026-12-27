@@ -75,14 +75,15 @@ The corpus holds each document's **organised data**, never its OCR text: one
 labelled line per title, party, date, amount, identifier, and other fact, plus
 the type and summary.
 
-Before a reviewer verifies a document, *doubtful* values are left out: those
-taken from low-confidence text, or not found in the OCR text at all (the ones
-the review screen flags). The summary is left out too if anything was, since it
-can repeat the value, or if it contains uncertain text or a figure the OCR never
-read. Labels, roles, and the document type are the model's own words and are not
-checked. A record is cut off at ``RAG_INDEX_MAX_CHUNKS`` chunks. Verification replaces the record with every corrected
-value, marked as verified. A new extraction replaces it with a filtered record
-again. Verifying an older, replaced extraction changes nothing.
+Before a reviewer verifies a document, the summary is left out, and so are
+*doubtful* values: those taken from low-confidence text, or not found in the OCR
+text at all (the ones the review screen flags). Labels, roles, and the document
+type are the model's own words and are not checked.
+
+Verification replaces the record with every corrected value and the summary,
+marked as verified. A new extraction replaces it with a filtered record again.
+Verifying an older, replaced extraction changes nothing. A record is cut off at
+``RAG_INDEX_MAX_CHUNKS`` chunks.
 
 Retrieval
 ---------

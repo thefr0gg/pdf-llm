@@ -1,7 +1,7 @@
 """What the RAG corpus stores: a document's organised data, never its OCR text.
 
-Until a reviewer has verified a document, values the OCR cannot vouch for are
-left out, so a misreading or a guess is not passed on to later documents. The
+Until a reviewer has verified a document, the summary and any value the OCR
+cannot vouch for are left out, so a misreading or a guess is not passed on to later documents. The
 rule matches what the review screen flags (``review-panel.tsx``).
 """
 
@@ -47,15 +47,6 @@ class _Evidence:
                 lines = layout_text(page.get("predictions") or [])[2]
             self.uncertain.extend(filter(None, map(_fold, lines)))
 
-    def doubts_prose(self, prose: str) -> bool:
-        """Free text is not copied from the page, so check what it repeats:
-        uncertain text, and figures that the OCR never read."""
-        folded = _fold(prose)
-        figures = (_fold(word) for word in re.findall(r"\S*\d\S*", prose))
-        return any(figure not in self.text for figure in figures) or any(
-            len(read) >= 3 and read in folded for read in self.uncertain
-        )
-
     def doubts(self, value: str) -> bool:
         wanted = _fold(value)
         # Nothing to check it by, such as punctuation only, is doubtful too.
@@ -88,14 +79,9 @@ def render_record(
     """One labelled line per fact, or ``None`` if nothing can be passed on."""
     analysis = _flattened(analysis)
     evidence = None if verified else _Evidence(ocr_pages)
-    held_back = False
 
     def trusted(value: str) -> bool:
-        nonlocal held_back
-        if evidence is None or not evidence.doubts(value):
-            return True
-        held_back = True
-        return False
+        return evidence is None or not evidence.doubts(value)
 
     lines: list[str] = []
     if analysis.title and trusted(analysis.title):
@@ -118,10 +104,8 @@ def render_record(
         if trusted(item.value):
             lines.append(f"{item.label}: {item.value}")
 
-    # The summary is free text and may repeat a value that was just left out.
-    if analysis.summary and not held_back and not (
-        evidence and evidence.doubts_prose(analysis.summary)
-    ):
+    # The summary is the model's free text, which the OCR cannot vouch for.
+    if analysis.summary and verified:
         lines.append(f"Summary: {analysis.summary}")
     if analysis.document_type:
         lines.insert(0, f"Document type: {analysis.document_type}")
