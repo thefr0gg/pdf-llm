@@ -1,260 +1,305 @@
 HTTP API
 ========
 
-Interactive schema
-------------------
+The running backend publishes the exact schema at ``/openapi.json`` and an
+interactive reference at ``/docs``.
 
-The backend publishes the complete generated schema at ``/openapi.json`` and
-Swagger UI at ``/docs``. Use these endpoints to inspect exact response schemas
-for the version currently running.
+Conventions
+-----------
 
-Unless noted otherwise, protected routes require the HTTP-only
-``access_token`` cookie established by ``POST /api/v1/auth/login``. The backend
-does not accept a bearer token in place of that cookie.
+* Base address in the examples: ``http://localhost:8000``.
+* Authentication uses the ``access_token`` cookie set by sign-in. Bearer tokens
+  are not accepted.
+* Bodies are JSON unless marked multipart.
+* Errors have the form ``{"detail": "..."}``; validation errors (``422``) may
+  return a list in ``detail``.
 
-Health and status
------------------
+Access levels used below: **Public**, **User** (signed in), **Owner**,
+**Reviewer** (includes administrators), **Admin**.
 
-``GET /api/v1/`` returns ``{"status_code": 200}``. This route is rate-limited to
-10 requests every 5 seconds per client/path. It is a basic process response,
-not a full dependency-readiness check.
+Walkthrough
+-----------
 
-Authentication: ``/api/v1/auth``
---------------------------------
+.. code-block:: powershell
+
+   # Sign in and keep the cookies
+   curl.exe -c cookies.txt -H "Content-Type: application/json" `
+     --data-binary '{\"matricule\":\"admin\",\"password\":\"your-password\"}' `
+     http://localhost:8000/api/v1/auth/login
+
+   # Upload; note the returned "id"
+   curl.exe -b cookies.txt -F "file=@C:\docs\sample.pdf" `
+     http://localhost:8000/api/v1/pdfs
+
+   # Extract
+   curl.exe -b cookies.txt -X POST `
+     http://localhost:8000/api/v1/pdfs/<pdf_id>/extract
+
+   # Extract with instructions for this document only
+   curl.exe -b cookies.txt -H "Content-Type: application/json" `
+     --data-binary '{\"custom_prompt\":\"List every VAT rate.\"}' `
+     http://localhost:8000/api/v1/pdfs/<pdf_id>/extract
+
+The cookie file grants access to your account; delete it afterwards.
+
+Health
+------
+
+``GET /api/v1/`` (Public) returns ``{"status_code": 200}``. Limited to 10
+requests per 5 seconds.
+
+Authentication
+--------------
+
+Prefix ``/api/v1/auth``.
 
 .. list-table::
    :header-rows: 1
-   :widths: 35 25 40
+   :widths: 34 14 52
 
-   * - Method and path
+   * - Request
      - Access
-     - Behavior
-   * - ``POST /register``
-     - Public
-     - Creates a regular user; limited to 5 requests per minute.
+     - Behaviour
    * - ``POST /login``
      - Public
-     - Checks credentials and sets access/refresh cookies; limited to 10
-       requests per minute.
+     - ``{matricule, password}``. Sets cookies. 10 per minute.
+   * - ``POST /refresh``
+     - Cookie
+     - Rotates the refresh token and sets new cookies.
    * - ``POST /logout``
      - Public
-     - Revokes the refresh token when possible and clears cookies.
-   * - ``POST /refresh``
-     - Refresh cookie
-     - Rotates the refresh token and issues new cookies.
-   * - ``POST /password``
-     - Signed-in user
-     - Changes the current user's password and invalidates their sessions.
+     - Revokes the refresh token and clears cookies.
    * - ``GET /me``
-     - Signed-in user
-     - Returns the current account.
+     - User
+     - Current account.
+   * - ``POST /password``
+     - User
+     - ``{old_password, new_password}``. Signs out all sessions.
    * - ``GET /sessions``
-     - Signed-in user
-     - Lists the current user's active sessions.
+     - User
+     - Active sessions, with ``is_current``.
    * - ``DELETE /sessions/{token_id}``
-     - Signed-in user
-     - Revokes one of the current user's sessions.
+     - User
+     - Revokes one own session.
    * - ``DELETE /sessions``
-     - Signed-in user
-     - Revokes all of the current user's sessions.
+     - User
+     - Revokes all own sessions.
 
-Registration requires a ``matricule`` and a password of 8 to 128 characters.
-Registration creates a non-admin account.
+Account object:
 
-Users: ``/api/v1/users``
-------------------------
+.. code-block:: json
+
+   {"matricule": "E1234", "first_name": "Ada", "family_name": "Martin",
+    "is_active": true, "scopes": "reviewer",
+    "created_at": "2026-12-27T09:00:00Z"}
+
+Users
+-----
+
+Prefix ``/api/v1/users``.
 
 .. list-table::
    :header-rows: 1
-   :widths: 35 25 40
+   :widths: 34 14 52
 
-   * - Method and path
+   * - Request
      - Access
-     - Behavior
+     - Behaviour
    * - ``POST /``
-     - Administrator
-     - Creates an account. ``is_admin`` optionally grants administrator scope.
+     - Admin
+     - ``{matricule, password, first_name?, family_name?, is_active?,
+       is_admin?, is_reviewer?}``
    * - ``GET /?limit=20&offset=0``
-     - Administrator
-     - Returns paginated accounts.
+     - Admin
+     - ``{items, total, limit, offset}``
    * - ``GET /{matricule}``
-     - Account owner or administrator
-     - Returns one account.
+     - Self, Admin
+     - One account.
    * - ``PATCH /{matricule}``
-     - Account owner or administrator
-     - Updates allowed account fields. Sensitive account changes are
-       administrator-only; use the auth password route for self-service password
-       changes.
+     - Admin
+     - ``{matricule?, first_name?, family_name?, is_active?, is_reviewer?,
+       new_password?}``
    * - ``DELETE /{matricule}``
-     - Administrator
-     - Deletes the account and dependent database records. Uploaded PDF files
-       may remain in ``PDF_STORAGE_DIR``; delete a user's PDFs before deleting
-       the account if those files must also be removed.
+     - Admin
+     - Returns ``204`` and removes the account's documents, files, sessions, and
+       sign-in history. ``403`` for administrators.
 
-PDFs: ``/api/v1/pdfs``
-----------------------
+Documents
+---------
 
-All PDF endpoints require a signed-in user. Standard users see only their own
-PDF records. Administrators can use the overview endpoint to view all users'
-uploads and can inspect extraction history for any PDF.
+Prefix ``/api/v1/pdfs``.
 
 .. list-table::
    :header-rows: 1
-   :widths: 35 25 40
+   :widths: 40 14 46
 
-   * - Method and path
-     - Body
-     - Behavior
-   * - ``POST /``
-     - Multipart ``file``
-     - Stores a PDF. Returns 201 for a new upload or 200 with
-       ``duplicate=true`` when that user already uploaded identical bytes.
+   * - Request
+     - Access
+     - Behaviour
+   * - ``POST`` (no suffix)
+     - User
+     - Multipart ``file``. ``201``, or ``200`` with ``duplicate: true``.
    * - ``POST /batch``
-     - Multipart ``files`` (up to the configured per-upload maximum)
-     - Uploads multiple PDFs and returns an individual success or error result
-       for each file. The default maximum is 10 and administrators can change
-       it in the Models tab.
+     - User
+     - Multipart ``files``. Returns ``{results: [{filename, pdf, error}]}``.
    * - ``GET /upload-limit``
-     - —
-     - Returns the current maximum number of PDFs accepted by ``POST /batch``.
-   * - ``GET /``
-     - —
-     - Lists the current user's uploaded PDFs.
+     - User
+     - ``{max_files_per_upload}``
+   * - ``GET`` (no suffix)
+     - User
+     - Own documents.
    * - ``GET /overview``
-     - Query: ``limit`` (1–100, default 10), ``offset`` (default 0), optional
-       ``search`` and ``user_id``
-     - Returns a paginated upload overview, total PDF count and storage,
-       matching-result count, and per-user upload counts. Administrators see
-       all users; standard users see only their own uploads. Each row includes
-       uploader identity and admin status, plus metrics from the latest
-       extraction: OCR duration and average PaddleOCR recognition confidence
-       (the mean of available ``rec_scores``), process CPU time, and peak RSS
-       memory. Search matches PDF filenames; ``user_id`` filters by uploader
-       matricule.
-   * - ``POST /{pdf_id}/extract``
-     - —
-     - OCRs the PDF, calls the configured LLM, and saves a successful run.
-   * - ``WS /{pdf_id}/extraction-progress/ws``
-     - —
-     - Streams extraction pipeline progress for one PDF. The connection uses
-       the ``access_token`` cookie, verifies PDF ownership once during the
-       handshake, and immediately sends the current progress snapshot. See
-       :ref:`extraction-progress-websocket` for the message format.
-   * - ``GET /{pdf_id}/extractions``
-     - —
-     - Lists successful extraction-history entries, newest first. The PDF owner
-       or an administrator may access these results.
+     - User
+     - Paged list and totals. ``limit`` 1–100 (10), ``offset``, ``search``,
+       ``user_id``. Reviewers see all users.
    * - ``GET /{pdf_id}``
-     - —
-     - Downloads the original PDF.
+     - Owner, Reviewer
+     - Download the file.
+   * - ``GET /{pdf_id}/pages/{n}``
+     - Owner, Reviewer
+     - Page ``n`` (from 1) as PNG at 200 dpi. Cached privately for one hour.
    * - ``DELETE /{pdf_id}``
-     - —
-     - Deletes the original PDF and its extraction history. Users may delete
-       their own PDFs; administrators may delete any user's PDF.
+     - Owner, Admin
+     - ``204``. Removes file, extractions, and chunks.
+   * - ``POST /{pdf_id}/extract``
+     - Owner
+     - Optional ``{custom_prompt}`` (up to 2,000 characters).
+   * - ``GET /{pdf_id}/extractions``
+     - Owner, Reviewer
+     - All extractions, newest first.
+   * - ``GET /review-queue?reviewed=false``
+     - Reviewer
+     - Latest extraction per document, up to 100.
+   * - ``PUT /{pdf_id}/extractions/{extraction_id}/review``
+     - Reviewer
+     - Body is a complete analysis object. Returns the extraction.
 
-An upload must have a ``.pdf`` filename, start with the PDF signature, and not
-exceed ``PDF_MAX_BYTES`` (25 MiB by default). Duplicate detection is based on
-the SHA-256 of exact file bytes and is scoped to the uploading user.
+Upload rules: ``.pdf`` name, PDF signature, at most ``PDF_MAX_BYTES``.
+Duplicates are detected per user by SHA-256.
+
+An extraction response contains the columns in :doc:`data_model`. ``analysis``
+and ``corrected_analysis`` are **strings containing JSON**; parse them, and
+prefer ``corrected_analysis`` when it is not null.
+
+Review queue entry:
+
+.. code-block:: json
+
+   {"pdf_id": "…", "extraction_id": "…", "original_name": "invoice.pdf",
+    "uploader_name": "Ada Martin", "extracted_at": "2026-12-27T09:00:00Z",
+    "reviewed_by": null, "reviewed_at": null}
 
 .. _extraction-progress-websocket:
 
-Extraction progress WebSocket
------------------------------
+Extraction progress
+-------------------
 
-``WS /api/v1/pdfs/{pdf_id}/extraction-progress/ws`` pushes extraction status
-instead of requiring repeated HTTP polling. Browsers authenticate with the
-same HTTP-only ``access_token`` cookie used by the REST API, and the server
-verifies ownership before subscribing the connection. The server sends an
-initial snapshot immediately, then one message for every pipeline update::
+``WS /api/v1/pdfs/{pdf_id}/extraction-progress/ws`` (Owner). The cookie
+authenticates the handshake. A snapshot is sent immediately, then each change:
 
-    {
-      "type": "progress",
-      "pdf_id": "<uuid>",
-      "status": "idle | running | completed | failed",
-      "stage": "reading_pdf | initializing_ocr | ocr | preparing_text | llm | saving | null",
-      "current_page": 1,
-      "total_pages": 5
-    }
+.. code-block:: json
 
-Only ``running`` snapshots are retained for later subscribers. ``completed``
-and ``failed`` are terminal events sent to currently connected clients before
-the server closes the socket; a reconnect after completion therefore receives
-an ``idle`` snapshot. The connection is rejected with close code ``4401`` when
-the cookie is missing or expired, ``4403`` for an inactive account, ``4404``
-when the PDF is missing or not owned by the user, and ``1008`` for a browser
-origin outside ``CORS_ORIGINS``. Progress uses an in-process broker, matching
-the single-Uvicorn-worker deployment; multi-process deployments would require
-an external pub/sub transport.
+   {"type": "progress", "pdf_id": "…", "status": "running", "stage": "ocr",
+    "current_page": 2, "total_pages": 5}
 
-LLM discovery and administration
---------------------------------
-
-``GET /v1/models`` queries ``LLM_BASE_URL`` and returns the model IDs reported
-by that OpenAI-compatible server.
-
-The following configuration and file-management endpoints require an
-administrator cookie:
+``status`` is ``idle``, ``running``, ``completed``, or ``failed``. ``stage`` is
+one of ``reading_pdf``, ``initializing_ocr``, ``ocr``, ``preparing_text``,
+``retrieval``, ``llm``, ``indexing``, ``saving``, or null. The server closes
+after ``completed`` or ``failed``.
 
 .. list-table::
    :header-rows: 1
-   :widths: 40 25 35
+   :widths: 20 80
 
-   * - Method and path
-     - Body
-     - Behavior
-   * - ``GET /api/v1/llm/installed-models``
-     - —
-     - Lists model IDs returned by the configured llama.cpp endpoint.
-   * - ``POST /api/v1/llm/model-files``
-     - Multipart ``files``
-     - Stores 1 to 32 GGUF files. Per-file size is limited by
-       ``LLM_MODEL_UPLOAD_MAX_GB`` (24 GiB by default).
-   * - ``GET /api/v1/llm/config``
-     - —
-     - Reads persisted runtime model configuration.
-   * - ``PUT /api/v1/llm/config``
-     - JSON
-     - Updates model path/name, memory setting, OCR language, and extraction
-       prompt.
-   * - ``GET /api/v1/llm/hf-token``
-     - —
-     - Reads the configured Hugging Face token.
-   * - ``PUT /api/v1/llm/hf-token``
-     - JSON ``{"hf_token":"..."}``
-     - Updates the runtime token and attempts to update a local ``.env`` file.
+   * - Close code
+     - Meaning
+   * - ``4401``
+     - Missing or expired cookie
+   * - ``4403``
+     - Inactive account
+   * - ``4404``
+     - Document not found or not yours
+   * - ``1008``
+     - Origin not in ``CORS_ORIGINS``
 
-Model files must have a plain ``.gguf`` filename, start with the GGUF magic
-header, and not conflict with an existing filename. Uploading does not restart
-llama.cpp or select a model. See :doc:`usage`.
+Model administration
+--------------------
 
-OpenAI-compatible generation routes
-------------------------------------
+Prefix ``/api/v1/llm``. All routes are Admin only.
 
-The backend also exposes:
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
 
-* ``POST /v1/chat/completions``
-* ``POST /v1/completions``
+   * - Request
+     - Behaviour
+   * - ``GET /installed-models``
+     - ``{models: [...]}`` from llama.cpp.
+   * - ``POST /model-files``
+     - Multipart ``files``: 1–32 GGUF files.
+   * - ``GET /config``
+     - Runtime model settings.
+   * - ``PUT /config``
+     - ``model_path`` and ``model_name`` are required. **Omitted fields return to
+       their defaults**, so send the whole object.
+   * - ``GET /hf-token``
+     - The token in clear text.
+   * - ``PUT /hf-token``
+     - ``{hf_token}``. Updates memory and a local ``.env`` if the backend can
+       see one; in Compose the change does not survive a restart.
 
-These routes load the in-process Transformers model configured by
-``model_path``. They are distinct from the PDF pipeline, which sends requests
-to ``LLM_BASE_URL``. No authentication dependency is attached to these
-generation routes or to ``GET /v1/models``. Restrict access at the network
-boundary if they must not be public.
+Generation endpoints
+--------------------
 
-Common error responses
-----------------------
+These use the in-process Transformers model and require **no authentication**.
 
-Errors use FastAPI's JSON ``detail`` response. Common status codes include:
+.. list-table::
+   :header-rows: 1
+   :widths: 34 66
 
-* ``400``: invalid upload, duplicate matricule, or invalid configuration.
-* ``401``: missing/invalid login cookie or credentials.
-* ``403``: inactive account or insufficient permissions.
-* ``404``: PDF, account, or session not found (or not owned by the caller).
-* ``409``: a GGUF filename already exists.
-* ``413``: a GGUF file exceeds its configured per-file limit.
-* ``422``: invalid request data, unreadable PDF, or OCR found no text.
-* ``429``: a rate limit was exceeded; check the ``Retry-After`` header.
-* ``500``: local LLM generation or database persistence failure.
-* ``502``: PDF OCR or the configured external LLM endpoint failed.
-* ``503``: local model is not configured.
-* ``507``: model files could not be stored, commonly because disk space is low.
+   * - Request
+     - Behaviour
+   * - ``GET /v1/models``
+     - Models reported by llama.cpp.
+   * - ``POST /v1/chat/completions``
+     - ``{messages, temperature?, top_p?, max_tokens?, stream?}``
+   * - ``POST /v1/completions``
+     - ``{prompt, temperature?, top_p?, max_tokens?}``
+
+``usage`` token counts are always zero on these endpoints.
+
+Status codes
+------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 86
+
+   * - Code
+     - Meaning
+   * - ``400``
+     - Invalid upload, matricule already used, or invalid settings
+   * - ``401``
+     - Not signed in, wrong credentials, or revoked refresh token
+   * - ``403``
+     - Inactive account or missing role
+   * - ``404``
+     - Not found, or not visible to you
+   * - ``409``
+     - Model file already exists
+   * - ``413``
+     - Model file too large
+   * - ``422``
+     - Invalid request, unreadable PDF, no text found, or a size limit
+   * - ``429``
+     - Rate limit (see ``Retry-After``), or too many extractions in progress
+   * - ``500``
+     - Unexpected error, save failure, or local generation failure
+   * - ``502``
+     - OCR or language model failure
+   * - ``503``
+     - No model configured for generation endpoints
+   * - ``504``
+     - Language model timeout
+   * - ``507``
+     - Model file could not be stored

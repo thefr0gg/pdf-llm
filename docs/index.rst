@@ -1,34 +1,75 @@
-PDF LLM Backend
-===============
+PDF LLM Documentation
+=====================
 
-This guide covers running and using PDF LLM, including the web interface,
-backend configuration, API, PDF extraction pipeline, and operational limits.
+PDF LLM is a self-hosted workspace that turns uploaded PDF documents into
+structured data. It reads every page with OCR, asks a local language model to
+organize the text into a fixed JSON structure, and lets reviewers verify the
+result against the page. Documents are processed on your own infrastructure.
 
-PDF LLM combines a React web interface, a FastAPI backend, PostgreSQL, PaddleOCR,
-and a configurable LLM endpoint. The recommended Docker Compose deployment also
-includes a llama.cpp server.
+.. list-table:: Where to start
+   :header-rows: 1
+   :widths: 30 70
+
+   * - If you are
+     - Read
+   * - New to the project
+     - :doc:`overview`, then :doc:`installation`
+   * - Uploading or verifying documents
+     - :doc:`user_guide`, :doc:`reviewer_guide`
+   * - Administering accounts and models
+     - :doc:`admin_guide`, :doc:`configuration`
+   * - Deploying or running the service
+     - :doc:`deployment`, :doc:`operations`, :doc:`security`,
+       :doc:`troubleshooting`
+   * - Changing the code
+     - :doc:`architecture`, :doc:`pipeline`, :doc:`development`
+   * - Integrating with the API
+     - :doc:`api`, :doc:`data_model`
 
 .. important::
 
-   The examples use local development values. Before exposing the service to
-   other machines, set a private JWT secret, change all sample passwords, use
-   HTTPS, and restrict network access to the inference endpoints.
-
-Start with :doc:`installation` to run the application, then follow
-:doc:`usage` for the web interface or API. The remaining chapters cover
-configuration, processing behavior, and troubleshooting.
+   Read :doc:`security` and :doc:`realistic_expectations` before exposing the
+   service to other machines or relying on its output.
 
 .. toctree::
    :maxdepth: 2
-   :caption: Project guide
+   :caption: Introduction
 
+   overview
    installation
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Using PDF LLM
+
+   user_guide
+   reviewer_guide
+   admin_guide
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Deployment and operations
+
    configuration
-   usage
-   api
-   pipeline
-   realistic_expectations
+   deployment
+   operations
+   security
    troubleshooting
 
-The interactive OpenAPI reference is served by the running backend at
-``/docs``; its machine-readable schema is at ``/openapi.json``.
+.. toctree::
+   :maxdepth: 2
+   :caption: Development
+
+   architecture
+   pipeline
+   frontend
+   development
+   evaluation
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Reference
+
+   api
+   data_model
+   realistic_expectations

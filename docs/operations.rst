@@ -1,0 +1,134 @@
+Operations
+==========
+
+Run these commands from the repository root. Try each procedure in a test
+environment before relying on it.
+
+Daily commands
+--------------
+
+.. code-block:: powershell
+
+   docker compose ps
+   docker compose up -d
+   docker compose stop
+   docker compose logs -f backend
+   docker compose logs -f llama
+
+.. danger::
+
+   ``docker compose down -v`` deletes all volumes: database, uploaded PDFs,
+   settings, and model caches.
+
+Health and monitoring
+---------------------
+
+``GET /api/v1/`` returns ``200`` when the backend process is up. It does **not**
+check the database, llama.cpp, or OCR. To check the model server, query
+``http://localhost:8080/health`` or ``GET /v1/models``.
+
+Useful signals:
+
+* backend log lines ``PDF extraction completed`` and ``PDF ... failed``;
+* per-extraction durations and memory figures (:doc:`data_model`);
+* free disk space on the Docker host.
+
+Logs go to standard output. They include matricules, client addresses, and file
+identifiers, so restrict access to them.
+
+Backup
+------
+
+A complete backup contains the database **and** the PDF files; each is useless
+without the other. Stop uploads while taking it.
+
+.. code-block:: powershell
+
+   New-Item -ItemType Directory -Force backup
+   docker compose exec db pg_dump -U webapp -d webapp -Fc -f /tmp/webapp.dump
+   docker compose cp db:/tmp/webapp.dump backup/webapp.dump
+   docker compose cp backend:/app/data/pdfs backup/pdfs
+   docker compose cp backend:/app/data/llm-config.json backup/llm-config.json
+   Copy-Item .env backup/env
+
+Replace ``webapp`` if you changed ``DB_USER`` or ``DB_NAME``.
+``llm-config.json`` exists only after settings have been saved once. The backup
+holds personal data and secrets; encrypt it. Model files and caches can be
+downloaded again.
+
+Restore
+-------
+
+On an empty installation with the same ``.env``:
+
+.. code-block:: powershell
+
+   docker compose up -d db
+   docker compose cp backup/webapp.dump db:/tmp/webapp.dump
+   docker compose exec db pg_restore -U webapp -d webapp --clean --if-exists /tmp/webapp.dump
+   docker compose up -d
+   docker compose cp backup/pdfs/. backend:/app/data/pdfs
+   docker compose cp backup/llm-config.json backend:/app/data/llm-config.json
+
+Sign in, open an old document, and confirm that it downloads.
+
+Upgrade
+-------
+
+1. Back up.
+2. Get the new code and compare ``.env.example`` with your ``.env``.
+3. ``docker compose build``
+4. ``docker compose up -d``
+5. Watch the backend log. Database migrations run at startup, and a failed
+   migration stops the backend.
+6. Re-index if the embedding model changed.
+
+Rollback
+--------
+
+Migrations are applied forward automatically. To return to an earlier version,
+check out that version and restore the backup taken before the upgrade. Do not
+start older code against a newer database.
+
+.. _reindexing:
+
+Re-indexing the corpus
+----------------------
+
+Required after changing ``RAG_EMBEDDING_MODEL``. Retrieval ignores chunks made
+by another model until this is done.
+
+.. code-block:: powershell
+
+   docker compose exec backend python -m backend.rag.reindex
+
+It rebuilds chunks from each document's latest stored OCR result; OCR is not run
+again. It is safe to run more than once.
+
+Changing the vector **size** additionally needs a migration that alters
+``pdf_text_chunks.embedding`` and its index.
+
+Removing a departed user
+------------------------
+
+1. Disable the account, or delete it through the API
+   (``DELETE /api/v1/users/{matricule}``). Both end its sessions and keep its
+   history. Administrator accounts are refused.
+2. If the documents must be removed, delete them from the Overview page. This
+   also removes their files and search chunks.
+
+Rotating secrets
+----------------
+
+``SECRET_KEY``
+    Change it and restart the backend. Existing tokens become invalid and users
+    sign in again.
+
+``DB_PASSWORD``
+    PostgreSQL applies the environment password only when the volume is first
+    created. Change the role's password with ``ALTER ROLE``, then update
+    ``.env`` and recreate the backend.
+
+Bootstrap password
+    Changing the variable does not change an existing account. Change the
+    password in the interface.
