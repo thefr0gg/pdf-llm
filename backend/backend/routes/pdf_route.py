@@ -71,6 +71,7 @@ from backend.extraction import (
 from backend.logger import logger
 from backend.pdf_ocr import PageTooLargeError, recognize_pdf_pages, render_page
 from backend.rag import (
+    drop_copied_values,
     index_record,
     prepare_rag_context,
 )
@@ -1031,6 +1032,16 @@ async def extract_pdf_data(
     ocr_duration_ms = round(ocr_elapsed * 1000)
     llm_duration_ms = round(llm_elapsed * 1000)
     merged = merge_extractions(part_results)
+    if references:
+        merged, copied = drop_copied_values(merged, ocr_data, references)
+        if copied:
+            logger.info(
+                "PDF values copied from references removed: pdf_id=%s count=%d fields=%s",
+                pdf_id,
+                len(copied),
+                dict(Counter(field for field, _ in copied)),
+            )
+            logger.debug("Removed values: pdf_id=%s values=%s", pdf_id, copied)
     analysis = merged.model_dump_json(indent=2)
     logger.info(
         "PDF LLM extraction completed: pdf_id=%s elapsed=%.2fs analysis_chars=%d",

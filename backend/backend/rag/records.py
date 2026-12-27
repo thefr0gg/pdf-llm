@@ -16,11 +16,31 @@ from backend.pdf_ocr import layout_text
 from backend.rag.chunking import TextChunk, chunk_page_text
 from backend.rag.embeddings import embed_texts, embedding_model_name
 from backend.rag.prompt import fold_disguises
-from backend.rag.store import index_pdf_chunks
+from backend.rag.store import ReferencePassage, index_pdf_chunks
 from backend.settings import settings
 
 
 _VERIFIED = "Verified by a reviewer."
+
+# Currencies the model may add to an amount the page prints bare.
+_CURRENCY = re.compile(
+    r"\b(?:euros?|eur|usd|cad|gbp|chf|sek|nok|dkk|pln|czk|huf|hrk|kuna|cny|rmb|jpy)\b",
+    re.IGNORECASE,
+)
+_NUMERIC_DATE = re.compile(r"(?<!\d)(\d{1,4})[./-](\d{1,2})[./-](\d{1,4})(?!\d)")
+# A shorter value is too likely to be in an example by chance.
+_COPY_MIN_LENGTH = 4
+# The model repairs OCR misreadings, so a word this long may differ from the page
+# by one letter in every eight. Numbers get no such allowance.
+_NEAR_MIN_LENGTH = 4
+# The extracted lists, and where each entry keeps the value read from the page.
+_VALUE_FIELDS = (
+    ("parties", "name"),
+    ("dates", "value"),
+    ("amounts", "value"),
+    ("identifiers", "value"),
+    ("key_values", "value"),
+)
 
 
 def _fold(value: str) -> str:
@@ -64,6 +84,78 @@ class _Evidence:
             wanted in read or (len(read) >= 3 and read in wanted)
             for read in self.uncertain
         )
+
+
+def _dates(text: str) -> set[tuple[int, int, int]]:
+    """Every numeric date in ``text``, as (year, month, day) in each reading."""
+    found = set()
+    for first, second, third in _NUMERIC_DATE.findall(text):
+        if len(first) == 4:
+            readings = [(int(first), int(second), int(third))]
+        else:
+            year = int(third) % 100 + 2000
+            # Day first or month first: both are printed.
+            readings = [(year, int(second), int(first)), (year, int(first), int(second))]
+        found.update((y, m, d) for y, m, d in readings if 1 <= m <= 12 and 1 <= d <= 31)
+    return found
+
+
+def _nearly_in(wanted: str, text: str) -> bool:
+    """Whether a stretch of ``text`` is ``wanted`` with a few letters changed."""
+    if len(wanted) < _NEAR_MIN_LENGTH or any(char.isdigit() for char in wanted):
+        return False
+    # Edit distance to the closest substring: a match may start anywhere.
+    previous = [0] * (len(text) + 1)
+    for row, char in enumerate(wanted, start=1):
+        current = [row]
+        for column, other in enumerate(text, start=1):
+            current.append(
+                min(
+                    previous[column] + 1,
+                    current[column - 1] + 1,
+                    previous[column - 1] + (char != other),
+                )
+            )
+        previous = current
+    return min(previous) <= max(1, len(wanted) // 8)
+
+
+def drop_copied_values(
+    analysis: LLMExtractionData,
+    ocr_pages: list[dict],
+    references: list[ReferencePassage],
+) -> tuple[LLMExtractionData, list[tuple[str, str]]]:
+    """Remove values the model took from a retrieved example, not from the page.
+
+    A value goes only if the page does not hold it, even written differently,
+    and an example does. Returns the analysis and the ``(field, value)`` removed.
+    """
+    raw = "\n".join(str(page.get("text") or "") for page in ocr_pages)
+    page_text = _fold(raw)
+    page_dates = _dates(raw)
+    examples = _fold("\n".join(reference.content for reference in references))
+
+    def copied(value: str) -> bool:
+        wanted = _fold(value)
+        if len(wanted) < _COPY_MIN_LENGTH or wanted not in examples:
+            return False
+        bare = _fold(_CURRENCY.sub(" ", value))
+        on_page = wanted in page_text or (bool(bare) and bare in page_text)
+        if on_page or _dates(value) & page_dates:
+            return False
+        return not _nearly_in(wanted, page_text)
+
+    data = analysis.model_dump()
+    removed: list[tuple[str, str]] = []
+    for field, key in _VALUE_FIELDS:
+        kept = []
+        for item in data[field]:
+            if copied(item[key]):
+                removed.append((field, item[key]))
+            else:
+                kept.append(item)
+        data[field] = kept
+    return LLMExtractionData.model_validate(data), removed
 
 
 def _flattened(analysis: LLMExtractionData) -> LLMExtractionData:

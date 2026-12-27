@@ -2,7 +2,8 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from backend.llm.extraction_schema import LLMExtractionData
-from backend.rag.records import index_record, render_record
+from backend.rag.records import drop_copied_values, index_record, render_record
+from backend.rag.store import ReferencePassage
 from backend.settings import settings
 
 
@@ -118,6 +119,51 @@ class RenderRecordTests(unittest.TestCase):
         record = render_record(analysis(), old, verified=False)
 
         self.assertNotIn("14/03/2026", record or "")
+
+
+class DropCopiedValuesTests(unittest.TestCase):
+    PAGE = [{"text": "dm-drogerie markt\nDatum 01.10.2021\nSUMME 5,40\nBeleg 4001"}]
+
+    def run_filter(self, example: str, **fields):
+        reference = ReferencePassage("other", "other.pdf", 1, example, 0.9)
+        empty = dict(parties=[], dates=[], amounts=[], identifiers=[], key_values=[])
+        kept, removed = drop_copied_values(analysis(**{**empty, **fields}), self.PAGE, [reference])
+        return kept, [value for _, value in removed]
+
+    def test_removes_a_value_only_an_example_holds(self):
+        kept, removed = self.run_filter(
+            "Party: Media Markt\n\nAmount, Total: 71,20 EUR",
+            parties=[{"name": "Media Markt", "role": None}],
+            amounts=[{"label": "Total", "value": "71,20 EUR", "currency": None}],
+        )
+        self.assertEqual(removed, ["Media Markt", "71,20 EUR"])
+        self.assertEqual((kept.parties, kept.amounts), ([], []))
+
+    def test_keeps_what_the_page_holds_even_written_differently(self):
+        kept, removed = self.run_filter(
+            "Amount, SUMME: 5,40 EUR\n\nDate, Datum: 2021-10-01\n\nParty: dm-drogerie markt",
+            parties=[{"name": "dm-drogerie markt", "role": None}],
+            amounts=[{"label": "SUMME", "value": "5,40 EUR", "currency": "EUR"}],
+            dates=[{"label": "Datum", "value": "2021-10-01"}],
+        )
+        self.assertEqual(removed, [])
+        self.assertEqual(len(kept.dates), 1)
+
+    def test_keeps_a_word_the_model_repaired_but_not_a_number_one_digit_off(self):
+        self.PAGE = [{"text": "dm-drogerle markt\nSUMME 71,26"}]
+        _, removed = self.run_filter(
+            "Party: dm-drogerie markt\n\nAmount, Total: 71,20",
+            parties=[{"name": "dm-drogerie markt", "role": None}],
+            amounts=[{"label": "Total", "value": "71,20", "currency": None}],
+        )
+        self.assertEqual(removed, ["71,20"])
+
+    def test_keeps_an_unexplained_value_and_a_short_one(self):
+        _, removed = self.run_filter(
+            "Tisch: 20",
+            key_values=[{"label": "Tisch", "value": "20"}, {"label": "Note", "value": "nulle part"}],
+        )
+        self.assertEqual(removed, [])
 
 
 class IndexRecordTests(unittest.TestCase):
