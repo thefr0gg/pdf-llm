@@ -2,9 +2,9 @@
 
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
-from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import State
 
 from backend.auth.dependency import require_reviewer
 from backend.database.deps import get_db
@@ -22,6 +22,29 @@ from backend.route_models.pdf import (
 from backend.settings import settings
 
 router = APIRouter(prefix="/api/v1/pdfs", tags=["pdfs"])
+
+
+def _index_review(
+    app_state: State,
+    pdf_id: str,
+    user_id: str,
+    analysis: LLMExtractionData,
+    ocr_pages: list,
+) -> None:
+    """Pass a verified result on to later documents. Runs after the response."""
+    try:
+        chunks = index_record(
+            app_state.db_sessionmaker,
+            pdf_id=pdf_id,
+            user_id=user_id,
+            analysis=analysis,
+            ocr_pages=ocr_pages,
+            verified=True,
+        )
+        logger.info("Verified record indexed: pdf_id=%s chunks=%s", pdf_id, chunks)
+    except Exception:
+        # The review is saved; reindexing can pass it on later.
+        logger.exception("PDF RAG update after review failed: pdf_id=%s", pdf_id)
 
 
 @router.get("/review-queue", response_model=list[PdfReviewQueueItem])
@@ -89,6 +112,7 @@ async def review_extraction(
     extraction_id: str,
     payload: PdfReviewRequest,
     request: Request,
+    background: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_reviewer),
 ):
@@ -129,17 +153,13 @@ async def review_extraction(
         .scalar()
     )
     if settings.rag_enabled and latest_id == extraction.id:
-        try:
-            await run_in_threadpool(
-                index_record,
-                request.app.state.db_sessionmaker,
-                pdf_id=pdf_id,
-                user_id=db.get(UploadedPdf, pdf_id).user_id,
-                analysis=analysis,
-                ocr_pages=extraction.ocr_data or [],
-                verified=True,
-            )
-        except Exception:
-            # The review is saved; reindexing can pass it on later.
-            logger.exception("PDF RAG update after review failed: pdf_id=%s", pdf_id)
+        # Embedding can take seconds, so the reviewer does not wait for it.
+        background.add_task(
+            _index_review,
+            request.app.state,
+            pdf_id,
+            db.get(UploadedPdf, pdf_id).user_id,
+            analysis,
+            extraction.ocr_data or [],
+        )
     return extraction

@@ -88,7 +88,8 @@ Before a reviewer verifies a document, the summary is left out, and so are
 text at all (the ones the review screen flags). Labels, roles, and the document
 type are the model's own words and are not checked.
 
-Verification replaces the record with every corrected value and the summary,
+Verification replaces the record, after the review has been answered, with every
+corrected value and the summary,
 marked as verified. A new extraction replaces it with a filtered record again.
 Verifying an older, replaced extraction changes nothing. A record is cut off at
 ``RAG_INDEX_MAX_CHUNKS`` chunks.
