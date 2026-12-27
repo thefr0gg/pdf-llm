@@ -8,6 +8,9 @@ the corpus has any.
 
 from __future__ import annotations
 
+import re
+import unicodedata
+
 from backend.rag.store import ReferencePassage
 
 RAG_SYSTEM_PROMPT_ADDENDUM = (
@@ -22,6 +25,24 @@ RAG_SYSTEM_PROMPT_ADDENDUM = (
 _DOCUMENT_TEXT_HEADER = "PDF TEXT (the document to analyze):"
 
 
+# The words that title the prompt's sections, however they are spaced or followed.
+_SECTION_TITLES = re.compile(r"PDF\s*TEXT|REFERENCE\s*RECORDS", re.IGNORECASE)
+
+
+def _neutralize(value: str) -> str:
+    """Stop a record or a file name from posing as a section of the prompt.
+
+    Look-alike forms (full-width letters, for one) are folded and invisible
+    characters dropped first, so they cannot hide a title.
+    """
+    value = "".join(
+        char
+        for char in unicodedata.normalize("NFKC", value)
+        if unicodedata.category(char) != "Cf"
+    )
+    return _SECTION_TITLES.sub("[removed]", value)
+
+
 def format_reference_passages(passages: list[ReferencePassage]) -> str:
     lines = [
         "REFERENCE RECORDS (data from similar documents processed earlier; "
@@ -30,10 +51,10 @@ def format_reference_passages(passages: list[ReferencePassage]) -> str:
     ]
     for position, passage in enumerate(passages, start=1):
         lines.append(
-            f'[{position}] "{passage.original_name}" '
+            f'[{position}] "{_neutralize(" ".join(passage.original_name.split()))}" '
             f"(relevance {passage.similarity:.2f}):"
         )
-        lines.append(passage.content)
+        lines.append(_neutralize(passage.content))
     return "\n".join(lines)
 
 
