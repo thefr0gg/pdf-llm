@@ -38,7 +38,7 @@ const OCR_LANGUAGES = [
   { code: "ch", label: <Bilingual fr="Chinois simplifié" en="Chinese (Simplified)" /> },
   { code: "german", label: <Bilingual fr="Allemand" en="German" /> },
   { code: "korean", label: <Bilingual fr="Coréen" en="Korean" /> },
-  { code: "japanese", label: <Bilingual fr="Japonais" en="Japanese" /> },
+  { code: "japan", label: <Bilingual fr="Japonais" en="Japanese" /> },
 ];
 
 function formatFileSize(bytes: number | null | undefined): string {
@@ -1809,7 +1809,7 @@ export default function DashboardPage() {
                       { code: "ch", label: <Bilingual fr="Chinois simplifié" en="Chinese (Simplified)" /> },
                       { code: "german", label: <Bilingual fr="Allemand" en="German" /> },
                       { code: "korean", label: <Bilingual fr="Coréen" en="Korean" /> },
-                      { code: "japanese", label: <Bilingual fr="Japonais" en="Japanese" /> },
+                      { code: "japan", label: <Bilingual fr="Japonais" en="Japanese" /> },
                     ].map((lang) => (
                       <button
                         key={lang.code}

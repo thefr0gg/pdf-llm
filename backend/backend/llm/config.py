@@ -14,6 +14,11 @@ PDF TEXT:
 {text}"""
 
 
+def _ocr_code(language: str) -> str:
+    """PaddleOCR's name for Japanese; "japanese" was offered before."""
+    return "japan" if language == "japanese" else language
+
+
 def get_llm_config() -> dict:
     path = Path(settings.llm_config_path)
     if path.is_file():
@@ -27,7 +32,7 @@ def get_llm_config() -> dict:
                     "model_path": str(data.get("model_path", settings.llm_model_path)),
                     "model_name": str(data.get("model_name", settings.llm_model_name)),
                     "max_memory_mb": int(data.get("max_memory_mb", settings.llm_max_memory_mb)),
-                    "ocr_language": str(data.get("ocr_language", "fr")),
+                    "ocr_language": _ocr_code(str(data.get("ocr_language", "fr"))),
                     "extraction_prompt": str(data.get("extraction_prompt", DEFAULT_EXTRACTION_PROMPT)),
                     "max_pdf_files_per_upload": max_pdf_files_per_upload,
                 }
@@ -54,7 +59,7 @@ def set_llm_config(
 ) -> dict:
     model_path = model_path.strip()
     model_name = model_name.strip()
-    ocr_language = ocr_language.strip().lower()
+    ocr_language = _ocr_code(ocr_language.strip().lower())
     extraction_prompt = extraction_prompt.strip()
     if not model_path:
         raise ValueError("Model path or Hugging Face repository is required")
