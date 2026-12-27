@@ -17,7 +17,17 @@ export function buildApiWebSocketUrl(path: string): string {
  * Refresh the access-token cookie using the existing refresh-token endpoint.
  * Returns true when the backend issued a fresh session cookie.
  */
-export async function refreshAuthSession(): Promise<boolean> {
+let pendingRefresh: Promise<boolean> | null = null;
+
+/** Requests that fail together share one refresh: a token can be used once. */
+export function refreshAuthSession(): Promise<boolean> {
+  pendingRefresh ??= requestRefresh().finally(() => {
+    pendingRefresh = null;
+  });
+  return pendingRefresh;
+}
+
+async function requestRefresh(): Promise<boolean> {
   try {
     const response = await fetchApiResponse(`${API_URL}/api/v1/auth/refresh`, {
       method: "POST",

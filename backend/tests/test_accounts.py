@@ -1,9 +1,11 @@
 import unittest
+from datetime import timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest.mock import patch
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
@@ -77,6 +79,47 @@ class AccountDeletionTests(unittest.TestCase):
             for model in (User, RefreshToken, AuthLog, UploadedPdf, PdfExtraction):
                 self.assertEqual(db.query(model).count(), 0, model.__name__)
         self.assertFalse(stored.exists())
+
+
+class RefreshTokenReplayTests(unittest.TestCase):
+    def setUp(self):
+        self.db = make_sessions()()
+        self.addCleanup(self.db.close)
+        self.auth = Auth(db=self.db)
+
+    def test_replaying_a_rotated_token_ends_only_that_session(self):
+        stolen = self.auth.create_refresh_token("u1", "laptop")
+        other = self.auth.create_refresh_token("u1", "phone")
+        latest = self.auth.rotate_refresh_token(self.auth.rotate_refresh_token(stolen))
+
+        with patch("backend.auth.auth.REUSE_GRACE", timedelta(0)):
+            with self.assertRaises(HTTPException) as caught:
+                self.auth.rotate_refresh_token(stolen)
+
+        self.assertEqual(caught.exception.detail, "Token reuse detected")
+        with self.assertRaises(HTTPException):
+            self.auth.verify_refresh_token(latest)
+        self.auth.verify_refresh_token(other)
+
+    def test_a_simultaneous_refresh_does_not_end_the_session(self):
+        first = self.auth.create_refresh_token("u1", "laptop")
+        latest = self.auth.rotate_refresh_token(first)
+
+        with self.assertRaises(HTTPException):
+            self.auth.rotate_refresh_token(first)
+
+        self.auth.verify_refresh_token(latest)
+
+    def test_a_revoked_session_does_not_end_others(self):
+        ended = self.auth.create_refresh_token("u1", "laptop")
+        other = self.auth.create_refresh_token("u1", "phone")
+        self.auth.revoke_refresh_token(self.auth.verify_refresh_token(ended).token_id)
+
+        with patch("backend.auth.auth.REUSE_GRACE", timedelta(0)):
+            with self.assertRaises(HTTPException):
+                self.auth.rotate_refresh_token(ended)
+
+        self.auth.verify_refresh_token(other)
 
 
 if __name__ == "__main__":

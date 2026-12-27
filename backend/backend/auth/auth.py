@@ -51,6 +51,10 @@ from backend.database.tables import (
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
+# Requests sent together can present the same token; within this window the
+# later ones are refused without treating the session as stolen.
+REUSE_GRACE = timedelta(seconds=10)
+
 class Auth(BaseModel):
     class Config:
         arbitrary_types_allowed = True
@@ -167,10 +171,45 @@ class Auth(BaseModel):
         self.db.commit()
 
     def rotate_refresh_token(self, old_token: str) -> str:
+        self._reject_replayed_token(old_token)
         old = self.verify_refresh_token(old_token)
-        self.detect_refresh_token_reuse(old.token_id, old.user_id)
-        self.revoke_refresh_token(old.token_id)
-        return self.create_refresh_token(old.user_id, old.device_id)
+        new_token = self.create_refresh_token(old.user_id, old.device_id)
+
+        record = self._get_refresh_token(old.token_id)
+        record.revoked = True
+        record.replaced_by = jwt.get_unverified_claims(new_token)["jti"]
+        record.rotated_at = datetime.now(timezone.utc)
+        self.db.commit()
+        return new_token
+
+    def _reject_replayed_token(self, token: str) -> None:
+        """End the session if an already rotated token is presented again.
+
+        Either the client or someone who copied the token holds a newer one, so
+        every token descended from the replayed one is revoked. Other sessions
+        of the user are not affected.
+        """
+        try:
+            payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+        except JWTError:
+            return  # verify_refresh_token reports it
+        record = self._get_refresh_token(payload.get("jti"))
+        if not record or not record.replaced_by:
+            return
+
+        rotated_at = record.rotated_at
+        if rotated_at.tzinfo is None:  # SQLite drops the time zone
+            rotated_at = rotated_at.replace(tzinfo=timezone.utc)
+        if datetime.now(timezone.utc) - rotated_at <= REUSE_GRACE:
+            return
+
+        while record.replaced_by:
+            record = self._get_refresh_token(record.replaced_by)
+            if not record:
+                break
+            record.revoked = True
+        self.db.commit()
+        raise HTTPException(status_code=401, detail="Token reuse detected")
 
     def revoke_refresh_token(self, token_id: str) -> None:
         record = self._get_refresh_token(token_id)
@@ -279,19 +318,6 @@ class Auth(BaseModel):
     # ----------------
     # Security intelligence
     # ----------------
-    def is_token_revoked(self, token_id: str) -> bool:
-        return self._is_refresh_token_revoked(token_id)
-
-    def _is_refresh_token_revoked(self, token_id: str) -> bool:
-        record = self._get_refresh_token(token_id)
-        return bool(record and record.revoked)
-
-    def detect_refresh_token_reuse(self, token_id: str, user_id: str) -> None:
-        if self.is_token_revoked(token_id):
-            self.revoke_all_user_tokens(user_id)
-
-            raise HTTPException(status_code=401, detail="Token reuse detected")
-
     def log_auth_event(
         self,
         user_id: str,
