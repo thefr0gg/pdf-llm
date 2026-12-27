@@ -82,9 +82,16 @@ def export_records(session_factory: sessionmaker) -> RagExportFile:
     )
 
 
+# The titles of the extraction prompt's sections (see :mod:`backend.rag.prompt`).
+_SECTION_TITLES = re.compile(r"PDF TEXT \(|REFERENCE RECORDS", re.IGNORECASE)
+
+
 def _clean(value: str) -> str:
-    """Drop control characters, keeping the line breaks between facts."""
-    return re.sub(r"[\x00-\x09\x0b-\x1f\x7f]", " ", value)
+    """Drop control characters, keeping the line breaks between facts, and stop
+    an edited file from opening a prompt section of its own."""
+    value = re.sub(r"[\x00-\x09\x0b-\x1f\x7f]", " ", value)
+    lines = (" ".join(line.split()) for line in value.splitlines())
+    return _SECTION_TITLES.sub("[removed]", "\n".join(lines))
 
 
 def import_records(
