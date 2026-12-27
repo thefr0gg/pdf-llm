@@ -273,6 +273,13 @@ tbody tr:hover {
     animation-delay: var(--delay, 0ms);
   }
 
+  /* A stroke that draws itself; the element sets pathLength="1". */
+  .draw-line {
+    stroke-dasharray: 1;
+    animation: draw-line 900ms ease-out both;
+    animation-delay: var(--delay, 0ms);
+  }
+
   /* Page load: each direct child arrives a moment after the one before. */
   .reveal > * {
     animation: var(--animate-rise);
@@ -291,6 +298,10 @@ tbody tr:hover {
   0% { opacity: 0; transform: rotate(-14deg) scale(2); }
   65% { opacity: 1; transform: rotate(-4deg) scale(0.94); }
   100% { opacity: 1; transform: rotate(-4deg) scale(1); }
+}
+
+@keyframes draw-line {
+  from { stroke-dashoffset: 1; }
 }
 
 @keyframes marker-swipe {
