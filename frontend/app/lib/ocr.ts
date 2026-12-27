@@ -1,4 +1,5 @@
 import type { PdfOcrPageData } from "~/services/pdf.service";
+import { followEdit, type Span } from "./follow-edit";
 
 /** Used for results saved before pages listed their own uncertain text. */
 const LOW_CONFIDENCE = 0.85;
@@ -69,13 +70,20 @@ function locate(source: string, text: string, taken: Array<[number, number]>): n
   return fallback;
 }
 
-/** Split each page's OCR text into plain and low-confidence segments. */
-export function viewOcrPages(pages: PdfOcrPageData[]): {
+/**
+ * Split each page's text into plain and low-confidence segments. `texts` is the
+ * reviewer's version of the pages: marks are placed on what the OCR read, then
+ * follow the edits, and go once their text is changed.
+ */
+export function viewOcrPages(
+  pages: PdfOcrPageData[],
+  texts: string[] = [],
+): {
   pages: OcrPageView[];
   uncertain: UncertainText[];
 } {
   const uncertain: UncertainText[] = [];
-  const views = pages.map((page) => {
+  const views = pages.map((page, index) => {
     const lines = recognizedLines(page);
     // The same text can be read twice on a page; the uncertain one scores lowest.
     const unused = [...lines].sort((a, b) => (a.score ?? 1) - (b.score ?? 1));
@@ -98,15 +106,26 @@ export function viewOcrPages(pages: PdfOcrPageData[]): {
       found.push({ start, item: { id: 0, page: page.page, text, score, box } });
     }
 
+    found.sort((a, b) => a.start - b.start);
+    const text = texts[index] ?? page.text;
+    const moved = followEdit(
+      page.text,
+      text,
+      found.map(({ start, item }): Span => [start, start + item.text.length]),
+    );
+
     const segments: OcrSegment[] = [];
     let cursor = 0;
-    for (const { start, item } of found.sort((a, b) => a.start - b.start)) {
+    found.forEach(({ item }, position) => {
+      const span = moved[position];
+      if (!span) return;
+      const [start, end] = span;
       item.id = uncertain.push(item) - 1;
-      if (start > cursor) segments.push({ text: page.text.slice(cursor, start) });
+      if (start > cursor) segments.push({ text: text.slice(cursor, start) });
       segments.push({ text: item.text, uncertain: item });
-      cursor = start + item.text.length;
-    }
-    if (cursor < page.text.length) segments.push({ text: page.text.slice(cursor) });
+      cursor = end;
+    });
+    if (cursor < text.length) segments.push({ text: text.slice(cursor) });
     return { page: page.page, segments };
   });
   return { pages: views, uncertain };

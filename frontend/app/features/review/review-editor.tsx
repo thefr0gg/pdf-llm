@@ -48,9 +48,7 @@ export function ReviewEditor({ document: reviewed, onBack, onVerified }: Props) 
   }, [preview, focused]);
 
   // Recomputed from the current text, so removed gibberish leaves the list.
-  const { pages: ocrPages, uncertain } = viewOcrPages(
-    ocrData.map((page, index) => ({ ...page, text: texts[index] })),
-  );
+  const { pages: ocrPages, uncertain } = viewOcrPages(ocrData, texts);
   const ocrText = texts.length ? texts.join("\n\n") : reviewed.ocrText;
 
   // Show the item on the page, or in the OCR text if its position is unknown.
