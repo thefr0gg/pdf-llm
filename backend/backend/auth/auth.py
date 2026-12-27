@@ -88,6 +88,7 @@ class Auth(BaseModel):
         payload = {
             "sub": user_id,
             "scopes": scopes,
+            "iat": datetime.now(timezone.utc),
             "exp": expire,
             "jti": str(uuid.uuid4()),
         }
@@ -117,6 +118,10 @@ class Auth(BaseModel):
     def verify_access_token(self, token: str) -> TokenPayload:
         try:
             payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+            # Both kinds share a key; a refresh token lives far longer and is
+            # only revocable where refresh tokens are expected.
+            if payload.get("type") == "refresh":
+                raise JWTError("Not an access token")
             return TokenPayload(**payload)
         except JWTError:
             raise HTTPException(
@@ -246,6 +251,14 @@ class Auth(BaseModel):
         if not user:
 
             raise HTTPException(status_code=401, detail="User not found")
+
+        # A matricule can be reused; an earlier holder's token must not carry over.
+        if payload.iat is not None:
+            created_at = user.created_at
+            if created_at.tzinfo is None:  # SQLite drops the time zone
+                created_at = created_at.replace(tzinfo=timezone.utc)
+            if payload.iat.timestamp() < int(created_at.timestamp()):
+                raise HTTPException(status_code=401, detail="Invalid access token")
 
         if not user.is_active:
             raise HTTPException(status_code=403, detail="Account inactive")

@@ -15,6 +15,8 @@ from datetime import (
 class TokenPayload(BaseModel):
     sub: str
     exp: datetime
+    # Absent on tokens issued before it was added.
+    iat: datetime | None = None
     scopes: List[str] = []
     jti: str
 
