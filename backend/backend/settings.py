@@ -82,7 +82,7 @@ class Settings(BaseSettings):
     # Cross-document reference passages retrieved from the pgvector corpus.
     rag_reference_top_k: int = Field(default=6, ge=0)
     rag_reference_queries: int = Field(default=4, ge=1)
-    rag_reference_min_similarity: float = Field(default=0.90, ge=0.0, le=1.0)
+    rag_reference_min_similarity: float = Field(default=0.85, ge=0.0, le=1.0)
     rag_reference_char_budget: int = Field(default=4000, ge=0)
     rag_max_passages_per_pdf: int = Field(default=2, ge=1)
 

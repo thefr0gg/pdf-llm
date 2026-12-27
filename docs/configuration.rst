@@ -211,9 +211,8 @@ Retrieval (RAG)
      - ``4``
      - Chunks used as search queries, least certain first.
    * - ``RAG_REFERENCE_MIN_SIMILARITY``
-     - ``0.90``
-     - Minimum cosine similarity. 0.90 was chosen on receipts; check it on other
-       document types.
+     - ``0.85``
+     - Minimum cosine similarity. Not yet calibrated on real data.
    * - ``RAG_REFERENCE_CHAR_BUDGET``
      - ``4000``
      - Characters allowed for all references. The best passage is always kept.
