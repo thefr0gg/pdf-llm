@@ -29,6 +29,8 @@ class CreateUserRequest(BaseModel):
     is_active: bool = True
     is_admin: bool = False
     is_reviewer: bool = False
+    # Required to bring back a deleted account together with its documents.
+    restore_deleted: bool = False
 
 
 class UserListResponse(BaseModel):

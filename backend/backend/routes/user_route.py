@@ -59,11 +59,23 @@ async def create_user(
     if existing and not existing.deleted_at:
         raise HTTPException(status_code=400, detail="Matricule already registered")
 
-    # A matricule identifies one person, so creating a deleted one again
-    # restores that account along with its history.
+    # Restoring hands over the account's documents, so it is never implied: a
+    # mistyped matricule must not do it.
+    if existing and not payload.restore_deleted:
+        name = f"{existing.first_name} {existing.family_name}".strip() or "no name"
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"This matricule belongs to a deleted account ({name}). If it is the same "
+                'person, tick "Restaurer un compte supprim\u00e9" to bring it back.'
+            ),
+        )
+
     user = existing or User(matricule=payload.matricule)
-    user.first_name = payload.first_name.strip()
-    user.family_name = payload.family_name.strip()
+    user.first_name = payload.first_name.strip() or user.first_name or ""
+    user.family_name = payload.family_name.strip() or user.family_name or ""
+    if existing:
+        user.restored_at = datetime.now(timezone.utc)
     user.password_hash = auth.hash_password(payload.password)
     user.is_active = payload.is_active
     user.scopes = ",".join(

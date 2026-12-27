@@ -1,4 +1,4 @@
-import asyncio
+import time
 import unittest
 from datetime import timedelta
 from pathlib import Path
@@ -100,17 +100,25 @@ class AccountDeletionTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/v1/users/u1").status_code, 404)
         self.assertEqual(self.client.delete("/api/v1/users/u1").status_code, 404)
 
-    def test_creating_a_deleted_matricule_restores_the_account(self):
+    def test_restoring_a_deleted_account_must_be_asked_for(self):
+        with self.sessions() as db:
+            old_token = Auth(db=db).create_access_token("u1", [])
         self.client.delete("/api/v1/users/u1")
+        account = {"matricule": "u1", "password": "new-password"}
 
-        response = self.client.post(
-            "/api/v1/users/", json={"matricule": "u1", "password": "new-password"}
-        )
+        self.assertEqual(self.client.post("/api/v1/users/", json=account).status_code, 409)
+        with self.sessions() as db:
+            self.assertIsNotNone(db.get(User, "u1").deleted_at)
+
+        time.sleep(1.1)  # token times have one-second precision
+        response = self.client.post("/api/v1/users/", json={**account, "restore_deleted": True})
 
         self.assertEqual(response.status_code, 201, response.text)
         with self.sessions() as db:
             self.assertIsNone(db.get(User, "u1").deleted_at)
             self.assertIsNotNone(Auth(db=db).authenticate_user("u1", "new-password"))
+            with self.assertRaises(HTTPException):
+                Auth(db=db).get_current_user(SimpleNamespace(cookies={"access_token": old_token}))
             self.assertEqual(
                 sorted(log.event_type for log in db.query(AuthLog)),
                 ["account_deleted", "account_restored"],

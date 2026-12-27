@@ -251,12 +251,13 @@ class Auth(BaseModel):
         if not user or user.deleted_at:
             raise HTTPException(status_code=401, detail="User not found")
 
-        # A matricule can be reused; an earlier holder's token must not carry over.
+        # A matricule can be reused, and a deleted account restored; tokens from
+        # before either must not carry over.
         if payload.iat is not None:
-            created_at = user.created_at
-            if created_at.tzinfo is None:  # SQLite drops the time zone
-                created_at = created_at.replace(tzinfo=timezone.utc)
-            if payload.iat.timestamp() < int(created_at.timestamp()):
+            valid_from = user.restored_at or user.created_at
+            if valid_from.tzinfo is None:  # SQLite drops the time zone
+                valid_from = valid_from.replace(tzinfo=timezone.utc)
+            if payload.iat.timestamp() < int(valid_from.timestamp()):
                 raise HTTPException(status_code=401, detail="Invalid access token")
 
         if not user.is_active:

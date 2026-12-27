@@ -173,6 +173,9 @@ export function UsersPanel({
               <label className="flex items-center gap-2 text-sm text-ink-secondary">
                 <input type="checkbox" className="h-4 w-4 accent-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface" checked={createData.is_reviewer ?? false} onChange={(event) => onCreateDataChange({ ...createData, is_reviewer: event.target.checked })} /> <Bilingual fr="Réviseur" en="Reviewer" />
               </label>
+              <label className="flex items-center gap-2 text-sm text-ink-secondary">
+                <input type="checkbox" className="h-4 w-4 accent-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface" checked={createData.restore_deleted ?? false} onChange={(event) => onCreateDataChange({ ...createData, restore_deleted: event.target.checked })} /> <Bilingual fr="Restaurer un compte supprimé" en="Restore a deleted account" />
+              </label>
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="secondary" onClick={() => onShowCreate(false)}><Bilingual fr="Annuler" en="Cancel" /></Button>
                 <Button type="submit"><Bilingual fr="Créer le compte" en="Create account" /></Button>

@@ -876,8 +876,9 @@ export default function DashboardPage() {
         is_active: createData.is_active,
         is_admin: createData.is_admin,
         is_reviewer: createData.is_reviewer,
+        restore_deleted: createData.restore_deleted,
       });
-      setCreateData({ matricule: "", first_name: "", family_name: "", password: "", confirmPassword: "", is_active: true, is_admin: false, is_reviewer: false });
+      setCreateData({ matricule: "", first_name: "", family_name: "", password: "", confirmPassword: "", is_active: true, is_admin: false, is_reviewer: false, restore_deleted: false });
       setShowCreateAccount(false);
       await refreshUsers();
       setMessage("Compte créé.");

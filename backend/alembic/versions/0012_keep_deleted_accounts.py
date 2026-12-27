@@ -18,8 +18,10 @@ depends_on = None
 def upgrade() -> None:
     op.add_column("users", sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column("users", sa.Column("deleted_by", sa.String(320), nullable=True))
+    op.add_column("users", sa.Column("restored_at", sa.DateTime(timezone=True), nullable=True))
 
 
 def downgrade() -> None:
+    op.drop_column("users", "restored_at")
     op.drop_column("users", "deleted_by")
     op.drop_column("users", "deleted_at")

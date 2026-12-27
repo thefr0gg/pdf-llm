@@ -14,6 +14,7 @@ export interface CreateUserRequest {
   is_active?: boolean;
   is_admin?: boolean;
   is_reviewer?: boolean;
+  restore_deleted?: boolean;
 }
 
 export interface UpdateUserRequest {
