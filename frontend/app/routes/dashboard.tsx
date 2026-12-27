@@ -104,7 +104,7 @@ function OverviewPdfDetails({ pdf }: { pdf: PdfOverviewItem }) {
         <div>
           <dt className="text-xs text-ink-muted"><Bilingual fr="Date de téléversement" en="Upload date" /></dt>
           <dd className="mt-1 text-sm font-medium text-ink-secondary">
-            {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
+            {new Intl.DateTimeFormat("fr", { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
           </dd>
         </div>
         <div>
@@ -156,7 +156,7 @@ function PdfExtractionDetails({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">{title}</h2>
         <time className="text-xs text-ink-faint" dateTime={extraction.created_at}>
-          {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(extraction.created_at))}
+          {new Intl.DateTimeFormat("fr", { dateStyle: "medium", timeStyle: "short" }).format(new Date(extraction.created_at))}
         </time>
       </div>
       <p className="mt-1 text-xs text-ink-faint">{extraction.page_count} pages</p>
@@ -1225,7 +1225,7 @@ export default function DashboardPage() {
                         }}
                         className="h-10 w-full rounded-lg border border-line-card bg-surface-raised px-3 py-0 text-base leading-6 text-ink transition-all duration-200 hover:border-line-hover hover:shadow-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"
                       >
-                        <option value=""><Bilingual fr="Tous les utilisateurs" en="All uploaders" /></option>
+                        <option value="">Tous les utilisateurs</option>
                         {(pdfOverview?.uploads_by_user ?? []).map((uploader) => (
                           <option key={uploader.user_id} value={uploader.user_id}>
                             {uploader.is_admin ? "Admin" : uploader.display_name}
@@ -1288,7 +1288,7 @@ export default function DashboardPage() {
                             <th className="break-words px-2 py-3 text-right font-medium"><Bilingual fr="Durée OCR" en="OCR time" /></th>
                             <th className="break-words px-2 py-3 text-right font-medium"><Bilingual fr="Temps CPU OCR" en="OCR CPU time" /></th>
                             <th className="break-words px-2 py-3 text-right font-medium"><Bilingual fr="Mémoire max." en="Peak memory" /></th>
-                            <th className="break-words px-2 py-3 text-right font-medium"><Bilingual fr="Confiance moyenne" en="Avg. confidence" /></th>
+                            <th className="whitespace-nowrap px-1 py-3 text-right font-medium"><Bilingual fr="Confiance" en="Confidence" /></th>
                             {isAdmin && <th className="px-2 py-3 text-center font-medium"><Bilingual fr="Action" en="Action" /></th>}
                           </tr>
                         </thead>
@@ -1309,7 +1309,7 @@ export default function DashboardPage() {
                               </td>
                               <td className="break-words px-2 py-3 text-ink-muted">
                                 <time dateTime={pdf.created_at}>
-                                  {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
+                                  {new Intl.DateTimeFormat("fr", { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
                                 </time>
                               </td>
                               <td className="break-words px-2 py-3 text-right text-ink-muted">{formatFileSize(pdf.size_bytes)}</td>
@@ -1364,7 +1364,7 @@ export default function DashboardPage() {
                                   {pdf.uploader_is_admin ? <AdminBadge /> : pdf.uploader_name}
                                 </p>
                                 <time className="mt-1 block text-xs text-ink-muted" dateTime={pdf.created_at}>
-                                  {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
+                                  {new Intl.DateTimeFormat("fr", { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
                                 </time>
                               </div>
                               <dl className="grid grid-cols-2 gap-2 text-xs">
@@ -1478,7 +1478,7 @@ export default function DashboardPage() {
                             type="search"
                             value={historySearchQuery}
                             onChange={(event) => setHistorySearchQuery(event.target.value)}
-                            placeholder="Search by filename"
+                            placeholder="Rechercher par nom de fichier"
                           />
                         </div>
                         {filteredHistoryDocuments.length === 0 ? (
@@ -1498,7 +1498,7 @@ export default function DashboardPage() {
                                 <span className="min-w-0">
                                   <span className="block truncate text-sm font-medium text-ink-secondary">{pdf.original_name}</span>
                                   <time className="mt-1 block text-xs text-ink-faint" dateTime={pdf.created_at}>
-                                    {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
+                                    {new Intl.DateTimeFormat("fr", { dateStyle: "medium", timeStyle: "short" }).format(new Date(pdf.created_at))}
                                   </time>
                                 </span>
                                 {isLoadingPdfHistory === pdf.id && <Loader size="sm" />}
@@ -1701,7 +1701,7 @@ export default function DashboardPage() {
                     >
                       {llmConfig.model_name && !installedModelIds.includes(llmConfig.model_name) && (
                         <option value={llmConfig.model_name}>
-                          {`Configured, not installed: ${llmConfig.model_name}`}
+                          {`Configuré, non installé : ${llmConfig.model_name}`}
                         </option>
                       )}
                       {installedModelIds.map((modelId) => (
@@ -1782,7 +1782,7 @@ export default function DashboardPage() {
                           maxLength={10}
                           value={customOcrLanguage}
                           onChange={(event) => setCustomOcrLanguage(event.target.value)}
-                          placeholder="e.g. ara"
+                          placeholder="ex. ara"
                         />
                       </div>
                       <Button

@@ -138,7 +138,7 @@ export function SettingsPanel({
                     <p className="truncate text-sm font-medium text-ink-secondary">{browser} {ipAddress ? `· ${ipAddress}` : ""}</p>
                     <p className="mt-1 flex items-center gap-1 text-xs text-ink-faint">
                       <Globe className="h-3 w-3" aria-hidden="true" />
-                      {session.is_current ? "Cet appareil" : "Connecté"} · {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(session.created_at))}
+                      {session.is_current ? "Cet appareil" : "Connecté"} · {new Intl.DateTimeFormat("fr", { dateStyle: "medium", timeStyle: "short" }).format(new Date(session.created_at))}
                     </p>
                   </div>
                 </div>

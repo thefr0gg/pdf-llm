@@ -90,8 +90,8 @@ export function Shell({ tabs, activeTab, busy, userName, isAdmin, onNavigate, on
               <Bilingual fr="Se déconnecter" en="Sign out" />
             </button>
           </div>
-          <nav className="mt-3 flex gap-1 overflow-x-auto">
-            {tabs.map((tab) => (
+          <nav className="mt-3 flex gap-1 overflow-x-auto [scrollbar-width:none]">
+            {[...main, ...(settings ? [settings] : [])].map((tab) => (
               <button
                 key={tab.id}
                 type="button"

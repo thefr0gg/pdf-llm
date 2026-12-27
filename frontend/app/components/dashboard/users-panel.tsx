@@ -54,10 +54,10 @@ export function UsersPanel({
       </div>
 
       <div className="grid items-start gap-6">
-        <Card>
+        <Card className="min-w-0">
           <h2 className="text-base font-semibold"><Bilingual fr="Comptes" en="Accounts" /></h2>
-          <div className="mt-5">
-            <table className="w-full table-fixed text-left text-sm">
+          <div className="mt-5 overflow-x-auto">
+            <table className="w-full min-w-[40rem] table-fixed text-left text-sm">
               <thead>
                 <tr className="border-b border-line-soft text-xs font-semibold text-ink-muted">
                   <th className="w-[18%] pb-3">Matricule</th>
@@ -79,7 +79,7 @@ export function UsersPanel({
                       </span>
                     </td>
                     <td className="py-4 text-right">
-                      <div className="flex justify-end gap-2">
+                      <div className="flex items-center justify-end gap-2">
                         <Button type="button" size="sm" variant="secondary" onClick={() => onEditingAccountChange({ matricule: item.matricule, newMatricule: item.matricule, firstName: item.first_name || "", familyName: item.family_name || "", isActive: item.is_active, isReviewer: item.scopes.split(",").includes("reviewer"), newPassword: "", confirmPassword: "" })}><Bilingual fr="Modifier" en="Edit" /></Button>
                         <button
                           type="button"
