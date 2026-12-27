@@ -1,6 +1,7 @@
 """Page OCR with PaddleOCR, including layout-aware text reconstruction."""
 
 import json
+import math
 import os
 import time
 from pathlib import Path
@@ -26,6 +27,8 @@ _pipeline_lock = Lock()
 _pdfium_lock = Lock()
 # Recognized boxes are in pixels of a page rendered at this scale.
 RENDER_SCALE = 200 / 72
+# A side this long is unusable for OCR however small the page area is.
+MAX_PAGE_SIDE_PIXELS = 20_000
 
 
 class OcrPageResult(TypedDict):
@@ -300,7 +303,14 @@ def render_page(pdf_path: Path, page_index: int) -> Any:
             page = document[page_index]
             width, height = page.get_size()
             # Checked before rendering: a tiny file can declare a huge page.
-            if width * height * RENDER_SCALE**2 > settings.pdf_max_page_pixels:
+            # The renderer rounds each side up, so a hair-thin page still costs
+            # its full height.
+            columns = math.ceil(width * RENDER_SCALE)
+            rows = math.ceil(height * RENDER_SCALE)
+            if (
+                max(columns, rows) > MAX_PAGE_SIDE_PIXELS
+                or columns * rows > settings.pdf_max_page_pixels
+            ):
                 raise PageTooLargeError(f"Page {page_index + 1} is too large to process")
             # Copied so the image does not borrow PDFium memory.
             return page.render(scale=RENDER_SCALE).to_pil().copy()

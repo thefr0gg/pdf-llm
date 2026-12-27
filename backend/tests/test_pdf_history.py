@@ -411,6 +411,10 @@ class PdfHistoryTests(unittest.TestCase):
         response = self.client.get(f"/api/v1/pdfs/{huge_page}/pages/1")
         self.assertEqual(response.status_code, 422, response.text)
 
+        sliver = self._pdf_of((0.01, 100000))
+        response = self.client.get(f"/api/v1/pdfs/{sliver}/pages/1")
+        self.assertEqual(response.status_code, 422, response.text)
+
         long_text = {0: {"text": "word " * 100, "predictions": []}}
         with (
             patch.object(pdf_route, "recognize_pdf_pages", return_value=long_text),
