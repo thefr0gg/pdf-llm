@@ -19,7 +19,7 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from backend.auth.auth import Auth
-from backend.auth.dependency import get_auth
+from backend.auth.dependency import get_auth, require_admin
 from backend.database.tables import User
 from backend.logger import logger
 from backend.rag.transfer import (
@@ -39,13 +39,6 @@ rag_router = APIRouter(prefix="/api/v1/rag", tags=["rag"])
 MAX_IMPORT_BYTES = 50 * 1024 * 1024
 
 
-def _require_admin(request: Request, auth: Auth = Depends(get_auth)) -> User:
-    user = auth.get_current_user(request)
-    if "admin" not in user.scopes.split(","):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-    return user
-
-
 def _record_event(auth: Auth, request: Request, user: User, event_type: str) -> None:
     auth.log_auth_event(
         user_id=user.matricule,
@@ -58,7 +51,7 @@ def _record_event(auth: Auth, request: Request, user: User, event_type: str) -> 
 @rag_router.get("/export")
 async def export_corpus(
     request: Request,
-    user: User = Depends(_require_admin),
+    user: User = Depends(require_admin),
     auth: Auth = Depends(get_auth),
 ):
     export = await run_in_threadpool(export_records, request.app.state.db_sessionmaker)
@@ -76,7 +69,7 @@ async def export_corpus(
 
 
 @rag_router.get("/imported", response_model=RagImportedSummary)
-async def get_imported(request: Request, user: User = Depends(_require_admin)):
+async def get_imported(request: Request, user: User = Depends(require_admin)):
     return await run_in_threadpool(imported_summary, request.app.state.db_sessionmaker)
 
 
@@ -84,7 +77,7 @@ async def get_imported(request: Request, user: User = Depends(_require_admin)):
 async def import_corpus(
     request: Request,
     file: UploadFile = File(...),
-    user: User = Depends(_require_admin),
+    user: User = Depends(require_admin),
     auth: Auth = Depends(get_auth),
 ):
     content = await file.read(MAX_IMPORT_BYTES + 1)
@@ -115,7 +108,7 @@ async def import_corpus(
 @rag_router.delete("/imported", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_imported(
     request: Request,
-    user: User = Depends(_require_admin),
+    user: User = Depends(require_admin),
     auth: Auth = Depends(get_auth),
 ):
     await run_in_threadpool(remove_imported, request.app.state.db_sessionmaker)

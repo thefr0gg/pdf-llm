@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from backend.auth.auth import Auth
-from backend.auth.dependency import get_auth
+from backend.auth.dependency import get_auth, has_scope, require_admin, require_user
 from backend.database.tables import User
 from backend.logger import logger
 from backend.route_models import (
@@ -24,9 +24,7 @@ user_router = APIRouter(prefix="/api/v1/users", tags=["users"])
 
 
 def _require_self_or_admin(current_user: User, target_id: str) -> None:
-    if current_user.matricule != target_id and "admin" not in current_user.scopes.split(
-        ","
-    ):
+    if current_user.matricule != target_id and not has_scope(current_user, "admin"):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
 
 
@@ -54,11 +52,8 @@ async def create_user(
     payload: CreateUserRequest,
     request: Request,
     auth: Auth = Depends(get_auth),
+    current_user: User = Depends(require_admin),
 ):
-    current_user = auth.get_current_user(request)
-    if "admin" not in current_user.scopes.split(","):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-
     existing = auth._get_user_by_matricule(payload.matricule)
     if existing and not existing.deleted_at:
         raise HTTPException(status_code=400, detail="Matricule already registered")
@@ -105,15 +100,11 @@ async def create_user(
 
 @user_router.get("/", response_model=UserListResponse)
 async def list_users(
-    request: Request,
     limit: int = 20,
     offset: int = 0,
     auth: Auth = Depends(get_auth),
+    _admin: User = Depends(require_admin),
 ):
-    current_user = auth.get_current_user(request)
-    if "admin" not in current_user.scopes.split(","):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-
     query = auth.db.query(User).filter(User.deleted_at.is_(None))
     total = query.count()
     items = query.order_by(User.created_at.desc()).offset(offset).limit(limit).all()
@@ -121,8 +112,11 @@ async def list_users(
 
 
 @user_router.get("/{matricule}", response_model=UserResponse)
-async def get_user(matricule: str, request: Request, auth: Auth = Depends(get_auth)):
-    current_user = auth.get_current_user(request)
+async def get_user(
+    matricule: str,
+    auth: Auth = Depends(get_auth),
+    current_user: User = Depends(require_user),
+):
     _require_self_or_admin(current_user, matricule)
 
     user = _get_live_user(auth, matricule)
@@ -135,13 +129,13 @@ async def update_user(
     payload: UserUpdateRequest,
     request: Request,
     auth: Auth = Depends(get_auth),
+    current_user: User = Depends(require_user),
 ):
-    current_user = auth.get_current_user(request)
     _require_self_or_admin(current_user, matricule)
 
     user = _get_live_user(auth, matricule)
 
-    is_admin = "admin" in current_user.scopes.split(",")
+    is_admin = has_scope(current_user, "admin")
 
     if not is_admin:
         if (
@@ -157,13 +151,13 @@ async def update_user(
             )
 
     # Checked before anything changes: someone must be left to manage accounts.
-    if payload.is_admin is False and "admin" in user.scopes.split(","):
+    if payload.is_admin is False and has_scope(user, "admin"):
         others = auth.db.query(User).filter(
             User.matricule != user.matricule,
             User.deleted_at.is_(None),
             User.is_active.is_(True),
         )
-        if not any("admin" in other.scopes.split(",") for other in others):
+        if not any(has_scope(other, "admin") for other in others):
             raise HTTPException(
                 status_code=403,
                 detail="The only administrator cannot lose the admin role",
@@ -234,7 +228,7 @@ async def update_user(
             raise HTTPException(
                 status_code=403, detail="Only admins can change is_active"
             )
-        if not payload.is_active and "admin" in user.scopes.split(","):
+        if not payload.is_active and has_scope(user, "admin"):
             raise HTTPException(
                 status_code=403, detail="Administrator accounts cannot be disabled"
             )
@@ -254,15 +248,16 @@ async def update_user(
 
 
 @user_router.delete("/{matricule}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_user(matricule: str, request: Request, auth: Auth = Depends(get_auth)):
-    current_user = auth.get_current_user(request)
-    if "admin" not in current_user.scopes.split(","):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-
+async def delete_user(
+    matricule: str,
+    request: Request,
+    auth: Auth = Depends(get_auth),
+    current_user: User = Depends(require_admin),
+):
     user = _get_live_user(auth, matricule)
 
     # As with disabling.
-    if "admin" in user.scopes.split(","):
+    if has_scope(user, "admin"):
         raise HTTPException(
             status_code=403, detail="Administrator accounts cannot be deleted"
         )

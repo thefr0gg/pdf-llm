@@ -1,41 +1,27 @@
-import json
+"""The administrator's model settings and model files."""
+
 import os
-import time
 import uuid
 from pathlib import Path
 
-import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
-from fastapi.responses import StreamingResponse
 
-from backend.auth.auth import Auth
-from backend.auth.dependency import get_auth
-from backend.llm import (
-    get_llm,
-    get_llm_config,
-    list_model_ids,
-    reset_llm,
-    set_llm_config,
-)
+from backend.auth.dependency import require_admin
+from backend.database.tables import User
+from backend.llm import get_llm_config, reset_llm, set_llm_config
 from backend.logger import logger
 from backend.route_models.llm import (
-    ChatCompletionRequest,
-    CompletionRequest,
     InstalledModelsResponse,
     LLMConfigRequest,
     UploadedModelsResponse,
 )
+from backend.routes.llm.models import fetch_installed_model_ids
 from backend.settings import settings
 
-llm_router = APIRouter(tags=["llm"])
+router = APIRouter(tags=["llm"])
+
 MAX_MODEL_FILES_PER_UPLOAD = 32
 UPLOAD_CHUNK_SIZE = 1024 * 1024
-
-
-def _require_admin(request: Request, auth: Auth) -> None:
-    current_user = auth.get_current_user(request)
-    if "admin" not in current_user.scopes.split(","):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
 
 
 def _upload_filename(upload: UploadFile) -> str:
@@ -55,68 +41,26 @@ def _upload_filename(upload: UploadFile) -> str:
     return filename
 
 
-async def _fetch_installed_model_ids() -> list[str]:
-    try:
-        return await list_model_ids(settings.llm_base_url)
-    except (httpx.HTTPError, ValueError) as exc:
-        logger.exception("Could not retrieve model IDs from llama.cpp")
-        raise HTTPException(
-            status_code=502,
-            detail="Could not retrieve installed model IDs from llama.cpp",
-        ) from exc
-
-
-def _llm():
-    config = get_llm_config()
-    if not config["model_path"]:
-        raise HTTPException(
-            status_code=503,
-            detail="LLM model is not configured. Configure it in the admin Model settings.",
-        )
-    return get_llm(config["model_path"], config["max_memory_mb"])
-
-
-@llm_router.get("/v1/models")
-async def list_models():
-    model_ids = await _fetch_installed_model_ids()
-    return {
-        "object": "list",
-        "data": [
-            {
-                "id": model_id,
-                "object": "model",
-                "created": 0,
-                "owned_by": "local",
-            }
-            for model_id in model_ids
-        ],
-    }
-
-
-@llm_router.get(
+@router.get(
     "/api/v1/llm/installed-models",
     response_model=InstalledModelsResponse,
 )
 async def get_installed_models(
-    request: Request,
-    auth: Auth = Depends(get_auth),
+    _admin: User = Depends(require_admin),
 ):
-    _require_admin(request, auth)
-    model_ids = await _fetch_installed_model_ids()
+    model_ids = await fetch_installed_model_ids()
     return {"models": model_ids}
 
 
-@llm_router.post(
+@router.post(
     "/api/v1/llm/model-files",
     response_model=UploadedModelsResponse,
     status_code=201,
 )
 async def upload_model_files(
-    request: Request,
     files: list[UploadFile] = File(...),
-    auth: Auth = Depends(get_auth),
+    _admin: User = Depends(require_admin),
 ):
-    _require_admin(request, auth)
     if not files or len(files) > MAX_MODEL_FILES_PER_UPLOAD:
         raise HTTPException(
             status_code=400,
@@ -133,7 +77,7 @@ async def upload_model_files(
     published_paths: list[Path] = []
     try:
         models_dir.mkdir(parents=True, exist_ok=True)
-        for upload, filename in zip(files, filenames):
+        for upload, filename in zip(files, filenames, strict=True):
             destination = models_dir / filename
             if destination.exists():
                 raise HTTPException(
@@ -215,127 +159,18 @@ async def upload_model_files(
             temporary_path.unlink(missing_ok=True)
 
 
-@llm_router.post("/v1/chat/completions")
-async def chat_completions(request: ChatCompletionRequest):
-    llm = _llm()
-    messages = [message.model_dump() for message in request.messages]
-
-    if not request.stream:
-        try:
-            content = llm.chat(
-                messages,
-                temperature=request.temperature,
-                top_p=request.top_p,
-                max_tokens=request.max_tokens,
-            )
-        except Exception as exc:
-            raise HTTPException(
-                status_code=500, detail=f"LLM generation failed: {exc}"
-            ) from exc
-
-        config = get_llm_config()
-        completion_id = f"chatcmpl-{uuid.uuid4().hex}"
-        return {
-            "id": completion_id,
-            "object": "chat.completion",
-            "created": int(time.time()),
-            "model": request.model or config["model_name"],
-            "choices": [
-                {
-                    "index": 0,
-                    "message": {"role": "assistant", "content": content},
-                    "finish_reason": "stop",
-                }
-            ],
-            "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
-        }
-
-    def event_stream():
-        config = get_llm_config()
-        completion_id = f"chatcmpl-{uuid.uuid4().hex}"
-        try:
-            for chunk in llm.chat_stream(
-                messages,
-                temperature=request.temperature,
-                top_p=request.top_p,
-                max_tokens=request.max_tokens,
-            ):
-                payload = {
-                    "id": completion_id,
-                    "object": "chat.completion.chunk",
-                    "created": int(time.time()),
-                    "model": request.model or config["model_name"],
-                    "choices": [
-                        {
-                            "index": 0,
-                            "delta": {"content": chunk},
-                            "finish_reason": None,
-                        }
-                    ],
-                }
-                yield f"data: {json.dumps(payload)}\n\n"
-        except Exception as exc:
-            error = {"error": {"message": str(exc), "type": "server_error"}}
-            yield f"data: {json.dumps(error)}\n\n"
-        yield "data: [DONE]\n\n"
-
-    return StreamingResponse(event_stream(), media_type="text/event-stream")
-
-
-@llm_router.post("/v1/completions")
-async def completions(request: CompletionRequest):
-    llm = _llm()
-    messages = [{"role": "user", "content": request.prompt}]
-    try:
-        content = llm.chat(
-            messages,
-            temperature=request.temperature,
-            top_p=request.top_p,
-            max_tokens=request.max_tokens,
-        )
-    except Exception as exc:
-        raise HTTPException(
-            status_code=500, detail=f"LLM generation failed: {exc}"
-        ) from exc
-
-    config = get_llm_config()
-    return {
-        "id": f"cmpl-{uuid.uuid4().hex}",
-        "object": "text_completion",
-        "created": int(time.time()),
-        "model": request.model or config["model_name"],
-        "choices": [
-            {
-                "index": 0,
-                "text": content,
-                "finish_reason": "stop",
-            }
-        ],
-        "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
-    }
-
-
-@llm_router.get("/api/v1/llm/config")
+@router.get("/api/v1/llm/config")
 async def get_model_config(
-    request: Request,
-    auth: Auth = Depends(get_auth),
+    _admin: User = Depends(require_admin),
 ):
-    current_user = auth.get_current_user(request)
-    if "admin" not in current_user.scopes.split(","):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
     return get_llm_config()
 
 
-@llm_router.put("/api/v1/llm/config")
+@router.put("/api/v1/llm/config")
 async def update_model_config(
     payload: LLMConfigRequest,
-    request: Request,
-    auth: Auth = Depends(get_auth),
+    _admin: User = Depends(require_admin),
 ):
-    current_user = auth.get_current_user(request)
-    if "admin" not in current_user.scopes.split(","):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-
     try:
         config = set_llm_config(
             payload.model_path,
@@ -352,26 +187,18 @@ async def update_model_config(
     return config
 
 
-@llm_router.get("/api/v1/llm/hf-token")
+@router.get("/api/v1/llm/hf-token")
 async def get_hf_token(
-    request: Request,
-    auth: Auth = Depends(get_auth),
+    _admin: User = Depends(require_admin),
 ):
-    current_user = auth.get_current_user(request)
-    if "admin" not in current_user.scopes.split(","):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
     return {"hf_token": settings.hf_token}
 
 
-@llm_router.put("/api/v1/llm/hf-token")
+@router.put("/api/v1/llm/hf-token")
 async def update_hf_token(
     request: Request,
-    auth: Auth = Depends(get_auth),
+    _admin: User = Depends(require_admin),
 ):
-    current_user = auth.get_current_user(request)
-    if "admin" not in current_user.scopes.split(","):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-
     body = await request.json()
     new_token = body.get("hf_token", "")
 

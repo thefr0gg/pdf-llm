@@ -1,7 +1,7 @@
 # Routes
 from .auth_route import auth_router
 from .home_route import home_router
-from .llm_route import llm_router
+from .llm import llm_router
 from .pdf import pdf_router
 from .rag_route import rag_router
 from .user_route import user_router
