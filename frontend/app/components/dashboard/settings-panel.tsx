@@ -35,7 +35,7 @@ export function SettingsPanel({
 }: SettingsPanelProps) {
   return (
     <div className="grid items-start gap-4">
-      <nav className="grid grid-cols-1 gap-1 rounded-lg border border-line bg-surface-raised p-1 sm:grid-cols-3" aria-label="Settings sections">
+      <nav className="grid grid-cols-1 border-b border-line sm:grid-cols-3" aria-label="Settings sections">
         {([
           ["appearance", <Bilingual fr="Apparence" en="Appearance" />],
           ["password", <Bilingual fr="Mot de passe" en="Password" />],
@@ -45,7 +45,7 @@ export function SettingsPanel({
             key={id}
             type="button"
             onClick={() => onTabChange(id)}
-            className={`min-w-0 cursor-pointer rounded-md px-3 py-2.5 text-center text-sm font-medium transition-colors duration-150 hover:shadow-sm ${activeTab === id ? "bg-brand text-on-brand" : "text-ink-muted hover:bg-surface-hover hover:text-ink-secondary"}`}
+            className={`min-w-0 cursor-pointer border-b-[3px] px-3 py-2.5 text-center text-sm font-medium ${activeTab === id ? "border-brand text-ink" : "border-transparent text-ink-muted hover:text-ink"}`}
           >
             {label}
           </button>
@@ -55,9 +55,9 @@ export function SettingsPanel({
       {activeTab === "appearance" && (
         <Card className="w-full">
           <h2 className="text-base font-semibold"><Bilingual fr="Apparence" en="Appearance" /></h2>
-          <p className="mt-1 text-sm text-ink-muted"><Bilingual fr="Choisissez l'apparence de PDF Workspace sur cet appareil." en="Choose how PDF Workspace looks on this device." /></p>
-          <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Appearance">
-            {([["light", "Light", Sun], ["dark", "Dark", Moon], ["system", "System", Monitor]] as const).map(([value, label, Icon]) => {
+          <p className="mt-1 text-sm text-ink-muted"><Bilingual fr="Choisissez l'apparence de PDF LLM sur cet appareil." en="Choose how PDF Workspace looks on this device." /></p>
+          <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Apparence">
+            {([["light", "Clair", Sun], ["dark", "Sombre", Moon], ["system", "Système", Monitor]] as const).map(([value, label, Icon]) => {
               const selected = appearance === value;
               return (
                 <button
@@ -66,17 +66,17 @@ export function SettingsPanel({
                   role="radio"
                   aria-checked={selected}
                   onClick={() => onAppearanceChange(value)}
-                  className={`relative flex min-h-24 cursor-pointer items-center gap-3 rounded-lg border p-3 text-left transition-colors duration-150 hover:shadow-md ${selected ? "border-brand-strong bg-brand text-on-brand" : "border-line text-ink-muted hover:border-brand-strong hover:bg-surface-subtle"}`}
+                  className={`relative flex min-h-24 cursor-pointer items-center gap-3 rounded-[3px] border-2 p-3 text-left ${selected ? "border-brand bg-surface-subtle text-ink" : "border-line text-ink-muted hover:border-line-strong"}`}
                 >
                   <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md ${value === "dark" ? "bg-preview-dark text-preview-dark-ink ring-1 ring-line" : value === "light" ? "bg-preview-light text-preview-light-ink ring-1 ring-line" : "bg-brand text-on-brand"}`}>
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div>
                     <p className="text-sm font-semibold">{label}</p>
-                    <p className="mt-0.5 text-xs opacity-75">{value === "system" ? "Match device" : `${label} theme`}</p>
+                    <p className="mt-0.5 text-xs opacity-75">{value === "system" ? "Comme l’appareil" : `Thème ${label.toLowerCase()}`}</p>
                   </div>
                   {selected && (
-                    <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full border border-on-brand bg-on-brand text-inverse-ink">
+                    <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-on-brand">
                       <Check className="h-3 w-3" aria-hidden="true" />
                     </span>
                   )}
@@ -124,7 +124,7 @@ export function SettingsPanel({
                     ? "Firefox"
                     : /safari/.test(sessionText)
                       ? "Safari"
-                      : "Browser";
+                      : "Navigateur";
               const DeviceIcon = /mobile|android|iphone|ipad/.test(sessionText) ? Smartphone : /tablet/.test(sessionText) ? Laptop : Monitor;
               const parts = session.device_id.split(" |");
               const ipAddress = parts[0]?.trim();

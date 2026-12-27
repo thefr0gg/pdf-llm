@@ -43,9 +43,9 @@ export function UsersPanel({
 }: UsersPanelProps) {
   return (
     <>
-      <div className="mb-8 flex items-end justify-between">
+      <div className="title-rule mb-8 flex flex-wrap items-end justify-between gap-3 pb-3">
         <div>
-          <h1 className="text-2xl font-semibold text-ink"><Bilingual fr="Gestion des utilisateurs" en="User management" /></h1>
+          <h1 className="text-3xl font-bold text-ink"><Bilingual fr="Gestion des utilisateurs" en="User management" /></h1>
         </div>
         <Button type="button" onClick={() => onShowCreate(true)}>
           <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -59,7 +59,7 @@ export function UsersPanel({
           <div className="mt-5">
             <table className="w-full table-fixed text-left text-sm">
               <thead>
-                <tr className="border-b border-line-soft text-xs font-semibold uppercase tracking-[0.06em] text-ink-faint">
+                <tr className="border-b border-line-soft text-xs font-semibold text-ink-muted">
                   <th className="w-[18%] pb-3">Matricule</th>
                   <th className="w-[24%] pb-3"><Bilingual fr="Nom" en="Name" /></th>
                   <th className="w-[14%] pb-3"><Bilingual fr="Rôle" en="Role" /></th>
@@ -74,7 +74,7 @@ export function UsersPanel({
                     <td className="truncate py-4 pr-3 text-ink-muted">{[item.first_name, item.family_name].filter(Boolean).join(" ") || "-"}</td>
                     <td className="py-4 text-ink-muted">{item.scopes.split(",").includes("admin") ? "Admin" : item.scopes.split(",").includes("reviewer") ? <Bilingual fr="Réviseur" en="Reviewer" /> : <Bilingual fr="Utilisateur" en="User" />}</td>
                     <td className="py-4">
-                      <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ${item.is_active ? "border-success-line bg-success-badge text-success" : "border-danger-line bg-danger-bg text-danger"}`}>
+                      <span className={`inline-flex rounded-[2px] border px-2 py-0.5 text-xs font-medium ${item.is_active ? "border-success-line bg-success-badge text-success" : "border-danger-line bg-danger-bg text-danger"}`}>
                         <Bilingual fr={item.is_active ? "Actif" : "Inactif"} en={item.is_active ? "Active" : "Inactive"} enClassName="ml-1 inline text-[10px]" />
                       </span>
                     </td>
@@ -86,8 +86,8 @@ export function UsersPanel({
                           role="switch"
                           aria-checked={item.is_active}
                           aria-disabled={item.scopes.split(",").includes("admin")}
-                          aria-label={item.scopes.split(",").includes("admin") ? `${item.matricule} is an administrator` : item.is_active ? `Disable ${item.matricule}` : `Enable ${item.matricule}`}
-                          title={item.scopes.split(",").includes("admin") ? "Administrator accounts cannot be disabled" : item.is_active ? "Disable account" : "Enable account"}
+                          aria-label={item.scopes.split(",").includes("admin") ? `${item.matricule} est administrateur` : item.is_active ? `Désactiver ${item.matricule}` : `Activer ${item.matricule}`}
+                          title={item.scopes.split(",").includes("admin") ? "Un compte administrateur ne peut pas être désactivé" : item.is_active ? "Désactiver le compte" : "Activer le compte"}
                           disabled={item.scopes.split(",").includes("admin")}
                           onClick={() => onToggleAccountStatus(item.matricule, item.is_active)}
                           className={`relative h-6 w-11 shrink-0 cursor-pointer rounded-full border border-brand-strong transition-all duration-200 hover:shadow-md active:scale-95 focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 focus:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60 ${item.is_active ? "bg-brand-strong" : "bg-surface"}`}
@@ -113,7 +113,7 @@ export function UsersPanel({
             if (event.target === event.currentTarget) onEditingAccountChange(null);
           }}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="edit-account-title" className="w-full max-w-md rounded-lg border border-line bg-surface p-6 shadow-xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="edit-account-title" className="w-full max-w-md sheet animate-rise p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 id="edit-account-title" className="text-base font-semibold text-ink"><Bilingual fr="Modifier le compte" en="Edit account" /></h2>
@@ -151,7 +151,7 @@ export function UsersPanel({
 
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onShowCreate(false); }}>
-          <div role="dialog" aria-modal="true" aria-labelledby="create-account-title" className="w-full max-w-md rounded-lg border border-line bg-surface p-6 shadow-xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="create-account-title" className="w-full max-w-md sheet animate-rise p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 id="create-account-title" className="text-base font-semibold text-ink"><Bilingual fr="Créer un compte" en="Create account" /></h2>

@@ -67,7 +67,7 @@ function formatCount(value: number | null): string {
 
 function AdminBadge() {
   return (
-    <span className="inline-flex items-center rounded-full border border-brand-strong bg-surface-raised px-2 py-0.5 text-xs font-medium text-ink">
+    <span className="inline-flex items-center rounded-[2px] border border-brand px-1.5 py-0.5 text-xs font-medium text-brand">
       Admin
     </span>
   );
@@ -1558,7 +1558,7 @@ export default function DashboardPage() {
                         <History className="mr-2 h-4 w-4" aria-hidden="true" />
                         <Bilingual fr="Historique" en="History" />
                       </Button>
-                      <label className={`inline-flex h-10 cursor-pointer items-center rounded-md bg-brand px-4 text-sm font-medium text-on-brand shadow-sm transition-colors duration-150 hover:bg-brand-strong hover:shadow-md ${isUploading || isBatchExtracting || !!isExtracting || !isUploadLimitLoaded ? "pointer-events-none opacity-60" : ""}`}>
+                      <label className={`inline-flex h-10 cursor-pointer items-center rounded-md bg-brand px-4 text-sm font-medium text-on-brand transition-colors duration-150 hover:bg-brand-hover ${isUploading || isBatchExtracting || !!isExtracting || !isUploadLimitLoaded ? "pointer-events-none opacity-60" : ""}`}>
                         {isUploading ? <Bilingual fr="Téléversement..." en="Uploading PDFs..." /> : <Bilingual fr="Téléverser des PDF" en="Upload PDFs" />}
                         <input type="file" accept="application/pdf,.pdf" className="hidden" multiple onChange={uploadPdfs} disabled={isUploading || isBatchExtracting || !!isExtracting || !isUploadLimitLoaded} />
                       </label>
@@ -1961,7 +1961,7 @@ export default function DashboardPage() {
               accept=".gguf"
               multiple
               onChange={(event) => setSelectedModelFiles(Array.from(event.target.files ?? []))}
-              className="mt-1 block w-full text-sm text-ink-secondary file:mr-3 file:rounded-md file:border-0 file:bg-brand file:px-3 file:py-2 file:text-sm file:font-medium file:text-on-brand hover:file:bg-brand-strong"
+              className="mt-1 block w-full text-sm text-ink-secondary file:mr-3 file:rounded-md file:border-0 file:bg-brand file:px-3 file:py-2 file:text-sm file:font-medium file:text-on-brand hover:file:bg-brand-hover"
             />
             {selectedModelFiles.length > 0 && (
               <ul className="mt-2 space-y-1 text-xs text-ink-muted">

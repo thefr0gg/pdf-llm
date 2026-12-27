@@ -124,7 +124,7 @@ function Page({
               height: `${((bottom - top + PADDING * 2) / size.height) * 100}%`,
             }}
           >
-            <span className="pointer-events-none absolute -left-0.5 bottom-full rounded-t-sm bg-highlight-line px-1 text-[10px] font-semibold leading-4 text-white">
+            <span className="pointer-events-none absolute -left-0.5 bottom-full rounded-t-sm border border-b-0 border-highlight-line bg-highlight px-1 text-[10px] font-semibold leading-4 text-on-highlight">
               {item.id + 1}
             </span>
           </button>

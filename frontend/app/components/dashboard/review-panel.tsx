@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { Button, Card, Input, Loader } from "~/components/common";
+import { Stamp } from "~/components/stamp";
 import { PageViewer } from "~/components/dashboard/page-viewer";
 import { Bilingual } from "~/lib/i18n";
 import { viewOcrPages, type OcrPageView, type UncertainText } from "~/lib/ocr";
@@ -61,6 +62,7 @@ export function ReviewPanel({
   const [queue, setQueue] = useState<PdfReviewQueueItem[] | null>(null);
   const [selected, setSelected] = useState<Selected | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isStamped, setIsStamped] = useState(false);
   const [preview, setPreview] = useState<"pdf" | "ocr">("pdf");
   const [focused, setFocused] = useState<number | null>(null);
 
@@ -113,7 +115,11 @@ export function ReviewPanel({
     setIsSaving(true);
     try {
       await PdfService.review(selected.item.pdf_id, selected.item.extraction_id, selected.data);
+      // Leave the stamp on the page long enough to be seen.
+      setIsStamped(true);
+      await new Promise((resolve) => window.setTimeout(resolve, 900));
       setSelected(null);
+      setIsStamped(false);
       onMessage("Extraction vérifiée.");
       loadQueue();
     } catch (cause) {
@@ -146,14 +152,15 @@ export function ReviewPanel({
           <ul className="mt-4 divide-y divide-line-soft border-t border-line-soft">
             {queue.map((item) => (
               <li key={item.extraction_id} className="flex items-center justify-between gap-3 py-3">
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-ink-secondary">{item.original_name}</p>
                   <p className="text-xs text-ink-faint">
                     {item.uploader_name} · {new Intl.DateTimeFormat("fr", { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.extracted_at))}
                     {item.reviewed_by && ` · vérifié par ${item.reviewed_by}`}
                   </p>
                 </div>
-                <Button type="button" size="sm" onClick={() => void open(item)}>
+                {item.reviewed_at && <Stamp tone="success" className="hidden sm:inline-block">Vérifiée</Stamp>}
+                <Button type="button" size="sm" variant={item.reviewed_at ? "secondary" : "primary"} onClick={() => void open(item)}>
                   {item.reviewed_at
                     ? <Bilingual fr="Modifier" en="Edit" />
                     : <Bilingual fr="Vérifier" en="Review" />}
@@ -180,7 +187,7 @@ export function ReviewPanel({
   };
   const fieldHint = (value: string | null) =>
     fromUncertain(value)
-      ? "border-highlight-line bg-highlight"
+      ? "border-highlight-line bg-highlight text-on-highlight"
       : notInOcr(value)
         ? "border-danger"
         : undefined;
@@ -202,13 +209,14 @@ export function ReviewPanel({
           <Bilingual fr="Retour à la liste" en="Back to list" />
         </button>
         <h2 className="min-w-0 flex-1 truncate text-base font-semibold" title={selected.item.original_name}>{selected.item.original_name}</h2>
-        <Button type="submit" form="review-form" size="sm" isLoading={isSaving}>
+        {isStamped && <Stamp tone="success" land className="text-base">Vérifiée</Stamp>}
+        <Button type="submit" form="review-form" size="sm" isLoading={isSaving && !isStamped} disabled={isStamped}>
           <Bilingual fr="Marquer comme vérifiée" en="Mark as verified" />
         </Button>
       </div>
 
       <div className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:grid-rows-1">
-        <section className="flex h-[60vh] min-h-0 flex-col overflow-hidden rounded-lg border border-line bg-surface lg:h-auto">
+        <section className="sheet flex h-[60vh] min-h-0 flex-col overflow-hidden lg:h-auto">
           <div role="tablist" className="flex gap-1 border-b border-line-soft p-1">
             {([["pdf", "PDF"], ["ocr", "Texte OCR"]] as const).map(([id, label]) => (
               <button
@@ -217,7 +225,7 @@ export function ReviewPanel({
                 role="tab"
                 aria-selected={preview === id}
                 onClick={() => setPreview(id)}
-                className={`cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium ${preview === id ? "bg-brand text-on-brand" : "text-ink-muted hover:bg-surface-hover"}`}
+                className={`cursor-pointer border-b-2 px-3 py-1.5 text-sm font-medium ${preview === id ? "border-brand text-ink" : "border-transparent text-ink-muted hover:text-ink"}`}
               >
                 {label}
                 {id === "ocr" && uncertain.length > 0 && ` (${uncertain.length})`}
@@ -249,7 +257,7 @@ export function ReviewPanel({
                           <mark
                             key={index}
                             id={`uncertain-${segment.uncertain.id}`}
-                            className={`rounded-sm border-b-2 border-highlight-line bg-highlight text-ink ${focused === segment.uncertain.id ? "outline-2 outline-highlight-line" : ""}`}
+                            className={`rounded-sm border-b-2 border-highlight-line bg-highlight text-on-highlight ${focused === segment.uncertain.id ? "outline-2 outline-highlight-line" : ""}`}
                           >
                             {segment.text}
                           </mark>
@@ -283,7 +291,7 @@ export function ReviewPanel({
                       <button type="button" onClick={() => locateItem(item.id)} className="flex w-full cursor-pointer items-center justify-between gap-3 rounded px-2 py-2 text-left hover:bg-surface-subtle">
                         <span className="min-w-0 flex-1 break-all font-mono text-sm text-ink">
                           <span className="mr-2 font-sans text-xs font-semibold text-ink-muted">{item.id + 1}.</span>
-                          {item.text}
+                          <span className="marker-swipe px-1" style={{ "--delay": `${Math.min(item.id, 8) * 90 + 200}ms` } as React.CSSProperties}>{item.text}</span>
                         </span>
                         <span className="shrink-0 text-xs text-ink-muted">
                           {ocrPages.length > 1 && `p. ${item.page} · `}
