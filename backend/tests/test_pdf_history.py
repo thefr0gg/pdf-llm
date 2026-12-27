@@ -503,6 +503,7 @@ class PdfHistoryTests(unittest.TestCase):
                 "get_llm_config",
                 return_value={
                     "ocr_language": "en",
+                    "max_pdf_files_per_upload": 10,
                     "extraction_prompt": "{text}",
                     "model_name": "/models/qwen3.5-4b-q4_k_m.gguf",
                 },
@@ -638,6 +639,7 @@ class PdfHistoryTests(unittest.TestCase):
                 "get_llm_config",
                 return_value={
                     "ocr_language": "en",
+                    "max_pdf_files_per_upload": 10,
                     "extraction_prompt": "{text}",
                     "model_name": "/models/qwen3.5-4b-q4_k_m.gguf",
                 },
@@ -684,6 +686,7 @@ class PdfHistoryTests(unittest.TestCase):
                     "get_llm_config",
                     return_value={
                         "ocr_language": "en",
+                        "max_pdf_files_per_upload": 10,
                         "extraction_prompt": "{text}",
                         "model_name": "test-model",
                     },

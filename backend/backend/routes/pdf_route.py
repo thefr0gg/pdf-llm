@@ -4,6 +4,7 @@ import hashlib
 import io
 import math
 import time
+from collections import Counter
 from datetime import datetime, timezone
 from functools import wraps
 from pathlib import Path
@@ -585,7 +586,34 @@ async def review_extraction(
     return extraction
 
 
-@pdf_router.post("/{pdf_id}/extract", response_model=PdfExtractionResponse)
+# Extractions in progress per matricule; like the progress broker, this assumes
+# a single worker process.
+_active_extractions: Counter[str] = Counter()
+
+
+async def _extraction_slot(request: Request, auth: Auth = Depends(get_auth)):
+    """Hold one of the user's extraction slots for the length of the request."""
+    user_id = auth.get_current_user(request).matricule
+    limit = get_llm_config()["max_pdf_files_per_upload"]
+    if _active_extractions[user_id] >= limit:
+        raise HTTPException(
+            status_code=429,
+            detail=f"You already have {limit} extractions in progress. Wait for one to finish.",
+        )
+    _active_extractions[user_id] += 1
+    try:
+        yield
+    finally:
+        _active_extractions[user_id] -= 1
+        if not _active_extractions[user_id]:
+            del _active_extractions[user_id]
+
+
+@pdf_router.post(
+    "/{pdf_id}/extract",
+    response_model=PdfExtractionResponse,
+    dependencies=[Depends(_extraction_slot)],
+)
 @_ensure_progress_terminal
 async def extract_pdf_data(
     pdf_id: str,

@@ -1842,7 +1842,7 @@ export default function DashboardPage() {
                   required
                 />
                 <Input
-                  label={<Bilingual fr="Nombre maximal de PDF par téléversement" en="Maximum PDFs per upload" />}
+                  label={<Bilingual fr="Nombre maximal de PDF par utilisateur (par envoi et en cours d'extraction)" en="Maximum PDFs per user (per upload and in extraction)" />}
                   type="number"
                   min={1}
                   max={100}
