@@ -3,12 +3,52 @@
 
 import argparse
 import secrets
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+# Template values that must never be kept as a signing key.
+PLACEHOLDER_SECRETS = {"", "change-me-in-prod"}
+
+
+def env_value(line: str) -> tuple[str, str] | None:
+    """Return the key and value of an assignment line, without inline comments."""
+    if line.lstrip().startswith("#") or "=" not in line:
+        return None
+    key, value = line.split("=", 1)
+    value = value.strip()
+    if value[:1] in {'"', "'"} and value[1:].find(value[0]) >= 0:
+        value = value[1 : value.index(value[0], 1)]
+    else:
+        value = value.split(" #", 1)[0].rstrip()
+    return key.strip(), value
+
+
+def read_env(path: Path) -> dict[str, str]:
+    if not path.is_file():
+        return {}
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    return dict(pair for line in lines if (pair := env_value(line)))
+
+
+def merge_env(text: str, updates: dict[str, str], defaults: dict[str, str]) -> str:
+    """Apply updates, add missing defaults, and leave every other line alone."""
+    lines = []
+    present = set()
+    for line in text.splitlines():
+        pair = env_value(line)
+        if pair:
+            key, value = pair
+            present.add(key)
+            if key in updates and updates[key] != value:
+                line = f"{key}={updates[key]}"
+        lines.append(line)
+    missing = {**defaults, **updates}
+    lines += [f"{key}={value}" for key, value in missing.items() if key not in present]
+    return "\n".join(lines) + "\n"
 
 
 def prompt(label: str, default: str = "") -> str:
@@ -27,123 +67,102 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--no-prompt",
         action="store_true",
-        help="Use safe development defaults",
+        help="Keep the current settings, or use development defaults",
     )
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
+    env_path = ROOT / ".env"
+    current = read_env(env_path)
 
-    if args.no_prompt:
-        db_name = "webapp"
-        db_user = "webapp"
-        db_password = "webapp"
-        db_external_port = "5432"
-        backend_external_port = "8000"
-        frontend_external_port = "3000"
-        llama_external_port = "8080"
-        llama_model = "/models/qwen3.5-4b-q4_k_m.gguf"
-        llama_image = "ghcr.io/ggml-org/llama.cpp:server"
-        llama_ctx = "16384"
-        llama_gpu_layers = "0"
-        public_backend_url = "http://localhost:8000"
-        cors_origins = "http://localhost:3000,http://localhost:5173"
-        cookie_secure = "false"
-        secret_key = secrets.token_hex(32)
-        bootstrap_user = "admin"
-        bootstrap_password = "change-me-admin"
-        backend_image = "pdf-llm-backend:latest"
-        frontend_image = "pdf-llm-frontend:latest"
+    def setting(key: str, label: str, default: str, secret: bool = False) -> str:
+        value = current.get(key, default)
+        if args.no_prompt:
+            return value
+        if secret and key in current:
+            # Do not echo a configured secret to the terminal.
+            return input(f"{label} [keep current]: ").strip() or value
+        return prompt(label, value)
+
+    updates = {
+        key: setting(key, label, default, secret)
+        for key, label, default, secret in (
+            ("DB_NAME", "PostgreSQL database name", "webapp", False),
+            ("DB_USER", "PostgreSQL user", "webapp", False),
+            ("DB_PASSWORD", "PostgreSQL password", "webapp", True),
+            ("DB_EXTERNAL_PORT", "Host port for PostgreSQL", "5432", False),
+            ("BACKEND_EXTERNAL_PORT", "Host port for backend", "8000", False),
+            ("FRONTEND_EXTERNAL_PORT", "Host port for frontend", "3000", False),
+            ("LLAMA_EXTERNAL_PORT", "Host port for llama.cpp", "8080", False),
+            ("LLAMA_MODEL_PATH_IN_CONTAINER", "llama.cpp model path in container",
+             "/models/qwen3.5-4b-q4_k_m.gguf", False),
+            ("LLAMA_IMAGE", "llama.cpp Docker image", "ghcr.io/ggml-org/llama.cpp:server", False),
+            ("LLAMA_CTX_SIZE", "llama.cpp context size", "16384", False),
+            ("LLAMA_N_GPU_LAYERS", "llama.cpp GPU layers (0 for CPU)", "0", False),
+            ("VITE_API_URL", "Public backend URL", "http://localhost:8000", False),
+            ("CORS_ORIGINS", "Allowed CORS origins (comma-separated)",
+             "http://localhost:3000,http://localhost:5173", False),
+            ("COOKIE_SECURE", "Use secure cookies (true/false)", "false", False),
+            ("BOOTSTRAP_ADMIN_MATRICULE", "Initial administrator matricule", "admin", False),
+            ("BOOTSTRAP_ADMIN_PASSWORD", "Initial administrator password",
+             "change-me-admin", True),
+            ("BACKEND_IMAGE", "Backend Docker image", "pdf-llm-backend:latest", False),
+            ("FRONTEND_IMAGE", "Frontend Docker image", "pdf-llm-frontend:latest", False),
+        )
+    }
+    secret_key = current.get("SECRET_KEY", "")
+    if secret_key in PLACEHOLDER_SECRETS:
+        secret_key = ""
+    if not args.no_prompt:
+        label = "keep current" if secret_key else "blank generates a random key"
+        secret_key = input(f"JWT secret key ({label}): ").strip() or secret_key
+    updates["SECRET_KEY"] = secret_key or secrets.token_hex(32)
+
+    # Only written when the setting is not there yet.
+    defaults = {
+        "DB_HOST": "db",
+        "DB_PORT": "5432",
+        "DB_CONNECT_TIMEOUT": "5",
+        "ALGORITHM": "HS256",
+        "ACCESS_TOKEN_EXPIRE_MINUTES": "15",
+        "REFRESH_TOKEN_EXPIRE_DAYS": "30",
+        "ENABLE_FILE_LOGGING": "false",
+        "PDF_STORAGE_DIR": "data/pdfs",
+        "PDF_MAX_BYTES": "26214400",
+        "PDF_OCR_LANGUAGE": "en",
+        "LLM_MODEL_PATH": "models/Qwen3.5-4B",
+        "LLM_MODEL_NAME": "qwen3.5-4b",
+        "LLM_MAX_MEMORY_MB": "8192",
+        "LLM_CONFIG_PATH": "data/llm-config.json",
+        "LLM_BASE_URL": "http://llama:8080/v1",
+        "LLM_TIMEOUT_SECONDS": "300",
+        "VITE_APP_NAME": "pdf-llm",
+        "VITE_APP_VERSION": "1.0.0",
+    }
+
+    if current:
+        shutil.copyfile(env_path, ROOT / ".env.bak")
+        print(f"Previous settings saved to {ROOT / '.env.bak'}")
+        base = env_path.read_text(encoding="utf-8-sig")
     else:
-        db_name = prompt("PostgreSQL database name", "webapp")
-        db_user = prompt("PostgreSQL user", "webapp")
-        db_password = prompt("PostgreSQL password", "webapp")
-        db_external_port = prompt("Host port for PostgreSQL", "5432")
-        backend_external_port = prompt("Host port for backend", "8000")
-        frontend_external_port = prompt("Host port for frontend", "3000")
-        llama_external_port = prompt("Host port for llama.cpp", "8080")
-        llama_model = prompt(
-            "llama.cpp model path in container",
-            "/models/qwen3.5-4b-q4_k_m.gguf",
-        )
-        llama_image = prompt(
-            "llama.cpp Docker image",
-            "ghcr.io/ggml-org/llama.cpp:server",
-        )
-        llama_ctx = prompt("llama.cpp context size", "16384")
-        llama_gpu_layers = prompt("llama.cpp GPU layers (0 for CPU)", "0")
-        public_backend_url = prompt("Public backend URL", "http://localhost:8000")
-        cors_origins = prompt(
-            "Allowed CORS origins (comma-separated)",
-            "http://localhost:3000,http://localhost:5173",
-        )
-        cookie_secure = prompt("Use secure cookies (true/false)", "false")
-        secret_key = prompt("JWT secret key (blank generates a random key)")
-        if not secret_key:
-            secret_key = secrets.token_hex(32)
-        bootstrap_user = prompt("Initial administrator matricule", "admin")
-        bootstrap_password = prompt(
-            "Initial administrator password",
-            "change-me-admin",
-        )
-        backend_image = prompt("Backend Docker image", "pdf-llm-backend:latest")
-        frontend_image = prompt("Frontend Docker image", "pdf-llm-frontend:latest")
+        # A new file starts from the documented template, with these defaults.
+        base = (ROOT / ".env.example").read_text(encoding="utf-8-sig")
+        updates = {**defaults, **updates}
+    env_path.write_text(merge_env(base, updates, defaults), encoding="utf-8")
 
-    env_lines = [
-        "# Generated by scripts/deploy.py",
-        "DB_HOST=db",
-        "DB_PORT=5432",
-        f"DB_EXTERNAL_PORT={db_external_port}",
-        f"DB_NAME={db_name}",
-        f"DB_USER={db_user}",
-        f"DB_PASSWORD={db_password}",
-        "DB_CONNECT_TIMEOUT=5",
-        "",
-        f"SECRET_KEY={secret_key}",
-        "ALGORITHM=HS256",
-        "ACCESS_TOKEN_EXPIRE_MINUTES=15",
-        "REFRESH_TOKEN_EXPIRE_DAYS=30",
-        f"BOOTSTRAP_ADMIN_MATRICULE={bootstrap_user}",
-        f"BOOTSTRAP_ADMIN_PASSWORD={bootstrap_password}",
-        "",
-        f"CORS_ORIGINS={cors_origins}",
-        f"COOKIE_SECURE={cookie_secure}",
-        "ENABLE_FILE_LOGGING=false",
-        "",
-        "PDF_STORAGE_DIR=data/pdfs",
-        "PDF_MAX_BYTES=26214400",
-        "PDF_OCR_LANGUAGE=en",
-        "",
-        "LLM_MODEL_PATH=models/Qwen3.5-4B",
-        "LLM_MODEL_NAME=qwen3.5-4b",
-        "LLM_MAX_MEMORY_MB=8192",
-        "LLM_CONFIG_PATH=data/llm-config.json",
-        "LLM_BASE_URL=http://llama:8080/v1",
-        "LLM_TIMEOUT_SECONDS=300",
-        f"LLAMA_EXTERNAL_PORT={llama_external_port}",
-        f"LLAMA_IMAGE={llama_image}",
-        f"LLAMA_MODEL_PATH_IN_CONTAINER={llama_model}",
-        f"LLAMA_CTX_SIZE={llama_ctx}",
-        f"LLAMA_N_GPU_LAYERS={llama_gpu_layers}",
-        "",
-        f"BACKEND_EXTERNAL_PORT={backend_external_port}",
-        f"FRONTEND_EXTERNAL_PORT={frontend_external_port}",
-        f"BACKEND_IMAGE={backend_image}",
-        f"FRONTEND_IMAGE={frontend_image}",
-        "",
-        f"VITE_API_URL={public_backend_url}",
-        "VITE_APP_NAME=pdf-llm",
-        "VITE_APP_VERSION=1.0.0",
-    ]
-    (ROOT / ".env").write_text("\n".join(env_lines) + "\n", encoding="ascii")
-
-    frontend_env = (
-        f"VITE_API_URL={public_backend_url}\n"
-        "VITE_APP_NAME=pdf-llm\n"
-        "VITE_APP_VERSION=1.0.0\n"
+    env = read_env(env_path)
+    frontend_path = ROOT / "frontend" / ".env.local"
+    frontend_base = frontend_path.read_text(encoding="utf-8-sig") if frontend_path.is_file() else ""
+    frontend_path.write_text(
+        merge_env(
+            frontend_base,
+            {key: env[key] for key in ("VITE_API_URL", "VITE_APP_NAME", "VITE_APP_VERSION")},
+            {},
+        ),
+        encoding="utf-8",
     )
-    (ROOT / "frontend" / ".env.local").write_text(frontend_env, encoding="ascii")
 
     command = ["docker", "compose", "up", "-d"]
     if not args.no_build:
@@ -155,10 +174,10 @@ def main() -> None:
         raise SystemExit(result.returncode)
 
     print("\nDeployment started:")
-    print(f"  Frontend: http://localhost:{frontend_external_port}")
-    print(f"  Backend:  {public_backend_url}")
-    print(f"  llama.cpp: http://localhost:{llama_external_port}")
-    print(f"  PostgreSQL: localhost:{db_external_port}")
+    print(f"  Frontend: http://localhost:{env['FRONTEND_EXTERNAL_PORT']}")
+    print(f"  Backend:  {env['VITE_API_URL']}")
+    print(f"  llama.cpp: http://localhost:{env['LLAMA_EXTERNAL_PORT']}")
+    print(f"  PostgreSQL: localhost:{env['DB_EXTERNAL_PORT']}")
 
 
 if __name__ == "__main__":

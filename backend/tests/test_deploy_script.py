@@ -1,0 +1,57 @@
+import importlib.util
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "deploy.py"
+spec = importlib.util.spec_from_file_location("deploy_script", SCRIPT)
+deploy = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(deploy)
+
+
+class DeployScriptTests(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        (self.root / "frontend").mkdir()
+        (self.root / ".env.example").write_text(
+            "# template\nSECRET_KEY=change-me-in-prod\nRAG_ENABLED=true\n", encoding="utf-8"
+        )
+
+    def run_script(self):
+        with (
+            patch.object(deploy, "ROOT", self.root),
+            patch("sys.argv", ["deploy.py", "--no-prompt"]),
+            patch.object(deploy.subprocess, "run") as run,
+            patch("builtins.print"),
+        ):
+            run.return_value.returncode = 0
+            deploy.main()
+        return (self.root / ".env").read_text(encoding="utf-8")
+
+    def test_redeploying_keeps_the_existing_settings(self):
+        original = (
+            "# mine\nSECRET_KEY=keep-this\nHF_TOKEN=abc\n"
+            "LLAMA_IMAGE=custom:cuda # GPU host\nLLAMA_N_GPU_LAYERS=-1\n"
+            "COMPOSE_FILE=docker-compose.yml;docker-compose.gpu.yml\n"
+        )
+        (self.root / ".env").write_text(original, encoding="utf-8")
+
+        written = self.run_script()
+
+        self.assertTrue(written.startswith(original), written)
+        self.assertEqual((self.root / ".env.bak").read_text(encoding="utf-8"), original)
+
+    def test_a_first_deployment_replaces_the_placeholder_secret(self):
+        written = self.run_script()
+
+        values = deploy.read_env(self.root / ".env")
+        self.assertEqual(len(values["SECRET_KEY"]), 64)
+        self.assertEqual(values["RAG_ENABLED"], "true")
+        self.assertIn("# template", written)
+
+
+if __name__ == "__main__":
+    unittest.main()
