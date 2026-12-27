@@ -55,6 +55,14 @@ ordered left to right. Each box is compared with its nearest neighbour so that
 slightly tilted photographs still group correctly. This keeps a label with its
 amount.
 
+Noise removal
+~~~~~~~~~~~~~
+
+Lines that are only symbols, such as a printed rule of asterisks, are left out of
+the text. On pages that are not mostly Chinese, Japanese, or Korean, so are
+rules and masked digits that OCR misread as those characters. A line never loses
+a digit, and the stored predictions keep everything that was read.
+
 Confidence marking
 ~~~~~~~~~~~~~~~~~~
 
@@ -115,6 +123,8 @@ Model call
 * Output is limited to 4,096 tokens and constrained to the JSON schema.
 * Temperature is 0.1. A cut-off answer, usually a repetition loop, is retried
   once at 0.5. Continuations are not used because they would restart the schema.
+* If the answer is still cut off and references were used, both temperatures are
+  tried again without them: an example can draw out a far longer answer.
 * Models whose name starts with ``qwen3`` are asked not to "think".
 
 Merging parts
@@ -123,6 +133,14 @@ Merging parts
 The first non-null value wins for document type, title, and summary. Lists are
 combined and exact duplicates removed. Near-duplicates remain, and the summary
 describes only the part that supplied it.
+
+Cleaning the result
+~~~~~~~~~~~~~~~~~~~
+
+* An amount is given back the way the page prints it: a currency the model added
+  is removed.
+* When references were used, a value that is not on the page but is in one of
+  them is removed as copied. Small OCR misreadings still count as on the page.
 
 Validation
 ----------

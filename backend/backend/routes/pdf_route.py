@@ -71,6 +71,7 @@ from backend.extraction import (
 from backend.logger import logger
 from backend.pdf_ocr import PageTooLargeError, recognize_pdf_pages, render_page
 from backend.rag import (
+    ReferencePassage,
     drop_copied_values,
     index_record,
     prepare_rag_context,
@@ -80,6 +81,50 @@ from backend.resource_monitor import ProcessResourceMonitor
 from pypdf import PdfReader
 
 pdf_router = APIRouter(prefix="/api/v1/pdfs", tags=["pdfs"])
+
+
+async def _ask_model(
+    document_part: str,
+    *,
+    config: dict[str, Any],
+    custom_prompt: str,
+    references: list[ReferencePassage],
+    part_number: int,
+    part_count: int,
+):
+    """The model's answer for one part of a document.
+
+    A cut-off answer is retried at the next temperature, then once without the
+    reference examples: they can draw out a far longer answer, and retrieval
+    must never be what fails an extraction.
+    """
+    for examples in [references, []] if references else [[]]:
+        for temperature in TEMPERATURES:
+            completion = await chat_completion(
+                base_url=settings.llm_base_url,
+                model=config["model_name"],
+                messages=build_messages(
+                    document_part,
+                    extraction_prompt=config["extraction_prompt"],
+                    custom_prompt=custom_prompt,
+                    references=examples,
+                    part_number=part_number,
+                    part_count=part_count,
+                ),
+                temperature=temperature,
+                max_tokens=MAX_OUTPUT_TOKENS,
+                timeout_seconds=settings.llm_timeout_seconds,
+                # A continuation would restart the constrained JSON grammar,
+                # so a cut-off answer cannot be stitched back together.
+                max_continuations=0,
+                response_format=LLM_EXTRACTION_RESPONSE_FORMAT,
+                chat_template_kwargs=chat_template_kwargs_for_model(config["model_name"]),
+            )
+            if completion.finish_reason != "length":
+                return completion
+        if examples:
+            logger.warning("LLM answer cut off; retrying without references: part=%d", part_number)
+    return completion
 
 
 def _set_extraction_progress(
@@ -935,31 +980,14 @@ async def extract_pdf_data(
     completion_tokens: int | None = None
     for part_number, document_part in enumerate(document_parts, start=1):
         try:
-            for temperature in TEMPERATURES:
-                completion = await chat_completion(
-                    base_url=settings.llm_base_url,
-                    model=config["model_name"],
-                    messages=build_messages(
-                        document_part,
-                        extraction_prompt=config["extraction_prompt"],
-                        custom_prompt=custom_prompt,
-                        references=references,
-                        part_number=part_number,
-                        part_count=len(document_parts),
-                    ),
-                    temperature=temperature,
-                    max_tokens=MAX_OUTPUT_TOKENS,
-                    timeout_seconds=settings.llm_timeout_seconds,
-                    # A continuation would restart the constrained JSON grammar,
-                    # so a cut-off answer cannot be stitched back together.
-                    max_continuations=0,
-                    response_format=LLM_EXTRACTION_RESPONSE_FORMAT,
-                    chat_template_kwargs=chat_template_kwargs_for_model(
-                        config["model_name"]
-                    ),
-                )
-                if completion.finish_reason != "length":
-                    break
+            completion = await _ask_model(
+                document_part,
+                config=config,
+                custom_prompt=custom_prompt,
+                references=references,
+                part_number=part_number,
+                part_count=len(document_parts),
+            )
         except httpx.TimeoutException as exc:
             _set_extraction_progress(pdf_id, "failed", "llm")
             logger.error(
