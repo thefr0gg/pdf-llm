@@ -170,6 +170,28 @@ class AccountDeletionTests(unittest.TestCase):
                 [log.event_type for log in db.query(AuthLog)], ["admin_recovered"]
             )
 
+    def test_recovering_a_deleted_account_ends_its_old_access(self):
+        with self.sessions() as db:
+            auth = Auth(db=db)
+            ensure_administrator(db, "root", "first-password")
+            session = auth.create_refresh_token("root", "laptop")
+            access = auth.create_access_token("root", [])
+            root = db.get(User, "root")
+            root.password_hash = auth.hash_password("their-own-password")
+            root.is_active = False
+            root.deleted_at = root.created_at
+            db.commit()
+
+            time.sleep(1.1)  # token times have one-second precision
+            ensure_administrator(db, "root", "operator-password")
+
+            self.assertIsNone(auth.authenticate_user("root", "their-own-password"))
+            self.assertIsNotNone(auth.authenticate_user("root", "operator-password"))
+            with self.assertRaises(HTTPException):
+                auth.verify_refresh_token(session)
+            with self.assertRaises(HTTPException):
+                auth.get_current_user(SimpleNamespace(cookies={"access_token": access}))
+
     def test_accounts_cannot_be_created_without_signing_in(self):
         app = FastAPI()
         app.include_router(auth_route.auth_router)

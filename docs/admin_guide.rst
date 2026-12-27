@@ -11,8 +11,9 @@ the account's role or renaming it survives a restart.
 
 If every administrator has been lost (for example through a direct database
 edit), restart the backend: the configured account is re-activated and given the
-``admin`` scope, keeping its password. This is recorded as ``admin_recovered``
-in the sign-in history.
+``admin`` scope, and its earlier sessions end. A deleted or disabled account
+also gets the configured password; otherwise it keeps its own. This is recorded
+as ``admin_recovered`` in the sign-in history.
 
 Managing accounts
 -----------------

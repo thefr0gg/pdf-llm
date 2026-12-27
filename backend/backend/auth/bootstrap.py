@@ -5,6 +5,8 @@ Creation of the first administrator.
 file: backend/backend/auth/bootstrap.py
 """
 
+from datetime import datetime, timezone
+
 from sqlalchemy.orm import Session
 
 from backend.auth.auth import Auth
@@ -40,7 +42,15 @@ def ensure_administrator(session: Session, matricule: str, password: str) -> Non
         logger.info("Created bootstrap administrator: matricule=%s", matricule)
         return
 
-    # An existing account keeps its own password.
+    # Whoever held a deleted or disabled account must not get it back as an
+    # administrator: the operator's configured password replaces the old one.
+    # An account that was only demoted keeps its own.
+    if user.deleted_at or not user.is_active:
+        user.password_hash = auth.hash_password(password)
+    # Sessions from before the recovery must not inherit the role. ``restored_at``
+    # rejects the access tokens, revocation the refresh tokens.
+    user.restored_at = datetime.now(timezone.utc)
+    auth.revoke_all_user_tokens(matricule)
     user.scopes = ",".join(sorted(set(filter(None, user.scopes.split(","))) | {"admin"}))
     user.is_active = True
     user.deleted_at = None
