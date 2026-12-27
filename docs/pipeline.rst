@@ -10,24 +10,24 @@ Request flow
    still exists in ``PDF_STORAGE_DIR``.
 2. Reads the PDF page count with ``pypdf``.
 3. Renders each page to an image with ``pypdfium2`` and runs PaddleOCR.
-4. Stores each page's recognized text and raw PaddleOCR prediction JSON in the
-   result. Temporary image paths are removed from stored prediction JSON.
+4. Rebuilds printed rows from the recognized box positions, so a label and its
+   value stay on one line. Text scored below ``OCR_LOW_CONFIDENCE`` is followed
+   by a marker such as ``⟨?0.62⟩`` in the copy sent to the LLM. Raw
+   prediction JSON is stored; temporary image paths are removed from it.
 5. When RAG is enabled (``RAG_ENABLED=true``), chunks the per-page OCR text,
-   embeds every chunk with the configured sentence-transformers model, selects
-   the most representative chunks within ``RAG_DOCUMENT_CHAR_BUDGET``
-   characters, and retrieves similar passages from the pgvector corpus
-   (``pdf_text_chunks``) using cosine distance, excluding the PDF being
-   extracted. Reference passages from previously processed documents are
-   prepended to the prompt under ``REFERENCE PASSAGES`` and a system-prompt
-   addendum instructs the model to use them only to clarify unclear text,
-   never as a source of facts. When RAG is disabled or unavailable, the
-   plain OCR text truncated to 16,000 characters is used instead.
-6. Joins the OCR text in page order. The text passed to the LLM and the
-   ``extracted_text`` stored in history are limited to the first 16,000
-   characters (or the RAG-selected text plus references). ``extracted_text_chars``
-   records the full OCR character count before truncation.
+   embeds every chunk, and retrieves similar passages from the pgvector corpus
+   (``pdf_text_chunks``), querying first with the least certain chunks. Only
+   chunks written by the current embedding model are searched, and the PDF
+   being extracted is excluded. Retrieval is not restricted to the current
+   user's documents: this is intentional. References are used to clarify
+   unclear text, never as a source of facts.
+6. Sends the whole document to the LLM. Text longer than
+   ``RAG_DOCUMENT_CHAR_BUDGET`` is split between rows into parts, extracted
+   separately, and merged. The ``extracted_text`` stored in history is limited
+   to the first 16,000 characters; ``extracted_text_chars`` records the full
+   count.
 7. Sends a chat-completion request to ``LLM_BASE_URL`` with the configured
-   ``model_name``, extraction prompt, a 2,048-token output limit, and a
+   ``model_name``, extraction prompt, a 4,096-token output limit, and a
    constrained JSON response schema.
 8. Validates and normalizes the model response against the extraction schema.
    Invalid or empty responses fail the request and are not saved.

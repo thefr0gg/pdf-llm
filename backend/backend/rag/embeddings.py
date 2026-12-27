@@ -53,8 +53,11 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
     if not texts:
         return []
     model = get_embedding_model()
+    # E5 models expect a task prefix. Chunks are compared with chunks (a
+    # symmetric task), for which "query: " is used on both sides.
+    prefix = "query: " if "e5" in settings.rag_embedding_model.lower() else ""
     embeddings = model.encode(
-        list(texts),
+        [f"{prefix}{text}" for text in texts],
         batch_size=32,
         normalize_embeddings=True,
         show_progress_bar=False,

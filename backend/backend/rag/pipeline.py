@@ -2,9 +2,9 @@
 
 ``prepare_rag_context`` runs synchronously (call it through
 ``run_in_threadpool``): it chunks the document's OCR text, embeds every chunk
-once (the embeddings are reused for selection, retrieval queries, and later
-indexing), selects the most representative text within the prompt budget, and
-retrieves similar passages from the pgvector corpus.
+once (the embeddings are reused for retrieval queries and later indexing) and
+retrieves similar passages from the pgvector corpus, querying first with the
+chunks where OCR was least certain.
 """
 
 from __future__ import annotations
@@ -17,7 +17,6 @@ from sqlalchemy.orm import sessionmaker
 from backend.logger import logger
 from backend.rag.chunking import TextChunk, build_index_chunks
 from backend.rag.embeddings import embed_texts
-from backend.rag.selection import select_representative_chunks
 from backend.rag.store import ReferencePassage, retrieve_reference_passages
 from backend.settings import settings
 
@@ -26,11 +25,9 @@ from backend.settings import settings
 class RagExtractionContext:
     """Everything the extraction route needs from a RAG preparation run."""
 
-    selected_text: str
     references: list[ReferencePassage]
     chunks: list[TextChunk]
     embeddings: list[list[float]]
-    document_chars: int = 0
     timings: dict[str, float] = field(default_factory=dict)
 
 
@@ -57,20 +54,20 @@ def prepare_rag_context(
 
     embedding_started = perf_counter()
     embeddings = embed_texts([chunk.content for chunk in chunks])
-    selection_started = perf_counter()
 
-    selected = select_representative_chunks(
-        chunks,
-        embeddings,
-        settings.rag_document_char_budget,
+    uncertain = [
+        line for page in pages for line in page.get("low_confidence") or []
+    ]
+    # Stable sort: with no uncertain text the first chunks are used.
+    by_uncertainty = sorted(
+        range(len(chunks)),
+        key=lambda position: -sum(
+            line in chunks[position].content for line in uncertain
+        ),
     )
-    selected_text = "\n\n".join(chunk.content for chunk in selected)
-
-    index_by_chunk_index = {chunk.chunk_index: position for position, chunk in enumerate(chunks)}
     query_embeddings = [
-        embeddings[index_by_chunk_index[chunk.chunk_index]]
-        for chunk in selected[: settings.rag_reference_queries]
-        if chunk.chunk_index in index_by_chunk_index
+        embeddings[position]
+        for position in by_uncertainty[: settings.rag_reference_queries]
     ]
 
     retrieval_started = perf_counter()
@@ -80,25 +77,20 @@ def prepare_rag_context(
         exclude_pdf_id=exclude_pdf_id,
     )
 
-    document_chars = sum(len(chunk.content) for chunk in selected)
     context = RagExtractionContext(
-        selected_text=selected_text,
         references=references,
         chunks=chunks,
         embeddings=embeddings,
-        document_chars=document_chars,
         timings={
             "chunking": embedding_started - chunking_started,
-            "embedding": selection_started - embedding_started,
-            "selection": retrieval_started - selection_started,
+            "embedding": retrieval_started - embedding_started,
             "retrieval": perf_counter() - retrieval_started,
         },
     )
     logger.info(
-        "RAG context prepared: chunks=%d selected_chars=%d references=%d "
+        "RAG context prepared: chunks=%d references=%d "
         "embedding=%.2fs retrieval=%.2fs",
         len(chunks),
-        document_chars,
         len(references),
         context.timings["embedding"],
         context.timings["retrieval"],

@@ -11,6 +11,9 @@ class FakeRenderedPage:
     def to_pil(self):
         return self
 
+    def copy(self):
+        return self
+
     def save(self, _path):
         pass
 
@@ -26,6 +29,9 @@ class FakePdfDocument:
 
     def __exit__(self, _exc_type, _exc_value, _traceback):
         pass
+
+    def __len__(self):
+        return 3
 
     def __getitem__(self, _page_number):
         return FakePdfPage()

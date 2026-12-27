@@ -45,7 +45,14 @@ async def create_user(
         family_name=payload.family_name.strip(),
         password_hash=auth.hash_password(payload.password),
         is_active=payload.is_active,
-        scopes="admin" if payload.is_admin else "",
+        scopes=",".join(
+            scope
+            for scope, granted in (
+                ("admin", payload.is_admin),
+                ("reviewer", payload.is_reviewer),
+            )
+            if granted
+        ),
     )
     auth._save_user(user)
     return user
@@ -101,6 +108,7 @@ async def update_user(
             or payload.first_name is not None
             or payload.family_name is not None
             or payload.is_active is not None
+            or payload.is_reviewer is not None
         ):
             raise HTTPException(status_code=403, detail="Only admins can change account fields")
 
@@ -135,6 +143,13 @@ async def update_user(
         user.is_active = payload.is_active
         if not payload.is_active:
             auth.revoke_all_user_tokens(matricule)
+    if payload.is_reviewer is not None:
+        scopes = set(filter(None, user.scopes.split(",")))
+        if payload.is_reviewer:
+            scopes.add("reviewer")
+        else:
+            scopes.discard("reviewer")
+        user.scopes = ",".join(sorted(scopes))
     if payload.new_password is not None:
         if not is_admin:
             raise HTTPException(status_code=403, detail="Only admins can change account passwords")

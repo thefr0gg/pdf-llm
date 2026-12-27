@@ -1,5 +1,7 @@
 import hashlib
+import io
 import json
+import struct
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -17,7 +19,7 @@ from backend.auth.dependency import get_auth
 from backend.database.deps import get_db
 from backend.database.tables import Base, PdfExtraction, UploadedPdf, User
 from backend.llm.client import ChatCompletionResult
-from backend.pdf_ocr import _recognized_ocr_data
+from backend.pdf_ocr import _recognized_ocr_data, layout_text
 from backend.llm.extraction_schema import LLM_EXTRACTION_RESPONSE_FORMAT
 from backend.routes import pdf_route
 from backend.settings import settings
@@ -298,6 +300,72 @@ class PdfHistoryTests(unittest.TestCase):
                 0,
             )
 
+    def test_only_reviewers_can_verify_other_users_extractions(self):
+        pdf_id = self._upload(b"%PDF-1.7\nreview sample").json()["id"]
+        with self.session_factory() as db:
+            extraction = PdfExtraction(
+                pdf_id=pdf_id,
+                page_count=1,
+                extracted_text="recognized",
+                analysis="{}",
+            )
+            db.add(extraction)
+            db.commit()
+            extraction_id = extraction.id
+        url = f"/api/v1/pdfs/{pdf_id}/extractions/{extraction_id}/review"
+        corrected = {
+            "document_type": "receipt",
+            "title": None,
+            "summary": None,
+            "parties": [],
+            "dates": [],
+            "amounts": [],
+            "identifiers": [],
+            "key_values": [],
+        }
+        regular = {"x-user": "other"}
+        reviewer = {"x-user": "other", "x-scopes": "reviewer"}
+
+        self.assertEqual(self.client.put(url, json=corrected, headers=regular).status_code, 403)
+        self.assertEqual(self.client.get("/api/v1/pdfs/review-queue", headers=regular).status_code, 403)
+        self.assertEqual(self.client.get(f"/api/v1/pdfs/{pdf_id}", headers=regular).status_code, 404)
+        self.assertEqual(self.client.get(f"/api/v1/pdfs/{pdf_id}", headers=reviewer).status_code, 200)
+        pending = self.client.get("/api/v1/pdfs/review-queue", headers=reviewer).json()
+        self.assertEqual([item["extraction_id"] for item in pending], [extraction_id])
+
+        result = self.client.put(url, json=corrected, headers=reviewer)
+
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json()["reviewed_by"], "other")
+        self.assertEqual(result.json()["analysis"], "{}")
+        self.assertEqual(json.loads(result.json()["corrected_analysis"]), corrected)
+        self.assertEqual(self.client.get("/api/v1/pdfs/review-queue", headers=reviewer).json(), [])
+
+    def test_page_images_match_ocr_scale_and_follow_read_access(self):
+        import pypdfium2 as pdfium
+
+        document = pdfium.PdfDocument.new()
+        document.new_page(72, 144)
+        buffer = io.BytesIO()
+        document.save(buffer)
+        document.close()
+        pdf_id = self._upload(buffer.getvalue()).json()["id"]
+        url = f"/api/v1/pdfs/{pdf_id}/pages/1"
+
+        image = self.client.get(url)
+
+        self.assertEqual(image.status_code, 200, image.text)
+        self.assertEqual(image.headers["content-type"], "image/png")
+        # Width and height from the PNG header: 1x2 inches at 200 dpi.
+        width, height = struct.unpack(">II", image.content[16:24])
+        self.assertEqual((width, height), (200, 400))
+        self.assertEqual(self.client.get(url, headers={"x-user": "other"}).status_code, 404)
+        reviewer = {"x-user": "other", "x-scopes": "reviewer"}
+        self.assertEqual(self.client.get(url, headers=reviewer).status_code, 200)
+        for missing in (0, 2):
+            response = self.client.get(f"/api/v1/pdfs/{pdf_id}/pages/{missing}")
+            self.assertEqual(response.status_code, 404)
+
     def test_ocr_conversion_preserves_json_predictions(self):
         prediction = SimpleNamespace(
             json={
@@ -310,7 +378,8 @@ class PdfHistoryTests(unittest.TestCase):
             }
         )
 
-        text, predictions = _recognized_ocr_data([prediction])
+        predictions = _recognized_ocr_data([prediction])
+        text, _, _ = layout_text(predictions)
 
         self.assertEqual(text, "recognized text")
         self.assertEqual(predictions[0]["res"]["rec_scores"], [0.98])

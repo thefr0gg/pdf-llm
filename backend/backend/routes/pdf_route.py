@@ -1,8 +1,10 @@
 import asyncio
 import contextlib
 import hashlib
+import io
 import math
 import time
+from datetime import datetime, timezone
 from functools import wraps
 from pathlib import Path
 from typing import Any, Literal
@@ -42,6 +44,7 @@ from backend.route_models.pdf import (
     PdfExtractionResponse,
     PdfExtractionStage,
     PdfOverviewResponse,
+    PdfReviewQueueItem,
     PdfUploadLimitResponse,
     PdfUploadResponse,
     UploadedPdfResponse,
@@ -52,14 +55,19 @@ from backend.llm import chat_completion
 from backend.llm.config import get_llm_config
 from backend.llm.extraction_schema import (
     LLM_EXTRACTION_RESPONSE_FORMAT,
-    LLM_EXTRACTION_SYSTEM_PROMPT,
     LLMExtractionData,
 )
+from backend.extraction import (
+    MAX_OUTPUT_TOKENS,
+    TEMPERATURES,
+    build_messages,
+    chat_template_kwargs_for_model,
+    merge_extractions,
+    split_document,
+)
 from backend.logger import logger
-from backend.pdf_ocr import recognize_pdf_pages
+from backend.pdf_ocr import recognize_pdf_pages, render_page
 from backend.rag import (
-    RAG_SYSTEM_PROMPT_ADDENDUM,
-    build_extraction_context,
     embedding_model_name,
     index_pdf_chunks,
     prepare_rag_context,
@@ -115,17 +123,13 @@ def _ensure_progress_terminal(handler):
     return wrapper
 
 
+def _can_review(user: User) -> bool:
+    """Reviewers and admins may read and verify anyone's extractions."""
+    return bool({"admin", "reviewer"} & set(user.scopes.split(",")))
+
+
 def _storage() -> PdfStorageManager:
     return PdfStorageManager(settings.pdf_storage_dir, settings.pdf_max_bytes)
-
-
-def _chat_template_kwargs_for_model(model_name: str) -> dict[str, object] | None:
-    # The configured model name may be a llama.cpp model ID or a full path
-    # (for example "/models/qwen3.5-4b-q4_k_m.gguf").
-    basename = Path(model_name.replace("\\", "/")).name.lower()
-    if basename.startswith("qwen3"):
-        return {"enable_thinking": False}
-    return None
 
 
 def _sha256_file(path: Path) -> str:
@@ -361,7 +365,7 @@ async def get_pdf_overview(
     auth: Auth = Depends(get_auth),
 ):
     current_user = auth.get_current_user(request)
-    is_admin = "admin" in current_user.scopes.split(",")
+    sees_all = _can_review(current_user)
 
     pdf_query = db.query(UploadedPdf, User).join(
         User, User.matricule == UploadedPdf.user_id
@@ -378,7 +382,7 @@ async def get_pdf_overview(
         func.count(UploadedPdf.id).label("upload_count"),
     ).join(UploadedPdf, UploadedPdf.user_id == User.matricule)
 
-    if not is_admin:
+    if not sees_all:
         pdf_query = pdf_query.filter(UploadedPdf.user_id == current_user.matricule)
         stats_query = stats_query.filter(UploadedPdf.user_id == current_user.matricule)
         counts_query = counts_query.filter(UploadedPdf.user_id == current_user.matricule)
@@ -488,6 +492,97 @@ async def get_pdf_overview(
         "limit": limit,
         "offset": offset,
     }
+
+
+@pdf_router.get("/review-queue", response_model=list[PdfReviewQueueItem])
+async def get_review_queue(
+    request: Request,
+    reviewed: bool = Query(default=False),
+    db: Session = Depends(get_db),
+    auth: Auth = Depends(get_auth),
+):
+    """List each PDF's latest extraction, awaiting review or already verified."""
+    if not _can_review(auth.get_current_user(request)):
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
+
+    ranked = db.query(
+        PdfExtraction.id.label("id"),
+        func.row_number()
+        .over(
+            partition_by=PdfExtraction.pdf_id,
+            order_by=(PdfExtraction.created_at.desc(), PdfExtraction.id.desc()),
+        )
+        .label("position"),
+    ).subquery()
+    rows = (
+        db.query(
+            PdfExtraction.pdf_id,
+            PdfExtraction.id,
+            PdfExtraction.created_at,
+            PdfExtraction.reviewed_by,
+            PdfExtraction.reviewed_at,
+            UploadedPdf.original_name,
+            User.matricule,
+            User.first_name,
+            User.family_name,
+        )
+        .join(ranked, PdfExtraction.id == ranked.c.id)
+        .join(UploadedPdf, UploadedPdf.id == PdfExtraction.pdf_id)
+        .join(User, User.matricule == UploadedPdf.user_id)
+        .filter(
+            ranked.c.position == 1,
+            PdfExtraction.reviewed_at.is_not(None)
+            if reviewed
+            else PdfExtraction.reviewed_at.is_(None),
+        )
+        .order_by(PdfExtraction.created_at.desc())
+        .limit(100)
+        .all()
+    )
+    return [
+        PdfReviewQueueItem(
+            pdf_id=row.pdf_id,
+            extraction_id=row.id,
+            original_name=row.original_name,
+            uploader_name=" ".join(
+                name for name in (row.first_name, row.family_name) if name
+            ) or row.matricule,
+            extracted_at=row.created_at,
+            reviewed_by=row.reviewed_by,
+            reviewed_at=row.reviewed_at,
+        )
+        for row in rows
+    ]
+
+
+@pdf_router.put(
+    "/{pdf_id}/extractions/{extraction_id}/review",
+    response_model=PdfExtractionResponse,
+)
+async def review_extraction(
+    pdf_id: str,
+    extraction_id: str,
+    payload: LLMExtractionData,
+    request: Request,
+    db: Session = Depends(get_db),
+    auth: Auth = Depends(get_auth),
+):
+    current_user = auth.get_current_user(request)
+    if not _can_review(current_user):
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
+    extraction = db.query(PdfExtraction).filter(
+        PdfExtraction.id == extraction_id,
+        PdfExtraction.pdf_id == pdf_id,
+    ).first()
+    if not extraction:
+        raise HTTPException(status_code=404, detail="Extraction not found")
+
+    extraction.corrected_analysis = payload.model_dump_json(indent=2)
+    extraction.reviewed_by = current_user.matricule
+    extraction.reviewed_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(extraction)
+    return extraction
 
 
 @pdf_router.post("/{pdf_id}/extract", response_model=PdfExtractionResponse)
@@ -644,26 +739,19 @@ async def extract_pdf_data(
             rag_context = None
 
     if rag_context is not None:
-        bounded_text = build_extraction_context(
-            selected_text=rag_context.selected_text,
-            references=rag_context.references,
-        )
         logger.info(
-            "PDF RAG context ready: pdf_id=%s document_chars=%d references=%d elapsed=%.2fs",
+            "PDF RAG context ready: pdf_id=%s references=%d elapsed=%.2fs",
             pdf_id,
-            rag_context.document_chars,
             len(rag_context.references),
             time.perf_counter() - rag_started,
         )
-    else:
-        bounded_text = extracted_text[:16000]
-    extraction_prompt = config["extraction_prompt"].replace("{text}", bounded_text)
+    references = rag_context.references if rag_context is not None else []
+    # The whole document reaches the model; long ones are split into parts.
+    document_parts = split_document(
+        [page.get("marked_text") or page["text"] for page in ocr_data],
+        settings.rag_document_char_budget,
+    )
     custom_prompt = payload.custom_prompt.strip() if payload and payload.custom_prompt else ""
-    if custom_prompt:
-        extraction_prompt = (
-            f"Additional extraction instructions for this PDF:\n{custom_prompt}\n\n"
-            f"{extraction_prompt}"
-        )
     llm_started = time.perf_counter()
     _set_extraction_progress(
         pdf_id,
@@ -672,92 +760,117 @@ async def extract_pdf_data(
         current_page=page_count,
         total_pages=page_count,
     )
-    logger.info("PDF LLM extraction started: pdf_id=%s model=%s text_chars=%d base_url=%s", pdf_id, config["model_name"], len(extracted_text), settings.llm_base_url)
+    logger.info("PDF LLM extraction started: pdf_id=%s model=%s text_chars=%d parts=%d base_url=%s", pdf_id, config["model_name"], len(extracted_text), len(document_parts), settings.llm_base_url)
 
-    system_prompt = LLM_EXTRACTION_SYSTEM_PROMPT
-    if rag_context is not None and rag_context.references:
-        system_prompt = f"{LLM_EXTRACTION_SYSTEM_PROMPT}\n\n{RAG_SYSTEM_PROMPT_ADDENDUM}"
+    part_results: list[LLMExtractionData] = []
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    for part_number, document_part in enumerate(document_parts, start=1):
+        try:
+            for temperature in TEMPERATURES:
+                completion = await chat_completion(
+                    base_url=settings.llm_base_url,
+                    model=config["model_name"],
+                    messages=build_messages(
+                        document_part,
+                        extraction_prompt=config["extraction_prompt"],
+                        custom_prompt=custom_prompt,
+                        references=references,
+                        part_number=part_number,
+                        part_count=len(document_parts),
+                    ),
+                    temperature=temperature,
+                    max_tokens=MAX_OUTPUT_TOKENS,
+                    timeout_seconds=settings.llm_timeout_seconds,
+                    # A continuation would restart the constrained JSON grammar,
+                    # so a cut-off answer cannot be stitched back together.
+                    max_continuations=0,
+                    response_format=LLM_EXTRACTION_RESPONSE_FORMAT,
+                    chat_template_kwargs=chat_template_kwargs_for_model(
+                        config["model_name"]
+                    ),
+                )
+                if completion.finish_reason != "length":
+                    break
+        except httpx.TimeoutException as exc:
+            _set_extraction_progress(pdf_id, "failed", "llm")
+            logger.error(
+                "PDF LLM extraction timed out: pdf_id=%s model=%s timeout_seconds=%d error=%s",
+                pdf_id,
+                config["model_name"],
+                settings.llm_timeout_seconds,
+                exc,
+                exc_info=True,
+            )
+            raise HTTPException(
+                status_code=504,
+                detail=(
+                    "The local LLM did not respond within the configured timeout. "
+                    "Increase LLM_TIMEOUT_SECONDS if prompt processing is slow."
+                ),
+            ) from exc
+        except Exception as exc:
+            _set_extraction_progress(pdf_id, "failed", "llm")
+            logger.error("PDF LLM extraction failed: pdf_id=%s model=%s error=%s", pdf_id, config["model_name"], exc, exc_info=True)
+            raise HTTPException(status_code=502, detail=f"LLM inference failed: {exc}") from exc
 
-    try:
-        completion = await chat_completion(
-            base_url=settings.llm_base_url,
-            model=config["model_name"],
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": extraction_prompt},
-            ],
-            max_tokens=2048,
-            timeout_seconds=settings.llm_timeout_seconds,
-            response_format=LLM_EXTRACTION_RESPONSE_FORMAT,
-            chat_template_kwargs=_chat_template_kwargs_for_model(
-                config["model_name"]
-            ),
-        )
-    except httpx.TimeoutException as exc:
-        _set_extraction_progress(pdf_id, "failed", "llm")
-        logger.error(
-            "PDF LLM extraction timed out: pdf_id=%s model=%s timeout_seconds=%d error=%s",
+        logger.info(
+            "PDF LLM part completed: pdf_id=%s part=%d/%d finish_reason=%s",
             pdf_id,
-            config["model_name"],
-            settings.llm_timeout_seconds,
-            exc,
-            exc_info=True,
+            part_number,
+            len(document_parts),
+            completion.finish_reason,
         )
-        raise HTTPException(
-            status_code=504,
-            detail=(
-                "The local LLM did not respond within the configured timeout. "
-                "Increase LLM_TIMEOUT_SECONDS if prompt processing is slow."
-            ),
-        ) from exc
-    except Exception as exc:
-        _set_extraction_progress(pdf_id, "failed", "llm")
-        logger.error("PDF LLM extraction failed: pdf_id=%s model=%s error=%s", pdf_id, config["model_name"], exc, exc_info=True)
-        raise HTTPException(status_code=502, detail=f"LLM inference failed: {exc}") from exc
+        if not completion.content.strip():
+            _set_extraction_progress(pdf_id, "failed", "llm")
+            logger.error(
+                "PDF LLM returned no visible answer: pdf_id=%s finish_reason=%s completion_tokens=%s",
+                pdf_id,
+                completion.finish_reason,
+                completion.completion_tokens,
+            )
+            raise HTTPException(
+                status_code=502,
+                detail="The LLM returned an empty answer. Check its output limit and reasoning settings.",
+            )
+        if completion.finish_reason == "length":
+            _set_extraction_progress(pdf_id, "failed", "llm")
+            raise HTTPException(
+                status_code=502,
+                detail="The LLM answer was cut off. Lower RAG_DOCUMENT_CHAR_BUDGET or raise LLAMA_CTX_SIZE.",
+            )
+        try:
+            part_results.append(
+                LLMExtractionData.model_validate_json(completion.content)
+            )
+        except ValidationError as exc:
+            _set_extraction_progress(pdf_id, "failed", "llm")
+            logger.error(
+                "PDF LLM response did not match the required schema: pdf_id=%s finish_reason=%s validation_errors=%d",
+                pdf_id,
+                completion.finish_reason,
+                exc.error_count(),
+            )
+            raise HTTPException(
+                status_code=502,
+                detail="The LLM response did not match the required extraction JSON format.",
+            ) from exc
+        if completion.prompt_tokens is not None:
+            prompt_tokens = (prompt_tokens or 0) + completion.prompt_tokens
+        if completion.completion_tokens is not None:
+            completion_tokens = (completion_tokens or 0) + completion.completion_tokens
 
     llm_elapsed = time.perf_counter() - llm_started
-    analysis = completion.content
     total_duration_ms = round((time.perf_counter() - operation_started) * 1000)
     ocr_duration_ms = round(ocr_elapsed * 1000)
     llm_duration_ms = round(llm_elapsed * 1000)
+    analysis = merge_extractions(part_results).model_dump_json(indent=2)
     logger.info(
-        "PDF LLM extraction completed: pdf_id=%s elapsed=%.2fs analysis_chars=%d finish_reason=%s continuations=%d",
+        "PDF LLM extraction completed: pdf_id=%s elapsed=%.2fs analysis_chars=%d",
         pdf_id,
         llm_elapsed,
         len(analysis),
-        completion.finish_reason,
-        completion.continuation_count,
     )
-    logger.debug("LLM raw response: pdf_id=%s analysis=%s", pdf_id, analysis[:500] if analysis else None)
-
-    if not analysis.strip():
-        _set_extraction_progress(pdf_id, "failed", "llm")
-        logger.error(
-            "PDF LLM returned no visible answer: pdf_id=%s finish_reason=%s completion_tokens=%s",
-            pdf_id,
-            completion.finish_reason,
-            completion.completion_tokens,
-        )
-        raise HTTPException(
-            status_code=502,
-            detail="The LLM returned an empty answer. Check its output limit and reasoning settings.",
-        )
-
-    try:
-        structured_analysis = LLMExtractionData.model_validate_json(analysis)
-    except ValidationError as exc:
-        _set_extraction_progress(pdf_id, "failed", "llm")
-        logger.error(
-            "PDF LLM response did not match the required schema: pdf_id=%s finish_reason=%s validation_errors=%d",
-            pdf_id,
-            completion.finish_reason,
-            exc.error_count(),
-        )
-        raise HTTPException(
-            status_code=502,
-            detail="The LLM response did not match the required extraction JSON format.",
-        ) from exc
-    analysis = structured_analysis.model_dump_json(indent=2)
 
     rag_duration_ms: int | None = None
     rag_indexed_chunks: int | None = None
@@ -824,8 +937,8 @@ async def extract_pdf_data(
         llm_duration_ms=llm_duration_ms,
         extracted_text_chars=len(extracted_text),
         analysis_chars=len(analysis),
-        llm_prompt_tokens=completion.prompt_tokens,
-        llm_completion_tokens=completion.completion_tokens,
+        llm_prompt_tokens=prompt_tokens,
+        llm_completion_tokens=completion_tokens,
         llm_model=config["model_name"],
         ocr_language=ocr_language,
         rag_reference_count=(
@@ -1019,7 +1132,7 @@ async def list_pdf_extractions(
 ):
     current_user = auth.get_current_user(request)
     pdf_query = db.query(UploadedPdf).filter(UploadedPdf.id == pdf_id)
-    if "admin" not in current_user.scopes.split(","):
+    if not _can_review(current_user):
         pdf_query = pdf_query.filter(UploadedPdf.user_id == current_user.matricule)
     record = pdf_query.first()
     if not record:
@@ -1032,6 +1145,50 @@ async def list_pdf_extractions(
         .all()
     )
 
+def _readable_pdf_path(pdf_id: str, user: User, db: Session) -> tuple[UploadedPdf, Path]:
+    """Return a PDF the user owns or may review, or raise 404."""
+    pdf_query = db.query(UploadedPdf).filter(UploadedPdf.id == pdf_id)
+    if not _can_review(user):
+        pdf_query = pdf_query.filter(UploadedPdf.user_id == user.matricule)
+    record = pdf_query.first()
+    if not record:
+        raise HTTPException(status_code=404, detail="PDF not found")
+
+    try:
+        return record, _storage().get_path(record.stored_name)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="PDF file not found")
+
+
+@pdf_router.get("/{pdf_id}/pages/{page_number}")
+async def get_pdf_page_image(
+    pdf_id: str,
+    page_number: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    auth: Auth = Depends(get_auth),
+):
+    """One page as a PNG, in the pixel space of the OCR boxes."""
+    current_user = auth.get_current_user(request)
+    _, path = _readable_pdf_path(pdf_id, current_user, db)
+
+    def render() -> bytes:
+        buffer = io.BytesIO()
+        render_page(path, page_number - 1).save(buffer, format="PNG")
+        return buffer.getvalue()
+
+    try:
+        content = await run_in_threadpool(render)
+    except IndexError:
+        raise HTTPException(status_code=404, detail="Page not found")
+
+    return Response(
+        content,
+        media_type="image/png",
+        headers={"Cache-Control": "private, max-age=3600"},
+    )
+
+
 @pdf_router.get("/{pdf_id}")
 async def download_pdf(
     pdf_id: str,
@@ -1040,17 +1197,7 @@ async def download_pdf(
     auth: Auth = Depends(get_auth),
 ):
     current_user = auth.get_current_user(request)
-    record = db.query(UploadedPdf).filter(
-        UploadedPdf.id == pdf_id,
-        UploadedPdf.user_id == current_user.matricule,
-    ).first()
-    if not record:
-        raise HTTPException(status_code=404, detail="PDF not found")
-
-    try:
-        path = _storage().get_path(record.stored_name)
-    except FileNotFoundError:
-        raise HTTPException(status_code=404, detail="PDF file not found")
+    record, path = _readable_pdf_path(pdf_id, current_user, db)
 
     return FileResponse(
         path,

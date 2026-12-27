@@ -47,28 +47,24 @@ class PrepareRagContextTests(unittest.TestCase):
         self.assertEqual(embedded_texts, ["Facture numéro 42.", "Montant total 100 EUR."])
         self.assertEqual(context.embeddings, self.embeddings)
 
-    def test_selected_text_joins_selected_chunks(self):
+    def test_queries_start_with_the_least_certain_chunks(self):
+        pages = make_pages("Facture numéro 42.", "Montant total 1?0 EUR.")
+        pages[1]["low_confidence"] = ["1?0 EUR"]
         with patch(
             "backend.rag.pipeline.embed_texts",
             return_value=self.embeddings,
         ), patch(
             "backend.rag.pipeline.retrieve_reference_passages",
             return_value=[],
-        ):
-            context = prepare_rag_context(
-                self.session_factory,
-                pages=self.pages,
-                exclude_pdf_id="pdf-1",
+        ) as retrieve_mock:
+            prepare_rag_context(
+                self.session_factory, pages=pages, exclude_pdf_id="pdf-1"
             )
 
-        self.assertIsNotNone(context)
         self.assertEqual(
-            context.selected_text,
-            "Facture numéro 42.\n\nMontant total 100 EUR.",
+            retrieve_mock.call_args.kwargs["query_embeddings"],
+            [self.embeddings[1], self.embeddings[0]],
         )
-        self.assertEqual(len(context.chunks), 2)
-        self.assertEqual(context.chunks[0].page_number, 1)
-        self.assertEqual(context.chunks[1].page_number, 2)
 
     def test_retrieval_excludes_the_current_pdf(self):
         with patch(
@@ -132,7 +128,7 @@ class PrepareRagContextTests(unittest.TestCase):
             )
 
         self.assertIsNotNone(context)
-        for stage in ("chunking", "embedding", "selection", "retrieval"):
+        for stage in ("chunking", "embedding", "retrieval"):
             self.assertIn(stage, context.timings)
             self.assertGreaterEqual(context.timings[stage], 0.0)
         self.assertIsInstance(context, RagExtractionContext)

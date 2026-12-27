@@ -1,4 +1,4 @@
-"""OCR fallback for PDF pages without embedded text."""
+"""Page OCR with PaddleOCR, including layout-aware text reconstruction."""
 
 import json
 import os
@@ -9,6 +9,7 @@ from threading import Lock
 from typing import Any, Callable, TypedDict
 
 from backend.logger import logger
+from backend.settings import settings
 
 
 # Suppress PaddlePaddle / oneDNN C++ library noise before PaddleOCR is imported.
@@ -20,11 +21,135 @@ _ocr_pipeline: Any = None
 _ocr_language: str | None = None
 _ocr_init_lock = Lock()
 _pipeline_lock = Lock()
+# PDFium is not thread-safe. Held only while rendering, so page previews are not
+# blocked for the duration of an OCR run.
+_pdfium_lock = Lock()
+# Recognized boxes are in pixels of a page rendered at this scale.
+RENDER_SCALE = 200 / 72
 
 
 class OcrPageResult(TypedDict):
+    # Rows in reading order, without annotations (embeddings and history).
     text: str
+    # The same rows with low-confidence markers, for the LLM.
+    marked_text: str
+    low_confidence: list[str]
     predictions: list[dict[str, Any]]
+
+
+class _Line(TypedDict):
+    text: str
+    score: float | None
+    box: tuple[float, float, float, float] | None
+
+
+def _box(value: Any) -> tuple[float, float, float, float] | None:
+    if (
+        isinstance(value, (list, tuple))
+        and len(value) == 4
+        and all(isinstance(number, (int, float)) for number in value)
+    ):
+        return tuple(float(number) for number in value)  # type: ignore[return-value]
+    return None
+
+
+def _same_row(box: tuple, other: tuple) -> bool:
+    """Whether two boxes sit side by side on one printed line."""
+    height = min(box[3] - box[1], other[3] - other[1])
+    width = min(box[2] - box[0], other[2] - other[0])
+    vertical = min(box[3], other[3]) - max(box[1], other[1])
+    horizontal = min(box[2], other[2]) - max(box[0], other[0])
+    return height > 0 and vertical >= height * 0.5 and horizontal <= width * 0.3
+
+
+def _group_rows(lines: list[_Line]) -> list[list[_Line]]:
+    """Group boxes into printed rows, top to bottom and left to right.
+
+    Each box is compared with its horizontally nearest neighbour in a row, not
+    with the row as a whole, so slightly tilted photos still group correctly.
+    Without boxes, the recognition order is kept.
+    """
+    if any(line["box"] is None for line in lines):
+        return [[line] for line in lines]
+
+    def centre_y(line: _Line) -> float:
+        return (line["box"][1] + line["box"][3]) / 2
+
+    rows: list[list[_Line]] = []
+    for line in sorted(lines, key=centre_y):
+        box = line["box"]
+        for row in reversed(rows):
+            nearest = min(row, key=lambda item: abs(item["box"][0] - box[0]))
+            if _same_row(box, nearest["box"]) and not any(
+                min(box[2], item["box"][2]) - max(box[0], item["box"][0])
+                > min(box[2] - box[0], item["box"][2] - item["box"][0]) * 0.3
+                for item in row
+            ):
+                row.append(line)
+                break
+        else:
+            rows.append([line])
+    for row in rows:
+        row.sort(key=lambda item: item["box"][0])
+    return rows
+
+
+def _uncertain(line: _Line, threshold: float) -> bool:
+    score = line["score"]
+    # Low-scored punctuation (rules, asterisks) is noise, not missing text.
+    return (
+        score is not None
+        and score < threshold
+        and any(char.isalnum() for char in line["text"])
+    )
+
+
+def _marked(line: _Line, threshold: float) -> str:
+    if not _uncertain(line, threshold):
+        return line["text"]
+    return f"{line['text']} \u27e8?{line['score']:.2f}\u27e9"
+
+
+def layout_text(
+    predictions: list[dict[str, Any]],
+    *,
+    low_confidence: float | None = None,
+) -> tuple[str, str, list[str]]:
+    """Return ``(text, marked_text, low_confidence_lines)`` for one page."""
+    threshold = (
+        settings.ocr_low_confidence if low_confidence is None else low_confidence
+    )
+    plain: list[str] = []
+    marked: list[str] = []
+    uncertain: list[str] = []
+    for prediction in predictions:
+        result = prediction.get("res", prediction)
+        if not isinstance(result, dict):
+            continue
+        texts = result.get("rec_texts") or []
+        scores = result.get("rec_scores") or []
+        boxes = result.get("rec_boxes") or []
+        lines: list[_Line] = []
+        for position, text in enumerate(texts):
+            if not isinstance(text, str) or not text.strip():
+                continue
+            score = scores[position] if len(scores) == len(texts) else None
+            lines.append(
+                {
+                    "text": text.strip(),
+                    "score": score if isinstance(score, (int, float)) else None,
+                    "box": _box(boxes[position]) if len(boxes) == len(texts) else None,
+                }
+            )
+        for row in _group_rows(lines):
+            plain.append("  ".join(line["text"] for line in row))
+            marked.append("  ".join(_marked(line, threshold) for line in row))
+            uncertain.extend(
+                line["text"]
+                for line in row
+                if _uncertain(line, threshold)
+            )
+    return "\n".join(plain), "\n".join(marked), uncertain
 
 
 def _clear_pdx_initialization_state() -> None:
@@ -129,8 +254,8 @@ def _get_ocr_pipeline(language: str) -> Any:
 
 def _recognized_ocr_data(
     predictions: Any,
-) -> tuple[str, list[dict[str, Any]]]:
-    lines: list[str] = []
+) -> list[dict[str, Any]]:
+    """Return the JSON-serializable prediction payloads for one page."""
     raw_predictions: list[dict[str, Any]] = []
     for prediction in predictions:
         payload = getattr(prediction, "json", prediction)
@@ -144,20 +269,32 @@ def _recognized_ocr_data(
         stored_payload = {
             key: value for key, value in payload.items() if key != "input_path"
         }
+        if isinstance(stored_payload.get("res"), dict):
+            stored_payload["res"] = {
+                key: value
+                for key, value in stored_payload["res"].items()
+                if key != "input_path"
+            }
         raw_predictions.append(
             json.loads(json.dumps(stored_payload, ensure_ascii=False))
         )
 
-        result = payload.get("res", payload)
-        if not isinstance(result, dict):
-            continue
-        lines.extend(
-            text.strip()
-            for text in result.get("rec_texts", [])
-            if isinstance(text, str) and text.strip()
-        )
+    return raw_predictions
 
-    return "\n".join(lines), raw_predictions
+
+def render_page(pdf_path: Path, page_index: int) -> Any:
+    """Render one page as a PIL image; raise ``IndexError`` if it does not exist."""
+    try:
+        import pypdfium2 as pdfium
+    except ImportError as exc:
+        raise RuntimeError("pypdfium2 is unavailable; install the OCR dependencies") from exc
+
+    with _pdfium_lock:
+        with pdfium.PdfDocument(str(pdf_path)) as document:
+            if not 0 <= page_index < len(document):
+                raise IndexError(page_index)
+            # Copied so the image does not borrow PDFium memory.
+            return document[page_index].render(scale=RENDER_SCALE).to_pil().copy()
 
 
 def recognize_pdf_pages(
@@ -172,40 +309,35 @@ def recognize_pdf_pages(
         return {}
 
     logger.debug("OCR starting: pdf=%s pages=%d language=%s", pdf_path.name, len(page_numbers), language)
-    try:
-        import pypdfium2 as pdfium
-    except ImportError as exc:
-        raise RuntimeError("pypdfium2 is unavailable; install the OCR dependencies") from exc
-
     logger.info("PDF page OCR started: pdf=%s pages=%d language=%s", pdf_path.name, len(page_numbers), language)
     pipeline = _get_ocr_pipeline(language)
     recognized: dict[int, OcrPageResult] = {}
     with TemporaryDirectory(prefix="pdf-ocr-") as temp_dir:
         with _pipeline_lock:
-            with pdfium.PdfDocument(str(pdf_path)) as document:
-                for page_number in page_numbers:
-                    page_started = time.perf_counter()
-                    logger.info("PDF OCR page started: pdf=%s page=%d", pdf_path.name, page_number + 1)
-                    image_path = Path(temp_dir) / f"page-{page_number + 1}.png"
-                    document[page_number].render(scale=200 / 72).to_pil().save(
-                        str(image_path)
-                    )
-                    predictions = pipeline.predict(str(image_path))
-                    logger.debug("OCR page prediction received: pdf=%s page=%d predictions_type=%s", pdf_path.name, page_number + 1, type(predictions).__name__)
-                    text, raw_predictions = _recognized_ocr_data(predictions)
-                    recognized[page_number] = {
-                        "text": text,
-                        "predictions": raw_predictions,
-                    }
-                    if progress_callback:
-                        progress_callback(page_number + 1, len(page_numbers))
-                    logger.info(
-                        "PDF OCR page completed: pdf=%s page=%d chars=%d elapsed=%.2fs",
-                        pdf_path.name,
-                        page_number + 1,
-                        len(text),
-                        time.perf_counter() - page_started,
-                    )
+            for page_number in page_numbers:
+                page_started = time.perf_counter()
+                logger.info("PDF OCR page started: pdf=%s page=%d", pdf_path.name, page_number + 1)
+                image_path = Path(temp_dir) / f"page-{page_number + 1}.png"
+                render_page(pdf_path, page_number).save(str(image_path))
+                predictions = pipeline.predict(str(image_path))
+                logger.debug("OCR page prediction received: pdf=%s page=%d predictions_type=%s", pdf_path.name, page_number + 1, type(predictions).__name__)
+                raw_predictions = _recognized_ocr_data(predictions)
+                text, marked_text, low_confidence = layout_text(raw_predictions)
+                recognized[page_number] = {
+                    "text": text,
+                    "marked_text": marked_text,
+                    "low_confidence": low_confidence,
+                    "predictions": raw_predictions,
+                }
+                if progress_callback:
+                    progress_callback(page_number + 1, len(page_numbers))
+                logger.info(
+                    "PDF OCR page completed: pdf=%s page=%d chars=%d elapsed=%.2fs",
+                    pdf_path.name,
+                    page_number + 1,
+                    len(text),
+                    time.perf_counter() - page_started,
+                )
 
     logger.info("PDF page OCR completed: pdf=%s pages=%d", pdf_path.name, len(page_numbers))
     logger.debug("OCR result summary: pdf=%s pages=%d total_chars=%d", pdf_path.name, len(recognized), sum(len(page["text"]) for page in recognized.values()))

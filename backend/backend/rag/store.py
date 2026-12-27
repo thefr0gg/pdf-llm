@@ -25,6 +25,7 @@ _RETRIEVE_SQL = text(
     FROM pdf_text_chunks c
     JOIN uploaded_pdfs p ON p.id = c.pdf_id
     WHERE c.pdf_id <> :exclude_pdf_id
+      AND c.embedding_model = :embedding_model
     ORDER BY c.embedding <=> CAST(:query AS vector)
     LIMIT :limit
     """
@@ -101,6 +102,7 @@ def _fetch_candidates(
         {
             "query": vector_literal(query_embedding),
             "exclude_pdf_id": exclude_pdf_id,
+            "embedding_model": settings.rag_embedding_model,
             "limit": limit,
         },
     ).mappings()

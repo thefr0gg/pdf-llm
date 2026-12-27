@@ -38,6 +38,9 @@ class PdfExtractionResponse(BaseModel):
     rag_reference_docs: int | None = None
     rag_indexed_chunks: int | None = None
     rag_duration_ms: int | None = None
+    corrected_analysis: str | None = None
+    reviewed_by: str | None = None
+    reviewed_at: datetime | None = None
     created_at: datetime
 
     class Config:
@@ -131,3 +134,13 @@ class PdfOverviewResponse(BaseModel):
     total_size_bytes: int
     limit: int
     offset: int
+
+
+class PdfReviewQueueItem(BaseModel):
+    pdf_id: str
+    extraction_id: str
+    original_name: str
+    uploader_name: str
+    extracted_at: datetime
+    reviewed_by: str | None
+    reviewed_at: datetime | None

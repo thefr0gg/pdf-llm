@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     pdf_storage_dir: str = "data/pdfs"
     pdf_max_bytes: int = 25 * 1024 * 1024
     pdf_ocr_language: str = "en"
+    # OCR lines scored below this are marked as uncertain for the LLM.
+    ocr_low_confidence: float = Field(default=0.85, ge=0.0, le=1.0)
 
     # Hugging Face (for downloading GGUF models)
     # Get a token at https://huggingface.co/settings/tokens
@@ -64,18 +66,18 @@ class Settings(BaseSettings):
 
     # RAG (retrieval-augmented extraction)
     rag_enabled: bool = True
-    rag_embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    rag_embedding_model: str = "intfloat/multilingual-e5-small"
     rag_embedding_dimensions: int = 384
     rag_device: str = "cpu"
     rag_chunk_size: int = Field(default=900, ge=200)
     rag_chunk_overlap: int = Field(default=150, ge=0)
     rag_index_max_chunks: int = Field(default=400, ge=10)
-    # Characters of the current document fed to the LLM when RAG is enabled.
+    # Characters of document text per LLM call; longer documents are split.
     rag_document_char_budget: int = Field(default=12000, ge=2000)
     # Cross-document reference passages retrieved from the pgvector corpus.
     rag_reference_top_k: int = Field(default=6, ge=0)
     rag_reference_queries: int = Field(default=4, ge=1)
-    rag_reference_min_similarity: float = Field(default=0.55, ge=0.0, le=1.0)
+    rag_reference_min_similarity: float = Field(default=0.85, ge=0.0, le=1.0)
     rag_reference_char_budget: int = Field(default=4000, ge=0)
     rag_max_passages_per_pdf: int = Field(default=2, ge=1)
 

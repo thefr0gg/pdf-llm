@@ -48,6 +48,12 @@ class PdfExtraction(Base):
     rag_reference_docs: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rag_indexed_chunks: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rag_duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # A reviewer's corrected copy of ``analysis``; the original is kept.
+    corrected_analysis: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewed_by: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )

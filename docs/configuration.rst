@@ -162,15 +162,18 @@ weights are downloaded from Hugging Face on first use unless pre-warmed with
      - ``true``
      - Enable retrieval-augmented extraction. Set to ``false`` to fall back to
        plain truncated-text extraction.
+   * - ``OCR_LOW_CONFIDENCE``
+     - ``0.85``
+     - OCR lines scored below this are marked as uncertain for the LLM.
    * - ``RAG_EMBEDDING_MODEL``
-     - ``sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2``
+     - ``intfloat/multilingual-e5-small``
      - Sentence-Transformers model id or local path used to embed chunks and
        retrieval queries.
    * - ``RAG_EMBEDDING_DIMENSIONS``
      - ``384``
      - Expected vector dimension. Must match the embedding model; changing it
-       requires re-indexing the corpus (re-extract documents or clear
-       ``pdf_text_chunks``).
+       requires a migration and re-indexing. After changing the model, run
+       ``python -m backend.rag.reindex``.
    * - ``RAG_DEVICE``
      - ``cpu``
      - Device passed to SentenceTransformer (``cpu`` or ``cuda``).
@@ -186,15 +189,16 @@ weights are downloaded from Hugging Face on first use unless pre-warmed with
        wider chunks instead of producing thousands of tiny chunks.
    * - ``RAG_DOCUMENT_CHAR_BUDGET``
      - ``12000``
-     - Characters of the current document sent to the LLM when RAG is enabled.
+     - Characters of document text per LLM call. Longer documents are split
+       into parts and the results merged; nothing is dropped.
    * - ``RAG_REFERENCE_TOP_K``
      - ``6``
      - Maximum reference passages retrieved from the corpus per extraction.
    * - ``RAG_REFERENCE_QUERIES``
      - ``4``
-     - Number of representative chunks used as retrieval queries.
+     - Number of chunks used as retrieval queries, least certain OCR first.
    * - ``RAG_REFERENCE_MIN_SIMILARITY``
-     - ``0.55``
+     - ``0.85``
      - Minimum cosine similarity for a retrieved passage to be included.
    * - ``RAG_REFERENCE_CHAR_BUDGET``
      - ``4000``
@@ -265,7 +269,7 @@ defaults are defined in ``docker-compose.yml``.
      - ``/models/qwen3.5-4b-q4_k_m.gguf``
      - GGUF path passed to llama.cpp.
    * - ``LLAMA_CTX_SIZE``
-     - ``8192``
+     - ``16384``
      - llama.cpp context size.
    * - ``LLAMA_N_GPU_LAYERS``
      - ``0``

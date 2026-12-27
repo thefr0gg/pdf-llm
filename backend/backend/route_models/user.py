@@ -17,6 +17,7 @@ class UserUpdateRequest(BaseModel):
     first_name: Optional[str] = Field(default=None, max_length=100)
     family_name: Optional[str] = Field(default=None, max_length=100)
     is_active: Optional[bool] = None
+    is_reviewer: Optional[bool] = None
     new_password: Optional[str] = Field(default=None, min_length=8, max_length=128)
 
 
@@ -27,6 +28,7 @@ class CreateUserRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     is_active: bool = True
     is_admin: bool = False
+    is_reviewer: bool = False
 
 
 class UserListResponse(BaseModel):

@@ -45,7 +45,7 @@ def main() -> None:
         llama_external_port = "8080"
         llama_model = "/models/qwen3.5-4b-q4_k_m.gguf"
         llama_image = "ghcr.io/ggml-org/llama.cpp:server"
-        llama_ctx = "8192"
+        llama_ctx = "16384"
         llama_gpu_layers = "0"
         public_backend_url = "http://localhost:8000"
         cors_origins = "http://localhost:3000,http://localhost:5173"
@@ -71,7 +71,7 @@ def main() -> None:
             "llama.cpp Docker image",
             "ghcr.io/ggml-org/llama.cpp:server",
         )
-        llama_ctx = prompt("llama.cpp context size", "8192")
+        llama_ctx = prompt("llama.cpp context size", "16384")
         llama_gpu_layers = prompt("llama.cpp GPU layers (0 for CPU)", "0")
         public_backend_url = prompt("Public backend URL", "http://localhost:8000")
         cors_origins = prompt(
