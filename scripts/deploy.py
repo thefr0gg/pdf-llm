@@ -2,8 +2,8 @@
 """Interactively configure and deploy the Docker Compose stack."""
 
 import argparse
+import os
 import secrets
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -32,6 +32,16 @@ def read_env(path: Path) -> dict[str, str]:
         return {}
     lines = path.read_text(encoding="utf-8-sig").splitlines()
     return dict(pair for line in lines if (pair := env_value(line)))
+
+
+def write_private(path: Path, text: str) -> None:
+    """Write a file holding secrets, readable by its owner only."""
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT, 0o600)
+    with open(descriptor, "w", encoding="utf-8") as handle:
+        # An existing file keeps its old mode unless it is changed.
+        os.chmod(path, 0o600)
+        handle.truncate()
+        handle.write(text)
 
 
 def merge_env(text: str, updates: dict[str, str], defaults: dict[str, str]) -> str:
@@ -143,9 +153,9 @@ def main() -> None:
     }
 
     if current:
-        shutil.copyfile(env_path, ROOT / ".env.bak")
-        print(f"Previous settings saved to {ROOT / '.env.bak'}")
         base = env_path.read_text(encoding="utf-8-sig")
+        write_private(ROOT / ".env.bak", base)
+        print(f"Previous settings saved to {ROOT / '.env.bak'}")
     else:
         # A new file starts from the documented template, with these defaults.
         base = (ROOT / ".env.example").read_text(encoding="utf-8-sig")
@@ -158,7 +168,7 @@ def main() -> None:
             )
             if updates["LLAMA_IMAGE"].endswith(":server-cuda"):
                 updates["LLAMA_IMAGE"] = updates["LLAMA_IMAGE"].removesuffix("-cuda")
-    env_path.write_text(merge_env(base, updates, defaults), encoding="utf-8")
+    write_private(env_path, merge_env(base, updates, defaults))
 
     env = read_env(env_path)
     frontend_path = ROOT / "frontend" / ".env.local"

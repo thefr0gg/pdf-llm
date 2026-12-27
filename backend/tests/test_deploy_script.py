@@ -1,4 +1,5 @@
 import importlib.util
+import os
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -44,6 +45,16 @@ class DeployScriptTests(unittest.TestCase):
 
         self.assertTrue(written.startswith(original), written)
         self.assertEqual((self.root / ".env.bak").read_text(encoding="utf-8"), original)
+
+    @unittest.skipIf(os.name == "nt", "Windows has no POSIX file modes")
+    def test_files_with_secrets_are_private(self):
+        (self.root / ".env").write_text("SECRET_KEY=keep-this\n", encoding="utf-8")
+        os.chmod(self.root / ".env", 0o644)
+
+        self.run_script()
+
+        for name in (".env", ".env.bak"):
+            self.assertEqual((self.root / name).stat().st_mode & 0o777, 0o600, name)
 
     def test_a_first_deployment_replaces_the_placeholder_secret(self):
         written = self.run_script()
