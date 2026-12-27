@@ -14,6 +14,7 @@ import { UserService, type CreateUserRequest, type HfTokenResponse, type LLMConf
 import { SettingsPanel, type SettingsTab } from "~/components/dashboard/settings-panel";
 import { UsersPanel, type EditingAccount, type Role } from "~/components/dashboard/users-panel";
 import { ReviewPanel } from "~/components/dashboard/review-panel";
+import { RagDataPanel } from "~/components/dashboard/rag-data-panel";
 import { ReviewerOverview } from "~/components/dashboard/reviewer-overview";
 import { UserOverview } from "~/components/dashboard/user-overview";
 import { Toast } from "~/components/toast";
@@ -1936,6 +1937,10 @@ export default function DashboardPage() {
                 <Button type="submit" isLoading={isSavingModel}><Bilingual fr="Enregistrer la configuration du modèle" en="Save model configuration" /></Button>
               </form>
             </Card>
+          )}
+
+          {activeTab === "model" && isAdmin && (
+            <RagDataPanel onMessage={setMessage} onError={setError} />
           )}
 
           {activeTab === "review" && canReview && (

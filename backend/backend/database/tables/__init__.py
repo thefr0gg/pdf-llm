@@ -5,6 +5,7 @@ from .auth_log import AuthLog
 from .uploaded_pdf import UploadedPdf
 from .pdf_extraction import PdfExtraction
 from .pdf_text_chunk import PdfTextChunk
+from .rag_imported_chunk import RagImportedChunk
 
 __all__ = [
     "Base",
@@ -14,4 +15,5 @@ __all__ = [
     "UploadedPdf",
     "PdfExtraction",
     "PdfTextChunk",
+    "RagImportedChunk",
 ]

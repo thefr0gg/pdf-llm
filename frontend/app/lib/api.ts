@@ -107,6 +107,17 @@ async function request<T>(
   return data as T;
 }
 
+/** Fetch a file, refreshing the session once if it has expired. */
+export async function fetchBlob(path: string): Promise<Blob> {
+  const url = `${API_URL}${path}`;
+  let response = await fetchApiResponse(url, { credentials: "include" });
+  if (response.status === 401 && (await refreshAuthSession())) {
+    response = await fetchApiResponse(url, { credentials: "include" });
+  }
+  if (!response.ok) throw new ApiError("Download failed", response.status);
+  return response.blob();
+}
+
 async function uploadForm<T>(
   path: string,
   form: FormData,

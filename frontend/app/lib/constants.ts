@@ -22,6 +22,11 @@ export const API_ENDPOINTS = {
     INSTALLED_MODELS: `${API_V1}/llm/installed-models`,
     MODEL_FILES: `${API_V1}/llm/model-files`,
   },
+  RAG: {
+    EXPORT: `${API_V1}/rag/export`,
+    IMPORT: `${API_V1}/rag/import`,
+    IMPORTED: `${API_V1}/rag/imported`,
+  },
   PDFS: {
     LIST: `${API_V1}/pdfs`,
     UPLOAD: `${API_V1}/pdfs`,

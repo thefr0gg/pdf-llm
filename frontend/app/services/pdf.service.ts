@@ -1,4 +1,4 @@
-import { apiClient, buildApiWebSocketUrl, fetchApiResponse, refreshAuthSession } from "../lib/api";
+import { apiClient, buildApiWebSocketUrl, refreshAuthSession, fetchBlob } from "../lib/api";
 import { API_ENDPOINTS } from "../lib/constants";
 
 export interface UploadedPdf {
@@ -178,16 +178,6 @@ export interface PdfOcrPageData {
   predictions: Record<string, unknown>[];
   /** Absent on results saved before rows were rebuilt. */
   low_confidence?: string[] | null;
-}
-
-async function fetchBlob(path: string): Promise<Blob> {
-  const url = `${import.meta.env.VITE_API_URL || "http://localhost:8000"}${path}`;
-  let response = await fetchApiResponse(url, { credentials: "include" });
-  if (response.status === 401 && (await refreshAuthSession())) {
-    response = await fetchApiResponse(url, { credentials: "include" });
-  }
-  if (!response.ok) throw new Error("Could not load PDF");
-  return response.blob();
 }
 
 export class PdfService {

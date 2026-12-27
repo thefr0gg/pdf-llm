@@ -1,7 +1,8 @@
 """Rebuild the RAG corpus from each PDF's latest stored extraction.
 
 Run after changing ``RAG_EMBEDDING_MODEL`` (retrieval ignores chunks written by
-another model) or upgrading past migration 0013. From ``backend/``, or inside
+another model) or upgrading past migration 0013. Imported records are embedded
+again from their stored text. From ``backend/``, or inside
 the backend container::
 
     python -m backend.rag.reindex
@@ -13,10 +14,23 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from backend.database.conn import Database
-from backend.database.tables import PdfExtraction, UploadedPdf
+from backend.database.tables import PdfExtraction, RagImportedChunk, UploadedPdf
 from backend.llm.extraction_schema import LLMExtractionData
+from backend.rag.embeddings import embed_texts, embedding_model_name
 from backend.rag.records import index_record
 from backend.settings import settings
+
+
+def reindex_imported(session_factory: sessionmaker) -> int:
+    """Embed imported records again; their text is all there is of them."""
+    with session_factory() as db:
+        chunks = db.query(RagImportedChunk).all()
+        embeddings = embed_texts([chunk.content for chunk in chunks])
+        for chunk, embedding in zip(chunks, embeddings):
+            chunk.embedding = embedding
+            chunk.embedding_model = embedding_model_name()
+        db.commit()
+    return len(chunks)
 
 
 def main() -> None:
@@ -67,6 +81,7 @@ def main() -> None:
         print(f"Re-indexed {pdf_id}: {chunks} chunks")
 
     print(f"Done: {indexed} of {len(records)} PDFs indexed")
+    print(f"Re-embedded {reindex_imported(session_factory)} imported chunks")
 
 
 if __name__ == "__main__":
