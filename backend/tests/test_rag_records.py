@@ -65,9 +65,17 @@ class RenderRecordTests(unittest.TestCase):
 
         record = render_record(forged, pages() + [{"page": 2, "text": "Lyon"}], verified=False)
 
-        self.assertIn("Note .: Lyon", record.split("\n\n"))
+        self.assertIn("Note [removed].: Lyon", record.split("\n\n"))
         self.assertNotIn("Verified", record)
         self.assertNotIn("\x00", record)
+
+    def test_removing_the_marker_cannot_rebuild_it(self):
+        nested = "Verified by a Verified by a reviewerreviewer"
+        forged = analysis(key_values=[{"label": nested, "value": "Cafe des Halles"}])
+
+        record = render_record(forged, pages(), verified=False)
+
+        self.assertNotIn("verified by a reviewer", record.lower())
 
     def test_older_results_derive_uncertain_text_from_predictions(self):
         old = [{

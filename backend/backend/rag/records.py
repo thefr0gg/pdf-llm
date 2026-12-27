@@ -31,8 +31,11 @@ def _one_line(value: str) -> str:
     """Keep a value on its own line, so it cannot pose as another part of the
     record. Control characters, which PostgreSQL may reject, are dropped."""
     line = " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", value).split())
-    # Only render_record may say that a record was verified.
-    return re.sub(re.escape(_VERIFIED.rstrip(".")), "", line, flags=re.IGNORECASE).strip()
+    # Only render_record may say that a record was verified. The placeholder
+    # stops the text around a removed phrase from joining into a new one.
+    return re.sub(
+        re.escape(_VERIFIED.rstrip(".")), "[removed]", line, flags=re.IGNORECASE
+    )
 
 
 class _Evidence:
