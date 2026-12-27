@@ -246,36 +246,11 @@ class Auth(BaseModel):
 
         return user
 
-    def require_user(self):
-        def dependency(request: Request):
-            return self.get_current_user(request)
-
-        return dependency
-
-    def require_active_user(self):
-        def dependency(request: Request):
-            user = self.get_current_user(request)
-
-            if not user.is_active:
-                raise HTTPException(status_code=403, detail="Inactive user")
-            return user
-
-        return dependency
-
-    def require_scope(self, scope: str):
-        def dependency(request: Request):
-            token = request.cookies.get("access_token")
-            payload = self.verify_access_token(token)
-            if scope not in payload.scopes:
-                raise HTTPException(status_code=403, detail="Insufficient scope")
-
-        return dependency
-
     # ----------------
     # Authentication
     # ----------------
     def authenticate_user(self, matricule: str, password: str) -> User | None:
-        user = self._get_user_by_matricule(matricule)
+        user = self._get_user(matricule)
         if not user or user.deleted_at:
             return None
 
@@ -294,18 +269,12 @@ class Auth(BaseModel):
         user.password_hash = self.hash_password(new_password)
         self._save_user(user)
 
-        self.invalidate_sessions_on_password_change(user_id)
-
-    def invalidate_sessions_on_password_change(self, user_id: str) -> None:
         self.revoke_all_user_tokens(user_id)
 
     # ----------------
     # User persistence
     # ----------------
     def _get_user(self, matricule: str) -> User | None:
-        return self.db.query(User).filter(User.matricule == matricule).first()
-
-    def _get_user_by_matricule(self, matricule: str) -> User | None:
         return self.db.query(User).filter(User.matricule == matricule).first()
 
     def _save_user(self, user: User) -> None:

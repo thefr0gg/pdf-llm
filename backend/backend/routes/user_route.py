@@ -54,7 +54,7 @@ async def create_user(
     auth: Auth = Depends(get_auth),
     current_user: User = Depends(require_admin),
 ):
-    existing = auth._get_user_by_matricule(payload.matricule)
+    existing = auth._get_user(payload.matricule)
     if existing and not existing.deleted_at:
         raise HTTPException(status_code=400, detail="Matricule already registered")
 
@@ -168,7 +168,7 @@ async def update_user(
         if not new_matricule:
             raise HTTPException(status_code=400, detail="Matricule cannot be empty")
         if new_matricule != matricule:
-            existing = auth._get_user_by_matricule(new_matricule)
+            existing = auth._get_user(new_matricule)
             if existing:
                 raise HTTPException(
                     status_code=400, detail="Matricule already registered"
