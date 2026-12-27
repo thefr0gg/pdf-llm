@@ -9,7 +9,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from backend.auth.auth import Auth
 from backend.auth.dependency import get_auth
-from backend.database.tables import User
+from backend.database.tables import AuthLog, PdfExtraction, RefreshToken, UploadedPdf, User
+from backend.settings import settings
+from backend.storage.pdf_storage import PdfStorageManager
 from backend.route_models import (
     CreateUserRequest,
     UserResponse,
@@ -170,5 +172,26 @@ async def delete_user(matricule: str, request: Request, auth: Auth = Depends(get
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
+    pdfs = auth.db.query(UploadedPdf).filter(UploadedPdf.user_id == matricule).all()
+    stored_names = [pdf.stored_name for pdf in pdfs]
+    # Sessions and sign-in records do not cascade in the database.
+    for model in (RefreshToken, AuthLog):
+        auth.db.query(model).filter(model.user_id == matricule).delete(
+            synchronize_session=False
+        )
+    auth.db.query(PdfExtraction).filter(
+        PdfExtraction.pdf_id.in_([pdf.id for pdf in pdfs])
+    ).delete(synchronize_session=False)
+    for pdf in pdfs:
+        auth.db.delete(pdf)
+    auth.db.flush()
     auth.db.delete(user)
     auth.db.commit()
+
+    # Files go last, so a failed delete cannot leave records without files.
+    storage = PdfStorageManager(settings.pdf_storage_dir, settings.pdf_max_bytes)
+    for stored_name in stored_names:
+        try:
+            storage.delete(stored_name)
+        except FileNotFoundError:
+            pass
