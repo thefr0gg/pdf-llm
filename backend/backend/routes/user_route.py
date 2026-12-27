@@ -194,7 +194,7 @@ async def delete_user(matricule: str, request: Request, auth: Auth = Depends(get
     auth.db.delete(user)
     auth.db.commit()
 
-    logger.info("Account deleted: matricule=%s by=%s", matricule, current_user.matricule)
+    logger.info("Account deleted: matricule=%r by=%r", matricule, current_user.matricule)
 
     # Files go last, so a failed delete cannot leave records without files.
     storage = PdfStorageManager(settings.pdf_storage_dir, settings.pdf_max_bytes)

@@ -64,7 +64,9 @@ def _user_scopes(user: User) -> list[str]:
 )
 async def register(payload: RegisterRequest, auth: Auth = Depends(get_auth)):
     existing = auth._get_user_by_matricule(payload.matricule)
-    if existing:
+    # Startup promotes this matricule, so the public must never claim it, even
+    # while no account holds it.
+    if existing or payload.matricule == settings.bootstrap_admin_matricule:
         raise HTTPException(status_code=400, detail="Matricule already registered")
 
     user = User(

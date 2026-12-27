@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 from datetime import timedelta
 from pathlib import Path
@@ -14,7 +15,8 @@ from sqlalchemy.pool import StaticPool
 from backend.auth.auth import Auth
 from backend.auth.dependency import get_auth
 from backend.database.tables import AuthLog, Base, PdfExtraction, RefreshToken, UploadedPdf, User
-from backend.routes import user_route
+from backend.route_models import RegisterRequest
+from backend.routes import auth_route, user_route
 from backend.settings import settings
 
 
@@ -90,6 +92,17 @@ class AccountDeletionTests(unittest.TestCase):
         self.assertEqual(response.status_code, 403, response.text)
         with self.sessions() as db:
             self.assertIsNotNone(db.get(User, "chief"))
+
+    def test_the_public_cannot_register_the_bootstrap_matricule(self):
+        db = self.sessions()
+        self.addCleanup(db.close)
+        payload = RegisterRequest(matricule="root", password="long-enough")
+        with patch.object(settings, "bootstrap_admin_matricule", "root"):
+            with self.assertRaises(HTTPException) as caught:
+                asyncio.run(auth_route.register(payload, auth=Auth(db=db)))
+
+        self.assertEqual(caught.exception.status_code, 400)
+        self.assertIsNone(db.get(User, "root"))
 
 
 class RefreshTokenReplayTests(unittest.TestCase):
