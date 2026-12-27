@@ -248,8 +248,7 @@ class Auth(BaseModel):
         user = self._get_user(payload.sub)
 
 
-        if not user:
-
+        if not user or user.deleted_at:
             raise HTTPException(status_code=401, detail="User not found")
 
         # A matricule can be reused; an earlier holder's token must not carry over.
@@ -292,7 +291,7 @@ class Auth(BaseModel):
     # ----------------
     def authenticate_user(self, matricule: str, password: str) -> Optional[User]:
         user = self._get_user_by_matricule(matricule)
-        if not user:
+        if not user or user.deleted_at:
             return None
 
         if not self.verify_password(password, user.password_hash):

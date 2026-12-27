@@ -54,12 +54,15 @@ class AccountDeletionTests(unittest.TestCase):
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
 
-    def test_deleting_a_signed_in_user_removes_their_records_and_files(self):
+    def test_deleting_an_account_keeps_its_history_and_documents(self):
         stored = Path(self.storage_dir.name) / "stored.pdf"
         stored.write_bytes(b"%PDF-1.7")
         with self.sessions() as db:
             auth = Auth(db=db)
-            auth.create_refresh_token("u1", "laptop")
+            db.get(User, "u1").password_hash = auth.hash_password("old-password")
+            db.commit()
+            session = auth.create_refresh_token("u1", "laptop")
+            access = auth.create_access_token("u1", [])
             auth.log_auth_event("u1", "login", "127.0.0.1", "test")
             pdf = UploadedPdf(
                 user_id="u1",
@@ -77,9 +80,41 @@ class AccountDeletionTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 204, response.text)
         with self.sessions() as db:
-            for model in (User, RefreshToken, AuthLog, UploadedPdf, PdfExtraction):
-                self.assertEqual(db.query(model).count(), 0, model.__name__)
-        self.assertFalse(stored.exists())
+            auth = Auth(db=db)
+            user = db.get(User, "u1")
+            self.assertEqual(user.deleted_by, "boss")
+            self.assertIsNotNone(user.deleted_at)
+            self.assertIsNone(auth.authenticate_user("u1", "old-password"))
+            with self.assertRaises(HTTPException):
+                auth.verify_refresh_token(session)
+            with self.assertRaises(HTTPException):
+                auth.get_current_user(SimpleNamespace(cookies={"access_token": access}))
+            self.assertEqual(
+                sorted(log.event_type for log in db.query(AuthLog)),
+                ["account_deleted", "login"],
+            )
+            for model in (RefreshToken, UploadedPdf, PdfExtraction):
+                self.assertEqual(db.query(model).count(), 1, model.__name__)
+        self.assertTrue(stored.exists())
+        self.assertNotIn("u1", [u["matricule"] for u in self.client.get("/api/v1/users/").json()["items"]])
+        self.assertEqual(self.client.get("/api/v1/users/u1").status_code, 404)
+        self.assertEqual(self.client.delete("/api/v1/users/u1").status_code, 404)
+
+    def test_creating_a_deleted_matricule_restores_the_account(self):
+        self.client.delete("/api/v1/users/u1")
+
+        response = self.client.post(
+            "/api/v1/users/", json={"matricule": "u1", "password": "new-password"}
+        )
+
+        self.assertEqual(response.status_code, 201, response.text)
+        with self.sessions() as db:
+            self.assertIsNone(db.get(User, "u1").deleted_at)
+            self.assertIsNotNone(Auth(db=db).authenticate_user("u1", "new-password"))
+            self.assertEqual(
+                sorted(log.event_type for log in db.query(AuthLog)),
+                ["account_deleted", "account_restored"],
+            )
 
     def test_administrators_cannot_be_deleted(self):
         with self.sessions() as db:

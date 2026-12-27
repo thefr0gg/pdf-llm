@@ -5,14 +5,14 @@ User CRUD routes.
 file: backend/backend/routes/user_route.py
 """
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from backend.auth.auth import Auth
 from backend.auth.dependency import get_auth
 from backend.logger import logger
-from backend.database.tables import AuthLog, PdfExtraction, RefreshToken, UploadedPdf, User
-from backend.settings import settings
-from backend.storage.pdf_storage import PdfStorageManager
+from backend.database.tables import User
 from backend.route_models import (
     CreateUserRequest,
     UserResponse,
@@ -28,6 +28,23 @@ def _require_self_or_admin(current_user: User, target_id: str) -> None:
         raise HTTPException(status_code=403, detail="Insufficient permissions")
 
 
+def _get_live_user(auth: Auth, matricule: str) -> User:
+    user = auth._get_user(matricule)
+    if not user or user.deleted_at:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
+
+
+def _log_account_event(auth: Auth, request: Request, matricule: str, event_type: str) -> None:
+    """Add to the account's history; address and agent are the administrator's."""
+    auth.log_auth_event(
+        user_id=matricule,
+        event_type=event_type,
+        ip=request.client.host if request.client else "unknown",
+        user_agent=request.headers.get("user-agent", "")[:512],
+    )
+
+
 @user_router.post("/", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 async def create_user(
     payload: CreateUserRequest,
@@ -39,25 +56,30 @@ async def create_user(
         raise HTTPException(status_code=403, detail="Insufficient permissions")
 
     existing = auth._get_user_by_matricule(payload.matricule)
-    if existing:
+    if existing and not existing.deleted_at:
         raise HTTPException(status_code=400, detail="Matricule already registered")
 
-    user = User(
-        matricule=payload.matricule,
-        first_name=payload.first_name.strip(),
-        family_name=payload.family_name.strip(),
-        password_hash=auth.hash_password(payload.password),
-        is_active=payload.is_active,
-        scopes=",".join(
-            scope
-            for scope, granted in (
-                ("admin", payload.is_admin),
-                ("reviewer", payload.is_reviewer),
-            )
-            if granted
-        ),
+    # A matricule identifies one person, so creating a deleted one again
+    # restores that account along with its history.
+    user = existing or User(matricule=payload.matricule)
+    user.first_name = payload.first_name.strip()
+    user.family_name = payload.family_name.strip()
+    user.password_hash = auth.hash_password(payload.password)
+    user.is_active = payload.is_active
+    user.scopes = ",".join(
+        scope
+        for scope, granted in (
+            ("admin", payload.is_admin),
+            ("reviewer", payload.is_reviewer),
+        )
+        if granted
     )
+    user.deleted_at = None
+    user.deleted_by = None
     auth._save_user(user)
+    if existing:
+        _log_account_event(auth, request, user.matricule, "account_restored")
+        logger.info("Account restored: matricule=%r by=%r", user.matricule, current_user.matricule)
     return user
 
 
@@ -72,7 +94,7 @@ async def list_users(
     if "admin" not in current_user.scopes.split(","):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
 
-    query = auth.db.query(User)
+    query = auth.db.query(User).filter(User.deleted_at.is_(None))
     total = query.count()
     items = query.order_by(User.created_at.desc()).offset(offset).limit(limit).all()
     return UserListResponse(items=items, total=total, limit=limit, offset=offset)
@@ -83,9 +105,7 @@ async def get_user(matricule: str, request: Request, auth: Auth = Depends(get_au
     current_user = auth.get_current_user(request)
     _require_self_or_admin(current_user, matricule)
 
-    user = auth._get_user(matricule)
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+    user = _get_live_user(auth, matricule)
     return user
 
 
@@ -99,9 +119,7 @@ async def update_user(
     current_user = auth.get_current_user(request)
     _require_self_or_admin(current_user, matricule)
 
-    user = auth._get_user(matricule)
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+    user = _get_live_user(auth, matricule)
 
     is_admin = "admin" in current_user.scopes.split(",")
 
@@ -169,37 +187,16 @@ async def delete_user(matricule: str, request: Request, auth: Auth = Depends(get
     if "admin" not in current_user.scopes.split(","):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
 
-    user = auth._get_user(matricule)
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+    user = _get_live_user(auth, matricule)
 
-    # As with disabling. Deleting the bootstrap administrator would also free
-    # its matricule for public registration, to be promoted at the next start.
+    # As with disabling.
     if "admin" in user.scopes.split(","):
         raise HTTPException(status_code=403, detail="Administrator accounts cannot be deleted")
 
-    pdfs = auth.db.query(UploadedPdf).filter(UploadedPdf.user_id == matricule).all()
-    stored_names = [pdf.stored_name for pdf in pdfs]
-    # Sessions and sign-in records do not cascade in the database.
-    for model in (RefreshToken, AuthLog):
-        auth.db.query(model).filter(model.user_id == matricule).delete(
-            synchronize_session=False
-        )
-    auth.db.query(PdfExtraction).filter(
-        PdfExtraction.pdf_id.in_([pdf.id for pdf in pdfs])
-    ).delete(synchronize_session=False)
-    for pdf in pdfs:
-        auth.db.delete(pdf)
-    auth.db.flush()
-    auth.db.delete(user)
-    auth.db.commit()
-
+    user.is_active = False
+    user.deleted_at = datetime.now(timezone.utc)
+    user.deleted_by = current_user.matricule
+    auth._save_user(user)
+    auth.revoke_all_user_tokens(matricule)
+    _log_account_event(auth, request, matricule, "account_deleted")
     logger.info("Account deleted: matricule=%r by=%r", matricule, current_user.matricule)
-
-    # Files go last, so a failed delete cannot leave records without files.
-    storage = PdfStorageManager(settings.pdf_storage_dir, settings.pdf_max_bytes)
-    for stored_name in stored_names:
-        try:
-            storage.delete(stored_name)
-        except FileNotFoundError:
-            pass
