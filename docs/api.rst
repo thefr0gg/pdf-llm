@@ -117,7 +117,7 @@ Prefix ``/api/v1/users``.
      - One account.
    * - ``PATCH /{matricule}``
      - Admin
-     - ``{matricule?, first_name?, family_name?, is_active?, is_reviewer?,
+     - ``{matricule?, first_name?, family_name?, is_active?, is_reviewer?, is_admin?,
        new_password?}``
    * - ``DELETE /{matricule}``
      - Admin

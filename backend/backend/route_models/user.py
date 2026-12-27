@@ -18,6 +18,7 @@ class UserUpdateRequest(BaseModel):
     family_name: Optional[str] = Field(default=None, max_length=100)
     is_active: Optional[bool] = None
     is_reviewer: Optional[bool] = None
+    is_admin: Optional[bool] = None
     new_password: Optional[str] = Field(default=None, min_length=8, max_length=128)
 
 

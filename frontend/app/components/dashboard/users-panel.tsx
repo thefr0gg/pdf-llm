@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Button, Card, Input } from "~/components/common";
 import type { CreateUserRequest, UserListResponse } from "~/services/user.service";
@@ -8,11 +9,19 @@ export interface EditingAccount {
   newMatricule: string;
   firstName: string;
   familyName: string;
-  isActive: boolean;
-  isReviewer: boolean;
   newPassword: string;
   confirmPassword: string;
 }
+
+export type Role = "user" | "reviewer" | "admin";
+
+const roleOf = (scopes: string): Role => {
+  const list = scopes.split(",");
+  return list.includes("admin") ? "admin" : list.includes("reviewer") ? "reviewer" : "user";
+};
+
+// Reads as plain cell content; the list of choices appears only on click.
+const SELECT = "cursor-pointer appearance-none border [field-sizing:content] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-default";
 
 interface UsersPanelProps {
   users: UserListResponse | null;
@@ -25,7 +34,8 @@ interface UsersPanelProps {
   onCreateAccount: (event: React.FormEvent) => void;
   onEditingAccountChange: (account: EditingAccount | null) => void;
   onSaveAccount: (event: React.FormEvent) => void;
-  onToggleAccountStatus: (matricule: string, isActive: boolean) => void;
+  onRoleChange: (matricule: string, role: Role) => void;
+  onStatusChange: (matricule: string, isActive: boolean) => void;
 }
 
 export function UsersPanel({
@@ -39,8 +49,15 @@ export function UsersPanel({
   onCreateAccount,
   onEditingAccountChange,
   onSaveAccount,
-  onToggleAccountStatus,
+  onRoleChange,
+  onStatusChange,
 }: UsersPanelProps) {
+  // Granting or removing admin is confirmed first; a slip in a list is easy.
+  const [pending, setPending] = useState<{ matricule: string; role: Role } | null>(null);
+  const activeAdmins = users?.items.filter((item) => item.is_active && roleOf(item.scopes) === "admin").length ?? 0;
+  // With only part of the list loaded, the server alone can tell who is last.
+  const isOnlyAdmin = (role: Role, isActive: boolean) => role === "admin" && isActive && activeAdmins === 1 && (users?.total ?? 0) <= (users?.items.length ?? 0);
+
   return (
     <>
       <div className="title-rule mb-8 flex flex-wrap items-end justify-between gap-3 pb-3">
@@ -60,50 +77,82 @@ export function UsersPanel({
             <table className="w-full min-w-[40rem] table-fixed text-left text-sm">
               <thead>
                 <tr className="border-b border-line-soft text-xs font-semibold text-ink-muted">
-                  <th className="w-[18%] pb-3">Matricule</th>
-                  <th className="w-[24%] pb-3"><Bilingual fr="Nom" en="Name" /></th>
-                  <th className="w-[14%] pb-3"><Bilingual fr="Rôle" en="Role" /></th>
-                  <th className="w-[16%] pb-3"><Bilingual fr="Statut" en="Status" /></th>
-                  <th className="w-[28%] pb-3 text-right"><Bilingual fr="Actions" en="Actions" /></th>
+                  <th className="w-[20%] pb-3">Matricule</th>
+                  <th className="w-[28%] pb-3"><Bilingual fr="Nom" en="Name" /></th>
+                  <th className="w-[20%] pb-3"><Bilingual fr="Rôle" en="Role" /></th>
+                  <th className="w-[18%] pb-3"><Bilingual fr="Statut" en="Status" /></th>
+                  <th className="w-[14%] pb-3 text-right"><Bilingual fr="Actions" en="Actions" /></th>
                 </tr>
               </thead>
               <tbody>
-                {users?.items.map((item) => (
-                  <tr key={item.matricule} className="border-b border-line-soft last:border-0">
-                    <td className="truncate py-4 pr-3 font-medium text-ink-secondary">{item.matricule}</td>
-                    <td className="truncate py-4 pr-3 text-ink-muted">{[item.first_name, item.family_name].filter(Boolean).join(" ") || "-"}</td>
-                    <td className="py-4 text-ink-muted">{item.scopes.split(",").includes("admin") ? "Admin" : item.scopes.split(",").includes("reviewer") ? <Bilingual fr="Réviseur" en="Reviewer" /> : <Bilingual fr="Utilisateur" en="User" />}</td>
-                    <td className="py-4">
-                      <span className={`inline-flex rounded-[2px] border px-2 py-0.5 text-xs font-medium ${item.is_active ? "border-success-line bg-success-badge text-success" : "border-danger-line bg-danger-bg text-danger"}`}>
-                        <Bilingual fr={item.is_active ? "Actif" : "Inactif"} en={item.is_active ? "Active" : "Inactive"} enClassName="ml-1 inline text-[10px]" />
-                      </span>
-                    </td>
-                    <td className="py-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <Button type="button" size="sm" variant="secondary" onClick={() => onEditingAccountChange({ matricule: item.matricule, newMatricule: item.matricule, firstName: item.first_name || "", familyName: item.family_name || "", isActive: item.is_active, isReviewer: item.scopes.split(",").includes("reviewer"), newPassword: "", confirmPassword: "" })}><Bilingual fr="Modifier" en="Edit" /></Button>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={item.is_active}
-                          aria-disabled={item.scopes.split(",").includes("admin")}
-                          aria-label={item.scopes.split(",").includes("admin") ? `${item.matricule} est administrateur` : item.is_active ? `Désactiver ${item.matricule}` : `Activer ${item.matricule}`}
-                          title={item.scopes.split(",").includes("admin") ? "Un compte administrateur ne peut pas être désactivé" : item.is_active ? "Désactiver le compte" : "Activer le compte"}
-                          disabled={item.scopes.split(",").includes("admin")}
-                          onClick={() => onToggleAccountStatus(item.matricule, item.is_active)}
-                          className={`relative h-6 w-11 shrink-0 cursor-pointer rounded-full border border-brand-strong transition-all duration-200 hover:shadow-md active:scale-95 focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 focus:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60 ${item.is_active ? "bg-brand-strong" : "bg-surface"}`}
+                {users?.items.map((item) => {
+                  const role = roleOf(item.scopes);
+                  // An active administrator cannot be disabled.
+                  const statusLocked = role === "admin" && item.is_active;
+                  return (
+                    <tr key={item.matricule} className="border-b border-line-soft last:border-0">
+                      <td className="truncate py-4 pr-3 font-medium text-ink-secondary">{item.matricule}</td>
+                      <td className="truncate py-4 pr-3 text-ink-muted">{[item.first_name, item.family_name].filter(Boolean).join(" ") || "-"}</td>
+                      <td className="py-4 pr-3">
+                        <select
+                          aria-label={`Rôle de ${item.matricule}`}
+                          title={isOnlyAdmin(role, item.is_active) ? "Le seul administrateur ne peut pas perdre ce rôle" : undefined}
+                          disabled={isOnlyAdmin(role, item.is_active)}
+                          value={role}
+                          onChange={(event) => {
+                            const next = event.target.value as Role;
+                            if (next === "admin" || role === "admin") setPending({ matricule: item.matricule, role: next });
+                            else onRoleChange(item.matricule, next);
+                          }}
+                          className={`${SELECT} -ml-2 rounded-md border-transparent bg-transparent px-2 py-1 text-sm text-ink-muted enabled:hover:border-line-card`}
                         >
-                          <span className={`absolute bottom-0 left-0.5 top-0 m-auto h-5 w-5 rounded-full bg-control-knob shadow-sm ring-1 ring-brand-strong/30 transition-transform duration-200 ${item.is_active ? "translate-x-5" : "translate-x-0"}`} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          <option className="bg-surface text-ink" value="user">Utilisateur</option>
+                          <option className="bg-surface text-ink" value="reviewer">Réviseur</option>
+                          <option className="bg-surface text-ink" value="admin">Admin</option>
+                        </select>
+                      </td>
+                      <td className="py-4 pr-3">
+                        <select
+                          aria-label={`Statut de ${item.matricule}`}
+                          title={statusLocked ? "Un compte administrateur ne peut pas être désactivé" : undefined}
+                          disabled={statusLocked}
+                          value={item.is_active ? "active" : "inactive"}
+                          onChange={(event) => onStatusChange(item.matricule, event.target.value === "active")}
+                          className={`${SELECT} rounded-[2px] px-2 py-0.5 text-xs font-medium ${item.is_active ? "border-success-line bg-success-badge text-success" : "border-danger-line bg-danger-bg text-danger"}`}
+                        >
+                          <option className="bg-surface text-ink" value="active">Actif</option>
+                          <option className="bg-surface text-ink" value="inactive">Inactif</option>
+                        </select>
+                      </td>
+                      <td className="py-4 text-right">
+                        <Button type="button" size="sm" variant="secondary" onClick={() => onEditingAccountChange({ matricule: item.matricule, newMatricule: item.matricule, firstName: item.first_name || "", familyName: item.family_name || "", newPassword: "", confirmPassword: "" })}><Bilingual fr="Modifier" en="Edit" /></Button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </Card>
 
       </div>
+
+      {pending && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPending(null); }}>
+          <div role="alertdialog" aria-modal="true" aria-labelledby="role-title" className="w-full max-w-md sheet animate-rise p-6 shadow-xl">
+            <h2 id="role-title" className="text-base font-semibold text-ink"><Bilingual fr="Changer le rôle" en="Change role" /></h2>
+            <p className="mt-2 text-sm text-ink-muted">
+              {pending.role === "admin"
+                ? <Bilingual fr={`${pending.matricule} pourra gérer les comptes, le modèle et tous les documents.`} en={`${pending.matricule} will manage accounts, the model and every document.`} />
+                : <Bilingual fr={`${pending.matricule} ne sera plus administrateur.`} en={`${pending.matricule} will no longer be an administrator.`} />}
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setPending(null)}><Bilingual fr="Annuler" en="Cancel" /></Button>
+              <Button type="button" onClick={() => { onRoleChange(pending.matricule, pending.role); setPending(null); }}><Bilingual fr="Confirmer" en="Confirm" /></Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {editingAccount && (
         <div
@@ -132,14 +181,6 @@ export function UsersPanel({
               </div>
               <Input label={<Bilingual fr="Nouveau mot de passe" en="New password" />} type="password" value={editingAccount.newPassword} onChange={(event) => onEditingAccountChange({ ...editingAccount, newPassword: event.target.value })} />
               <Input label={<Bilingual fr="Confirmer le nouveau mot de passe" en="Confirm new password" />} type="password" value={editingAccount.confirmPassword} onChange={(event) => onEditingAccountChange({ ...editingAccount, confirmPassword: event.target.value })} />
-              <label className="flex items-center gap-2 text-sm text-ink-secondary">
-                <input type="checkbox" checked={editingAccount.isActive} onChange={(event) => onEditingAccountChange({ ...editingAccount, isActive: event.target.checked })} />
-                <Bilingual fr="Actif" en="Active" />
-              </label>
-              <label className="flex items-center gap-2 text-sm text-ink-secondary">
-                <input type="checkbox" className="h-4 w-4 accent-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface" checked={editingAccount.isReviewer} onChange={(event) => onEditingAccountChange({ ...editingAccount, isReviewer: event.target.checked })} />
-                <Bilingual fr="Réviseur (peut vérifier les extractions de tous)" en="Reviewer (can verify everyone's extractions)" />
-              </label>
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="secondary" onClick={() => onEditingAccountChange(null)}><Bilingual fr="Annuler" en="Cancel" /></Button>
                 <Button type="submit" isLoading={isSaving}><Bilingual fr="Enregistrer les modifications" en="Save changes" /></Button>

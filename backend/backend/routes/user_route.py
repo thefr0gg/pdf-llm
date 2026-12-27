@@ -142,8 +142,19 @@ async def update_user(
             or payload.family_name is not None
             or payload.is_active is not None
             or payload.is_reviewer is not None
+            or payload.is_admin is not None
         ):
             raise HTTPException(status_code=403, detail="Only admins can change account fields")
+
+    # Checked before anything changes: someone must be left to manage accounts.
+    if payload.is_admin is False and "admin" in user.scopes.split(","):
+        others = auth.db.query(User).filter(
+            User.matricule != user.matricule,
+            User.deleted_at.is_(None),
+            User.is_active.is_(True),
+        )
+        if not any("admin" in other.scopes.split(",") for other in others):
+            raise HTTPException(status_code=403, detail="The only administrator cannot lose the admin role")
 
     if payload.matricule is not None:
         new_matricule = payload.matricule.strip()
@@ -164,6 +175,20 @@ async def update_user(
                 auth.db.execute(update(UploadedPdf).where(UploadedPdf.user_id == matricule).values(user_id=new_matricule))
             user.matricule = new_matricule
 
+    # Roles come first, so demoting and disabling can be done in one request.
+    if payload.is_admin is not None or payload.is_reviewer is not None:
+        scopes = set(filter(None, user.scopes.split(",")))
+        for scope, granted in (("admin", payload.is_admin), ("reviewer", payload.is_reviewer)):
+            if granted:
+                scopes.add(scope)
+            elif granted is False:
+                scopes.discard(scope)
+        new_scopes = ",".join(sorted(scopes))
+        if new_scopes != user.scopes:
+            user.scopes = new_scopes
+            _log_account_event(auth, request, matricule, "role_changed")
+            logger.info("Role changed: matricule=%r scopes=%r by=%r", matricule, new_scopes, current_user.matricule)
+
     if payload.first_name is not None:
         user.first_name = payload.first_name.strip()
     if payload.family_name is not None:
@@ -176,13 +201,6 @@ async def update_user(
         user.is_active = payload.is_active
         if not payload.is_active:
             auth.revoke_all_user_tokens(matricule)
-    if payload.is_reviewer is not None:
-        scopes = set(filter(None, user.scopes.split(",")))
-        if payload.is_reviewer:
-            scopes.add("reviewer")
-        else:
-            scopes.discard("reviewer")
-        user.scopes = ",".join(sorted(scopes))
     if payload.new_password is not None:
         if not is_admin:
             raise HTTPException(status_code=403, detail="Only admins can change account passwords")

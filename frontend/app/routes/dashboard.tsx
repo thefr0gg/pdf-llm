@@ -12,7 +12,7 @@ import { AuthService, type Session } from "~/services/auth.service";
 import { PdfService, type PdfExtractionProgress, type PdfExtractionResponse, type PdfOverviewItem, type PdfOverviewResponse, type PdfReviewQueueItem, type UploadedPdf } from "~/services/pdf.service";
 import { UserService, type CreateUserRequest, type HfTokenResponse, type LLMConfig, type UploadedModelFile, type UserListResponse } from "~/services/user.service";
 import { SettingsPanel, type SettingsTab } from "~/components/dashboard/settings-panel";
-import { UsersPanel, type EditingAccount } from "~/components/dashboard/users-panel";
+import { UsersPanel, type EditingAccount, type Role } from "~/components/dashboard/users-panel";
 import { ReviewPanel } from "~/components/dashboard/review-panel";
 import { ReviewerOverview } from "~/components/dashboard/reviewer-overview";
 import { UserOverview } from "~/components/dashboard/user-overview";
@@ -955,8 +955,6 @@ export default function DashboardPage() {
         matricule: editingAccount.newMatricule,
         first_name: editingAccount.firstName,
         family_name: editingAccount.familyName,
-        is_active: editingAccount.isActive,
-        is_reviewer: editingAccount.isReviewer,
         new_password: editingAccount.newPassword || undefined,
       });
       await refreshUsers();
@@ -969,13 +967,30 @@ export default function DashboardPage() {
     }
   };
 
-  const toggleAccountStatus = async (matricule: string, isActive: boolean) => {
+  const changeStatus = async (matricule: string, isActive: boolean) => {
     setError(null);
     setMessage(null);
     try {
-      await UserService.updateUser(matricule, { is_active: !isActive });
+      await UserService.updateUser(matricule, { is_active: isActive });
       await refreshUsers();
-      setMessage(isActive ? "Account disabled. All sessions revoked." : "Account enabled.");
+      setMessage(isActive ? "Compte activé." : "Compte désactivé. Ses sessions sont fermées.");
+    } catch (cause) {
+      setError(formatError(cause));
+    }
+  };
+
+  const changeRole = async (matricule: string, role: Role) => {
+    setError(null);
+    setMessage(null);
+    try {
+      await UserService.updateUser(matricule, { is_admin: role === "admin", is_reviewer: role === "reviewer" });
+      // Having given up your own admin role, start again with the new one.
+      if (matricule === user.matricule && role !== "admin") {
+        window.location.assign("/overview");
+        return;
+      }
+      await refreshUsers();
+      setMessage("Rôle mis à jour.");
     } catch (cause) {
       setError(formatError(cause));
     }
@@ -1940,7 +1955,8 @@ export default function DashboardPage() {
               onCreateAccount={createAccount}
               onEditingAccountChange={setEditingAccount}
               onSaveAccount={saveAccount}
-              onToggleAccountStatus={toggleAccountStatus}
+              onRoleChange={changeRole}
+              onStatusChange={changeStatus}
             />
           )}
       </Shell>

@@ -18,20 +18,23 @@ Create
     **Créer un compte**: matricule, name, family name, password, and optionally
     **Administrateur** and **Réviseur** (Reviewer).
 
+Role and status
+    Choose them from the lists on the account's row. Making an account a
+    reviewer stops it uploading documents; earlier uploads are kept. Granting
+    or removing **Admin** asks for confirmation, and the only active
+    administrator cannot lose it. The bootstrap administrator gets the role
+    back when the server restarts.
+
 Edit
-    Change the matricule, names, password, active state, or reviewer role.
-    Making an account a reviewer stops it uploading documents; earlier uploads
-    are kept.
+    Change the matricule, names, or password.
     Setting a new password signs the user out.
 
 Disable
-    The switch on each row deactivates an account and revokes its sessions.
+    Set the row's status to **Inactif**. This revokes the account's sessions.
     Administrator accounts cannot be disabled.
 
 Things to know:
 
-* The ``admin`` scope can only be set when an account is created (or through the
-  bootstrap settings). It cannot be added or removed later.
 * A role change applies on the user's next request.
 * Only administrators can create accounts, and only they can change a matricule
   or a name.

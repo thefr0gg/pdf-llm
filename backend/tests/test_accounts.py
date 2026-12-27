@@ -135,6 +135,21 @@ class AccountDeletionTests(unittest.TestCase):
         with self.sessions() as db:
             self.assertIsNotNone(db.get(User, "chief"))
 
+    def test_the_only_administrator_keeps_the_role(self):
+        with self.sessions() as db:
+            db.add(User(matricule="chief", password_hash="x", scopes="admin"))
+            db.commit()
+
+        only = self.client.patch("/api/v1/users/chief", json={"is_admin": False})
+        promoted = self.client.patch("/api/v1/users/u1", json={"is_admin": True})
+        demoted = self.client.patch("/api/v1/users/chief", json={"is_admin": False, "is_reviewer": True})
+        last = self.client.patch("/api/v1/users/u1", json={"is_admin": False})
+
+        self.assertEqual(only.status_code, 403, only.text)
+        self.assertEqual(promoted.json()["scopes"], "admin")
+        self.assertEqual(demoted.json()["scopes"], "reviewer")
+        self.assertEqual(last.status_code, 403, last.text)
+
     def test_accounts_cannot_be_created_without_signing_in(self):
         app = FastAPI()
         app.include_router(auth_route.auth_router)

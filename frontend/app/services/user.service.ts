@@ -23,6 +23,7 @@ export interface UpdateUserRequest {
   family_name?: string;
   is_active?: boolean;
   is_reviewer?: boolean;
+  is_admin?: boolean;
   new_password?: string;
 }
 
