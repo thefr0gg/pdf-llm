@@ -388,6 +388,40 @@ class PdfHistoryTests(unittest.TestCase):
         pages = response.json()[0]["ocr_data"]
         self.assertEqual([page["low_confidence"] for page in pages], [["58,9"], None])
 
+    def _pdf_of(self, *page_sizes):
+        import pypdfium2 as pdfium
+
+        document = pdfium.PdfDocument.new()
+        for width, height in page_sizes:
+            document.new_page(width, height)
+        buffer = io.BytesIO()
+        document.save(buffer)
+        document.close()
+        return self._upload(buffer.getvalue()).json()["id"]
+
+    def test_oversized_documents_are_refused(self):
+        many_pages = self._pdf_of((72, 72), (72, 72))
+        huge_page = self._pdf_of((14400, 14400))
+
+        with patch.object(settings, "pdf_max_pages", 1):
+            response = self.client.post(f"/api/v1/pdfs/{many_pages}/extract")
+        self.assertEqual(response.status_code, 422, response.text)
+        self.assertIn("limit is 1", response.json()["detail"])
+
+        response = self.client.get(f"/api/v1/pdfs/{huge_page}/pages/1")
+        self.assertEqual(response.status_code, 422, response.text)
+
+        long_text = {0: {"text": "word " * 100, "predictions": []}}
+        with (
+            patch.object(pdf_route, "recognize_pdf_pages", return_value=long_text),
+            patch.object(pdf_route, "chat_completion") as llm_mock,
+            patch.object(settings, "rag_document_char_budget", 100),
+            patch.object(settings, "llm_max_document_parts", 2),
+        ):
+            response = self.client.post(f"/api/v1/pdfs/{huge_page}/extract")
+        self.assertEqual(response.status_code, 422, response.text)
+        llm_mock.assert_not_called()
+
     def test_ocr_conversion_preserves_json_predictions(self):
         prediction = SimpleNamespace(
             json={

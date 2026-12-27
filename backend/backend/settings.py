@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     pdf_storage_dir: str = "data/pdfs"
     pdf_max_bytes: int = 25 * 1024 * 1024
     pdf_ocr_language: str = "en"
+    # Bounds on the work one document can cause.
+    pdf_max_pages: int = Field(default=50, ge=1)
+    # Pixels of one page rendered at 200 dpi; A1 paper is about 31 million.
+    pdf_max_page_pixels: int = Field(default=50_000_000, ge=1_000_000)
+    llm_max_document_parts: int = Field(default=20, ge=1)
     # OCR lines scored below this are marked as uncertain for the LLM.
     ocr_low_confidence: float = Field(default=0.85, ge=0.0, le=1.0)
 

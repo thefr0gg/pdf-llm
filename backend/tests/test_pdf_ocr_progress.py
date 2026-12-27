@@ -19,6 +19,9 @@ class FakeRenderedPage:
 
 
 class FakePdfPage:
+    def get_size(self):
+        return 595, 842
+
     def render(self, scale):
         return FakeRenderedPage()
 

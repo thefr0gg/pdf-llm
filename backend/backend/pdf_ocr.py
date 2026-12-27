@@ -282,6 +282,10 @@ def _recognized_ocr_data(
     return raw_predictions
 
 
+class PageTooLargeError(ValueError):
+    """A page whose image would exceed ``PDF_MAX_PAGE_PIXELS``."""
+
+
 def render_page(pdf_path: Path, page_index: int) -> Any:
     """Render one page as a PIL image; raise ``IndexError`` if it does not exist."""
     try:
@@ -293,8 +297,13 @@ def render_page(pdf_path: Path, page_index: int) -> Any:
         with pdfium.PdfDocument(str(pdf_path)) as document:
             if not 0 <= page_index < len(document):
                 raise IndexError(page_index)
+            page = document[page_index]
+            width, height = page.get_size()
+            # Checked before rendering: a tiny file can declare a huge page.
+            if width * height * RENDER_SCALE**2 > settings.pdf_max_page_pixels:
+                raise PageTooLargeError(f"Page {page_index + 1} is too large to process")
             # Copied so the image does not borrow PDFium memory.
-            return document[page_index].render(scale=RENDER_SCALE).to_pil().copy()
+            return page.render(scale=RENDER_SCALE).to_pil().copy()
 
 
 def recognize_pdf_pages(

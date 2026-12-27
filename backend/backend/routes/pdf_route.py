@@ -66,7 +66,7 @@ from backend.extraction import (
     split_document,
 )
 from backend.logger import logger
-from backend.pdf_ocr import recognize_pdf_pages, render_page
+from backend.pdf_ocr import PageTooLargeError, recognize_pdf_pages, render_page
 from backend.rag import (
     embedding_model_name,
     index_pdf_chunks,
@@ -628,6 +628,13 @@ async def extract_pdf_data(
         logger.error("PDF extraction failed while reading PDF: pdf_id=%s error=%s", pdf_id, exc, exc_info=True)
         raise HTTPException(status_code=422, detail=f"Could not read PDF: {exc}") from exc
 
+    if page_count > settings.pdf_max_pages:
+        _set_extraction_progress(pdf_id, "failed", "reading_pdf")
+        raise HTTPException(
+            status_code=422,
+            detail=f"This PDF has {page_count} pages; the limit is {settings.pdf_max_pages}.",
+        )
+
     config = get_llm_config()
     ocr_language = config["ocr_language"]
     ocr_started = time.perf_counter()
@@ -659,6 +666,9 @@ async def extract_pdf_data(
                 language=ocr_language,
                 progress_callback=report_ocr_progress,
             )
+        except PageTooLargeError as exc:
+            _set_extraction_progress(pdf_id, "failed", "ocr")
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         except Exception as exc:
             _set_extraction_progress(pdf_id, "failed", "initializing_ocr")
             logger.error("PDF OCR failed: pdf_id=%s error=%s", pdf_id, exc, exc_info=True)
@@ -708,6 +718,15 @@ async def extract_pdf_data(
             detail="OCR did not detect any text in this PDF.",
         )
 
+    # The whole document reaches the model; long ones are split into parts.
+    document_parts = split_document(
+        [page.get("marked_text") or page["text"] for page in ocr_data],
+        settings.rag_document_char_budget,
+    )
+    if len(document_parts) > settings.llm_max_document_parts:
+        _set_extraction_progress(pdf_id, "failed", "preparing_text")
+        raise HTTPException(status_code=422, detail="This PDF has too much text to process.")
+
     document_ocr_confidence = _average_ocr_confidence(ocr_data)
 
     rag_started = time.perf_counter()
@@ -746,11 +765,6 @@ async def extract_pdf_data(
             time.perf_counter() - rag_started,
         )
     references = rag_context.references if rag_context is not None else []
-    # The whole document reaches the model; long ones are split into parts.
-    document_parts = split_document(
-        [page.get("marked_text") or page["text"] for page in ocr_data],
-        settings.rag_document_char_budget,
-    )
     custom_prompt = payload.custom_prompt.strip() if payload and payload.custom_prompt else ""
     llm_started = time.perf_counter()
     _set_extraction_progress(
@@ -1181,6 +1195,8 @@ async def get_pdf_page_image(
         content = await run_in_threadpool(render)
     except IndexError:
         raise HTTPException(status_code=404, detail="Page not found")
+    except PageTooLargeError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
 
     return Response(
         content,
