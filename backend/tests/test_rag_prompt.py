@@ -93,5 +93,18 @@ class SectionTitleTests(unittest.TestCase):
         self.assertEqual(upper.count("REFERENCE RECORDS"), 1)
         self.assertIn('"[removed]: x.pdf"', context)
 
+    def test_folding_cannot_stretch_a_reference_past_its_counted_size(self):
+        passage = ReferencePassage(
+            pdf_id="a",
+            original_name="a.pdf",
+            page_number=1,
+            content="\ufdfa" * 100,  # one character that folds into eighteen
+            similarity=0.9,
+        )
+
+        context = build_extraction_context(selected_text="real", references=[passage])
+
+        self.assertLess(len(context), 500)
+
 if __name__ == "__main__":
     unittest.main()

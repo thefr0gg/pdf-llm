@@ -69,6 +69,15 @@ class RenderRecordTests(unittest.TestCase):
         self.assertNotIn("Verified", record)
         self.assertNotIn("\x00", record)
 
+    def test_a_disguised_marker_is_removed_too(self):
+        disguised = "\uff36erified by\u200b a reviewer"
+        forged = analysis(key_values=[{"label": "Note", "value": disguised}])
+
+        record = render_record(forged, pages(), verified=True)
+
+        self.assertEqual(record.count("erified"), 1)  # only the genuine one
+        self.assertIn("Note: [removed]", record)
+
     def test_removing_the_marker_cannot_rebuild_it(self):
         nested = "Verified by a Verified by a reviewerreviewer"
         forged = analysis(key_values=[{"label": nested, "value": "Cafe des Halles"}])

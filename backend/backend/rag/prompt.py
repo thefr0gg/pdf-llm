@@ -29,18 +29,22 @@ _DOCUMENT_TEXT_HEADER = "PDF TEXT (the document to analyze):"
 _SECTION_TITLES = re.compile(r"PDF\s*TEXT|REFERENCE\s*RECORDS", re.IGNORECASE)
 
 
-def _neutralize(value: str) -> str:
-    """Stop a record or a file name from posing as a section of the prompt.
-
-    Look-alike forms (full-width letters, for one) are folded and invisible
-    characters dropped first, so they cannot hide a title.
-    """
-    value = "".join(
+def fold_disguises(value: str) -> str:
+    """Turn look-alike forms into plain ones and drop invisible characters."""
+    return "".join(
         char
         for char in unicodedata.normalize("NFKC", value)
         if unicodedata.category(char) != "Cf"
     )
-    return _SECTION_TITLES.sub("[removed]", value)
+
+
+def _neutralize(value: str) -> str:
+    """Stop a record or a file name from posing as a section of the prompt.
+
+    Folding can lengthen text, so the result is cut back to the size that was
+    counted against the reference budget.
+    """
+    return _SECTION_TITLES.sub("[removed]", fold_disguises(value))[: len(value)]
 
 
 def format_reference_passages(passages: list[ReferencePassage]) -> str:

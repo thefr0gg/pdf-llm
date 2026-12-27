@@ -15,6 +15,7 @@ from backend.llm.extraction_schema import LLMExtractionData
 from backend.pdf_ocr import layout_text
 from backend.rag.chunking import TextChunk, chunk_page_text
 from backend.rag.embeddings import embed_texts, embedding_model_name
+from backend.rag.prompt import fold_disguises
 from backend.rag.store import index_pdf_chunks
 from backend.settings import settings
 
@@ -33,9 +34,11 @@ def _one_line(value: str) -> str:
     line = " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", value).split())
     # Only render_record may say that a record was verified. The placeholder
     # stops the text around a removed phrase from joining into a new one.
-    return re.sub(
-        re.escape(_VERIFIED.rstrip(".")), "[removed]", line, flags=re.IGNORECASE
-    )
+    marker = re.compile(re.escape(_VERIFIED.rstrip(".")), re.IGNORECASE)
+    # The prompt folds look-alike forms, so look for the phrase the same way.
+    # Other values keep their own characters.
+    folded = fold_disguises(line)
+    return marker.sub("[removed]", folded) if marker.search(folded) else line
 
 
 class _Evidence:
