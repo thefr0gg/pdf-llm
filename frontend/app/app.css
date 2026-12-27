@@ -1,7 +1,17 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Manrope", "Trebuchet MS", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "IBM Plex Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+
+  /* Controls are softly rounded; sheets and stamps are nearly square. */
+  --radius-md: 6px;
+  --radius-lg: 6px;
+  --radius-sheet: 3px;
+
+  --animate-rise: rise 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-stamp: stamp-land 520ms cubic-bezier(0.3, 0, 0.2, 1) both;
 
   --color-canvas: var(--theme-canvas);
   --color-surface: var(--theme-surface);
@@ -41,6 +51,7 @@
 
   --color-highlight: var(--theme-highlight);
   --color-highlight-line: var(--theme-highlight-line);
+  --color-on-highlight: var(--theme-on-highlight);
   --color-danger: var(--theme-danger);
   --color-danger-line: var(--theme-danger-line);
   --color-danger-bg: var(--theme-danger-bg);
@@ -59,123 +70,135 @@
 :root {
   color-scheme: light;
 
-  --theme-canvas: #f5f3f4;
-  --theme-surface: #d3d3d3;
-  --theme-surface-raised: #f5f3f4;
-  --theme-surface-subtle: #f5f3f4;
-  --theme-surface-hover: #e1e1e1;
-  --theme-surface-track: #edf0f3;
-  --theme-control-hover: #d3d3d3;
-  --theme-control-disabled: #d3d3d3;
-  --theme-control-knob: #f5f3f4;
+  --theme-canvas: #f3f6f9;
+  --theme-surface: #ffffff;
+  --theme-surface-raised: #ffffff;
+  --theme-surface-subtle: #f3f6f9;
+  --theme-surface-hover: #e8edf5;
+  --theme-surface-track: #e3e8f1;
+  --theme-control-hover: #e8edf5;
+  --theme-control-disabled: #dde2ec;
+  --theme-control-knob: #ffffff;
 
-  --theme-ink: #161a1d;
-  --theme-ink-secondary: #161a1d;
-  --theme-ink-muted: #62686c;
-  --theme-ink-faint: #62686c;
-  --theme-ink-subtle: #4f5559;
-  --theme-inverse-ink: #f5f3f4;
+  --theme-ink: #141b3c;
+  --theme-ink-secondary: #232b52;
+  --theme-ink-muted: #515a7a;
+  --theme-ink-faint: #5c6585;
+  --theme-ink-subtle: #3b4470;
+  --theme-inverse-ink: #ffffff;
 
-  --theme-line: #b3b5b7;
-  --theme-line-soft: #b3b5b7;
-  --theme-line-card: #bfc0c1;
-  --theme-line-hover: #a7aaac;
-  --theme-line-dashed: #d0d5dd;
-  --theme-line-strong: #817a79;
+  --theme-line: #cbd3e1;
+  --theme-line-soft: #dee4ee;
+  --theme-line-card: #cbd3e1;
+  --theme-line-hover: #7c86a8;
+  --theme-line-dashed: #b7c0d6;
+  --theme-line-strong: #7c86a8;
 
-  --theme-brand: #b1a7a6;
-  --theme-brand-hover: #9f9695;
-  --theme-brand-strong: #817a79;
-  --theme-on-brand: #161a1d;
+  --theme-brand: #2436a8;
+  --theme-brand-hover: #1b2a88;
+  --theme-brand-strong: #1b2a88;
+  --theme-on-brand: #ffffff;
 
-  --theme-overlay: rgba(16, 24, 40, 0.5);
-  --theme-focus: #b1a7a6;
-  --theme-row-hover: rgba(211, 211, 211, 0.32);
+  --theme-overlay: rgba(14,19,48,0.55);
+  --theme-focus: #2436a8;
+  --theme-row-hover: rgba(36,54,168,0.05);
 
-  --theme-success: #067647;
-  --theme-success-line: #abefc6;
-  --theme-success-bg: #f6fef9;
-  --theme-success-badge: #dcfae6;
+  --theme-success: #17704a;
+  --theme-success-line: #9fd6bc;
+  --theme-success-bg: #f1faf5;
+  --theme-success-badge: #dcf2e7;
 
-  --theme-highlight: #fef0c7;
-  --theme-highlight-line: #dc6803;
-  --theme-danger: #b42318;
-  --theme-danger-line: #fda29b;
-  --theme-danger-bg: #fee4e2;
-  --theme-danger-bg-hover: #fecdca;
-  --theme-danger-bg-soft: #fffbfa;
+  --theme-highlight: #ffe45c;
+  --theme-on-highlight: #141b3c;
+  --theme-highlight-line: #a87b00;
+  --theme-danger: #c22f2f;
+  --theme-danger-line: #e9a5a5;
+  --theme-danger-bg: #fbe9e9;
+  --theme-danger-bg-hover: #f6d6d6;
+  --theme-danger-bg-soft: #fef6f6;
 
-  --theme-code-key: #817a79;
-  --theme-code-literal: #655f5e;
+  --theme-code-key: #2436a8;
+  --theme-code-literal: #17704a;
 
-  --theme-preview-light: #f5f3f4;
-  --theme-preview-light-ink: #161a1d;
-  --theme-preview-dark: #181d21;
-  --theme-preview-dark-ink: #f5f3f4;
+  --theme-preview-light: #f3f6f9;
+  --theme-preview-light-ink: #141b3c;
+  --theme-preview-dark: #0e1330;
+  --theme-preview-dark-ink: #e8ecfa;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --theme-canvas: #0f1215;
-  --theme-surface: #181d21;
-  --theme-surface-raised: #20262b;
-  --theme-surface-subtle: #22292e;
-  --theme-surface-hover: #2c343a;
-  --theme-surface-track: #2c343a;
-  --theme-control-hover: #343d44;
-  --theme-control-disabled: #2f373d;
-  --theme-control-knob: #f0ecec;
+  --theme-canvas: #0e1330;
+  --theme-surface: #171d42;
+  --theme-surface-raised: #1e2550;
+  --theme-surface-subtle: #12183a;
+  --theme-surface-hover: #29316a;
+  --theme-surface-track: #262e5e;
+  --theme-control-hover: #29316a;
+  --theme-control-disabled: #232a52;
+  --theme-control-knob: #ffffff;
 
-  --theme-ink: #f5f3f4;
-  --theme-ink-secondary: #e5e1e2;
-  --theme-ink-muted: #b0aaab;
-  --theme-ink-faint: #928c8e;
-  --theme-ink-subtle: #c2bcbe;
-  --theme-inverse-ink: #f5f3f4;
+  --theme-ink: #e8ecfa;
+  --theme-ink-secondary: #d3d9f2;
+  --theme-ink-muted: #a9b2d6;
+  --theme-ink-faint: #98a1c8;
+  --theme-ink-subtle: #c0c8e8;
+  --theme-inverse-ink: #ffffff;
 
-  --theme-line: #394147;
-  --theme-line-soft: #2f363c;
-  --theme-line-card: #3f474e;
-  --theme-line-hover: #5b656d;
-  --theme-line-dashed: #414a51;
-  --theme-line-strong: #6d757b;
+  --theme-line: #313a70;
+  --theme-line-soft: #272f5e;
+  --theme-line-card: #313a70;
+  --theme-line-hover: #6a76b0;
+  --theme-line-dashed: #3b457f;
+  --theme-line-strong: #6a76b0;
 
-  --theme-brand: #c7bcbb;
-  --theme-brand-hover: #d8cecd;
-  --theme-brand-strong: #a79d9c;
-  --theme-on-brand: #161a1d;
+  --theme-brand: #8ea2ff;
+  --theme-brand-hover: #a9b8ff;
+  --theme-brand-strong: #b4c2ff;
+  --theme-on-brand: #0e1330;
 
-  --theme-overlay: rgba(0, 0, 0, 0.68);
-  --theme-focus: #c7bcbb;
-  --theme-row-hover: rgba(255, 255, 255, 0.045);
+  --theme-overlay: rgba(3,5,18,0.72);
+  --theme-focus: #8ea2ff;
+  --theme-row-hover: rgba(142,162,255,0.07);
 
-  --theme-success: #8fe3b0;
-  --theme-success-line: #2f6a4a;
-  --theme-success-bg: #15251d;
-  --theme-success-badge: #1b3a2b;
+  --theme-success: #72d3a4;
+  --theme-success-line: #2b6a50;
+  --theme-success-bg: #12281f;
+  --theme-success-badge: #173a2c;
 
-  --theme-highlight: #4a3512;
-  --theme-highlight-line: #f79009;
-  --theme-danger: #ffaaa2;
-  --theme-danger-line: #7a3d3d;
-  --theme-danger-bg: #33201f;
-  --theme-danger-bg-hover: #442827;
-  --theme-danger-bg-soft: #291c1c;
+  --theme-highlight: #e8c93a;
+  --theme-on-highlight: #141b3c;
+  --theme-highlight-line: #ffd83d;
+  --theme-danger: #ff8079;
+  --theme-danger-line: #7c3b46;
+  --theme-danger-bg: #35192b;
+  --theme-danger-bg-hover: #46202f;
+  --theme-danger-bg-soft: #2a1528;
 
-  --theme-code-key: #c7bcbb;
-  --theme-code-literal: #e0d6d5;
+  --theme-code-key: #8ea2ff;
+  --theme-code-literal: #72d3a4;
 
-  --theme-preview-light: #f5f3f4;
-  --theme-preview-light-ink: #161a1d;
-  --theme-preview-dark: #181d21;
-  --theme-preview-dark-ink: #f5f3f4;
+  --theme-preview-light: #f3f6f9;
+  --theme-preview-light-ink: #141b3c;
+  --theme-preview-dark: #0e1330;
+  --theme-preview-dark-ink: #e8ecfa;
 }
 
 html,
 body {
   background: var(--theme-canvas);
   color: var(--theme-ink);
+}
+
+body {
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
+  letter-spacing: -0.012em;
 }
 
 button,
@@ -188,23 +211,102 @@ a {
 
 button:not(:disabled),
 [role="button"] {
-  transition-property: color, background-color, border-color, box-shadow;
-  transition-duration: 180ms;
+  transition-property: color, background-color, border-color, box-shadow, transform;
+  transition-duration: 160ms;
   transition-timing-function: ease-out;
 }
 
 button:focus-visible,
 [role="button"]:focus-visible,
 a:focus-visible,
-input:focus-visible {
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
   outline: 2px solid var(--theme-focus);
   outline-offset: 2px;
 }
 
 tr {
-  transition: background-color 180ms ease-out;
+  transition: background-color 160ms ease-out;
 }
 
-tr:hover {
+tbody tr:hover {
   background-color: var(--theme-row-hover);
+}
+
+@layer components {
+  /* A sheet of paper with the carbon-blue head of a form. */
+  .sheet {
+    background: var(--theme-surface);
+    border: 1px solid var(--theme-line);
+    border-top: 3px solid var(--theme-brand);
+    border-radius: var(--radius-sheet);
+  }
+
+  /* The rule under a page title. */
+  .title-rule {
+    border-bottom: 3px double var(--theme-brand);
+  }
+
+  /* Status printed with a rubber stamp; the only place for capitals. */
+  .stamp {
+    display: inline-block;
+    padding: 0.15rem 0.6rem;
+    border: 3px double currentColor;
+    border-radius: 2px;
+    font-family: var(--font-display);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transform: rotate(-4deg);
+    white-space: nowrap;
+  }
+
+  /* A highlighter pass over text that needs checking. */
+  .marker-swipe {
+    background-image: linear-gradient(var(--theme-highlight), var(--theme-highlight));
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    color: var(--theme-on-highlight);
+    animation: marker-swipe 600ms ease-out both;
+    animation-delay: var(--delay, 0ms);
+  }
+
+  /* Page load: each direct child arrives a moment after the one before. */
+  .reveal > * {
+    animation: var(--animate-rise);
+  }
+  .reveal > :nth-child(2) { animation-delay: 70ms; }
+  .reveal > :nth-child(3) { animation-delay: 140ms; }
+  .reveal > :nth-child(4) { animation-delay: 210ms; }
+  .reveal > :nth-child(n + 5) { animation-delay: 280ms; }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+@keyframes stamp-land {
+  0% { opacity: 0; transform: rotate(-14deg) scale(2); }
+  65% { opacity: 1; transform: rotate(-4deg) scale(0.94); }
+  100% { opacity: 1; transform: rotate(-4deg) scale(1); }
+}
+
+@keyframes marker-swipe {
+  from { background-size: 0% 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-delay: 0ms !important;
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+  /* Spinners still have to turn to read as busy. */
+  .animate-spin {
+    animation-duration: 1.5s !important;
+  }
 }
