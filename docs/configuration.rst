@@ -257,6 +257,9 @@ Compose variables
    * - ``LLAMA_N_GPU_LAYERS``
      - ``0``
      - Layers on the GPU (``-1`` for all)
+   * - ``LLAMA_CACHE_RAM``
+     - ``1024``
+     - Prompt cache in RAM, in MiB. llama.cpp's own default (8 GB) can exhaust a Docker VM and get the server killed.
    * - ``BACKEND_IMAGE``, ``FRONTEND_IMAGE``
      - ``pdf-llm-*:latest``
      - Image names

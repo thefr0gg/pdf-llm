@@ -37,6 +37,10 @@ services:
       - ${LLAMA_CTX_SIZE:-16384}
       - --n-gpu-layers
       - ${LLAMA_N_GPU_LAYERS:-0}
+      # Prompt cache in RAM, in MiB. llama.cpp allows 8 GB by default, more than a
+      # Docker VM usually has, and is then killed for lack of memory.
+      - --cache-ram
+      - ${LLAMA_CACHE_RAM:-1024}
 
   backend:
     image: ${BACKEND_IMAGE:-pdf-llm-backend:latest}
