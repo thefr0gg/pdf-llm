@@ -39,6 +39,8 @@
   --color-success-bg: var(--theme-success-bg);
   --color-success-badge: var(--theme-success-badge);
 
+  --color-highlight: var(--theme-highlight);
+  --color-highlight-line: var(--theme-highlight-line);
   --color-danger: var(--theme-danger);
   --color-danger-line: var(--theme-danger-line);
   --color-danger-bg: var(--theme-danger-bg);
@@ -95,6 +97,8 @@
   --theme-success-bg: #f6fef9;
   --theme-success-badge: #dcfae6;
 
+  --theme-highlight: #fef0c7;
+  --theme-highlight-line: #dc6803;
   --theme-danger: #b42318;
   --theme-danger-line: #fda29b;
   --theme-danger-bg: #fee4e2;
@@ -151,6 +155,8 @@
   --theme-success-bg: #15251d;
   --theme-success-badge: #1b3a2b;
 
+  --theme-highlight: #4a3512;
+  --theme-highlight-line: #f79009;
   --theme-danger: #ffaaa2;
   --theme-danger-line: #7a3d3d;
   --theme-danger-bg: #33201f;
@@ -182,14 +188,9 @@ a {
 
 button:not(:disabled),
 [role="button"] {
-  transition-property: color, background-color, border-color, box-shadow, transform;
+  transition-property: color, background-color, border-color, box-shadow;
   transition-duration: 180ms;
   transition-timing-function: ease-out;
-}
-
-button:not(:disabled):active,
-[role="button"]:active {
-  transform: translateY(1px);
 }
 
 button:focus-visible,

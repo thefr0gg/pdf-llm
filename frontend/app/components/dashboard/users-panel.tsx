@@ -9,6 +9,7 @@ export interface EditingAccount {
   firstName: string;
   familyName: string;
   isActive: boolean;
+  isReviewer: boolean;
   newPassword: string;
   confirmPassword: string;
 }
@@ -71,7 +72,7 @@ export function UsersPanel({
                   <tr key={item.matricule} className="border-b border-line-soft last:border-0">
                     <td className="truncate py-4 pr-3 font-medium text-ink-secondary">{item.matricule}</td>
                     <td className="truncate py-4 pr-3 text-ink-muted">{[item.first_name, item.family_name].filter(Boolean).join(" ") || "-"}</td>
-                    <td className="py-4 text-ink-muted">{item.scopes.split(",").includes("admin") ? "Admin" : "User"}</td>
+                    <td className="py-4 text-ink-muted">{item.scopes.split(",").includes("admin") ? "Admin" : item.scopes.split(",").includes("reviewer") ? <Bilingual fr="Réviseur" en="Reviewer" /> : <Bilingual fr="Utilisateur" en="User" />}</td>
                     <td className="py-4">
                       <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ${item.is_active ? "border-success-line bg-success-badge text-success" : "border-danger-line bg-danger-bg text-danger"}`}>
                         <Bilingual fr={item.is_active ? "Actif" : "Inactif"} en={item.is_active ? "Active" : "Inactive"} enClassName="ml-1 inline text-[10px]" />
@@ -79,7 +80,7 @@ export function UsersPanel({
                     </td>
                     <td className="py-4 text-right">
                       <div className="flex justify-end gap-2">
-                        <Button type="button" size="sm" variant="secondary" onClick={() => onEditingAccountChange({ matricule: item.matricule, newMatricule: item.matricule, firstName: item.first_name || "", familyName: item.family_name || "", isActive: item.is_active, newPassword: "", confirmPassword: "" })}><Bilingual fr="Modifier" en="Edit" /></Button>
+                        <Button type="button" size="sm" variant="secondary" onClick={() => onEditingAccountChange({ matricule: item.matricule, newMatricule: item.matricule, firstName: item.first_name || "", familyName: item.family_name || "", isActive: item.is_active, isReviewer: item.scopes.split(",").includes("reviewer"), newPassword: "", confirmPassword: "" })}><Bilingual fr="Modifier" en="Edit" /></Button>
                         <button
                           type="button"
                           role="switch"
@@ -135,6 +136,10 @@ export function UsersPanel({
                 <input type="checkbox" checked={editingAccount.isActive} onChange={(event) => onEditingAccountChange({ ...editingAccount, isActive: event.target.checked })} />
                 <Bilingual fr="Actif" en="Active" />
               </label>
+              <label className="flex items-center gap-2 text-sm text-ink-secondary">
+                <input type="checkbox" className="h-4 w-4 accent-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface" checked={editingAccount.isReviewer} onChange={(event) => onEditingAccountChange({ ...editingAccount, isReviewer: event.target.checked })} />
+                <Bilingual fr="Réviseur (peut vérifier les extractions de tous)" en="Reviewer (can verify everyone's extractions)" />
+              </label>
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="secondary" onClick={() => onEditingAccountChange(null)}><Bilingual fr="Annuler" en="Cancel" /></Button>
                 <Button type="submit" isLoading={isSaving}><Bilingual fr="Enregistrer les modifications" en="Save changes" /></Button>
@@ -164,6 +169,9 @@ export function UsersPanel({
               <Input label={<Bilingual fr="Confirmer le mot de passe" en="Confirm password" />} type="password" value={createData.confirmPassword} onChange={(event) => onCreateDataChange({ ...createData, confirmPassword: event.target.value })} required />
               <label className="flex items-center gap-2 text-sm text-ink-secondary">
                 <input type="checkbox" className="h-4 w-4 accent-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface" checked={createData.is_admin} onChange={(event) => onCreateDataChange({ ...createData, is_admin: event.target.checked })} /> <Bilingual fr="Administrateur" en="Administrator" />
+              </label>
+              <label className="flex items-center gap-2 text-sm text-ink-secondary">
+                <input type="checkbox" className="h-4 w-4 accent-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface" checked={createData.is_reviewer ?? false} onChange={(event) => onCreateDataChange({ ...createData, is_reviewer: event.target.checked })} /> <Bilingual fr="Réviseur" en="Reviewer" />
               </label>
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="secondary" onClick={() => onShowCreate(false)}><Bilingual fr="Annuler" en="Cancel" /></Button>

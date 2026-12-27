@@ -10,6 +10,7 @@ export default [
   route("settings/password", "routes/dashboard.tsx", { id: "settings-password" }),
   route("settings/devices", "routes/dashboard.tsx", { id: "settings-devices" }),
   route("users", "routes/dashboard.tsx", { id: "users" }),
+  route("review", "routes/dashboard.tsx", { id: "review" }),
   route("model", "routes/dashboard.tsx", { id: "model" }),
   route("*", "routes/not-found.tsx", { id: "not-found" }),
 ] satisfies RouteConfig;

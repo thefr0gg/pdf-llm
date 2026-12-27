@@ -146,12 +146,37 @@ export interface PdfExtractionResponse {
   rag_indexed_chunks: number | null;
   rag_duration_ms: number | null;
   created_at: string;
+  corrected_analysis: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+}
+
+export interface PdfReviewQueueItem {
+  pdf_id: string;
+  extraction_id: string;
+  original_name: string;
+  uploader_name: string;
+  extracted_at: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
 }
 
 export interface PdfOcrPageData {
   page: number;
   text: string;
   predictions: Record<string, unknown>[];
+  /** Absent on results saved before rows were rebuilt. */
+  low_confidence?: string[];
+}
+
+async function fetchBlob(path: string): Promise<Blob> {
+  const url = `${import.meta.env.VITE_API_URL || "http://localhost:8000"}${path}`;
+  let response = await fetchApiResponse(url, { credentials: "include" });
+  if (response.status === 401 && (await refreshAuthSession())) {
+    response = await fetchApiResponse(url, { credentials: "include" });
+  }
+  if (!response.ok) throw new Error("Could not load PDF");
+  return response.blob();
 }
 
 export class PdfService {
@@ -182,14 +207,8 @@ export class PdfService {
     return apiClient.get<PdfUploadLimitResponse>(API_ENDPOINTS.PDFS.UPLOAD_LIMIT);
   }
 
-  static async download(pdf: UploadedPdf): Promise<void> {
-    const response = await fetchApiResponse(
-      `${import.meta.env.VITE_API_URL || "http://localhost:8000"}${API_ENDPOINTS.PDFS.DOWNLOAD(pdf.id)}`,
-      { credentials: "include" },
-    );
-    if (!response.ok) throw new Error("Could not download PDF");
-
-    const blob = await response.blob();
+  static async download(pdf: Pick<UploadedPdf, "id" | "original_name">): Promise<void> {
+    const blob = await fetchBlob(API_ENDPOINTS.PDFS.DOWNLOAD(pdf.id));
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -357,6 +376,19 @@ export class PdfService {
 
   static async listExtractions(id: string): Promise<PdfExtractionResponse[]> {
     return apiClient.get<PdfExtractionResponse[]>(`${API_ENDPOINTS.PDFS.DOWNLOAD(id)}/extractions`);
+  }
+
+  static async getReviewQueue(reviewed: boolean): Promise<PdfReviewQueueItem[]> {
+    return apiClient.get<PdfReviewQueueItem[]>(`${API_ENDPOINTS.PDFS.REVIEW_QUEUE}?reviewed=${reviewed}`);
+  }
+
+  static async review(id: string, extractionId: string, data: LlmExtractionData): Promise<PdfExtractionResponse> {
+    return apiClient.put<PdfExtractionResponse>(API_ENDPOINTS.PDFS.REVIEW(id, extractionId), data);
+  }
+
+  /** One page as an image, in the pixel space of the OCR boxes. */
+  static async fetchPageImage(id: string, page: number): Promise<Blob> {
+    return fetchBlob(API_ENDPOINTS.PDFS.PAGE_IMAGE(id, page));
   }
 
   static async delete(id: string): Promise<void> {

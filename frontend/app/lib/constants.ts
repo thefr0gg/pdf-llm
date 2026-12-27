@@ -31,5 +31,8 @@ export const API_ENDPOINTS = {
     EXTRACTION_PROGRESS_WS: (id: string) => `${API_V1}/pdfs/${id}/extraction-progress/ws`,
     DOWNLOAD: (id: string) => `${API_V1}/pdfs/${id}`,
     DELETE: (id: string) => `${API_V1}/pdfs/${id}`,
+    PAGE_IMAGE: (id: string, page: number) => `${API_V1}/pdfs/${id}/pages/${page}`,
+    REVIEW_QUEUE: `${API_V1}/pdfs/review-queue`,
+    REVIEW: (id: string, extractionId: string) => `${API_V1}/pdfs/${id}/extractions/${extractionId}/review`,
   },
 };

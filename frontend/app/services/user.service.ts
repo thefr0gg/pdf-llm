@@ -13,6 +13,7 @@ export interface CreateUserRequest {
   password: string;
   is_active?: boolean;
   is_admin?: boolean;
+  is_reviewer?: boolean;
 }
 
 export interface UpdateUserRequest {
@@ -20,6 +21,7 @@ export interface UpdateUserRequest {
   first_name?: string;
   family_name?: string;
   is_active?: boolean;
+  is_reviewer?: boolean;
   new_password?: string;
 }
 

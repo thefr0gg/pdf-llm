@@ -45,7 +45,7 @@ export function SettingsPanel({
             key={id}
             type="button"
             onClick={() => onTabChange(id)}
-            className={`min-w-0 cursor-pointer rounded-md px-3 py-2.5 text-center text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm ${activeTab === id ? "bg-brand text-on-brand" : "text-ink-muted hover:bg-surface-hover hover:text-ink-secondary"}`}
+            className={`min-w-0 cursor-pointer rounded-md px-3 py-2.5 text-center text-sm font-medium transition-colors duration-150 hover:shadow-sm ${activeTab === id ? "bg-brand text-on-brand" : "text-ink-muted hover:bg-surface-hover hover:text-ink-secondary"}`}
           >
             {label}
           </button>
@@ -66,7 +66,7 @@ export function SettingsPanel({
                   role="radio"
                   aria-checked={selected}
                   onClick={() => onAppearanceChange(value)}
-                  className={`relative flex min-h-24 cursor-pointer items-center gap-3 rounded-lg border p-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 ${selected ? "border-brand-strong bg-brand text-on-brand" : "border-line text-ink-muted hover:border-brand-strong hover:bg-surface-subtle"}`}
+                  className={`relative flex min-h-24 cursor-pointer items-center gap-3 rounded-lg border p-3 text-left transition-colors duration-150 hover:shadow-md ${selected ? "border-brand-strong bg-brand text-on-brand" : "border-line text-ink-muted hover:border-brand-strong hover:bg-surface-subtle"}`}
                 >
                   <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md ${value === "dark" ? "bg-preview-dark text-preview-dark-ink ring-1 ring-line" : value === "light" ? "bg-preview-light text-preview-light-ink ring-1 ring-line" : "bg-brand text-on-brand"}`}>
                     <Icon className="h-5 w-5" aria-hidden="true" />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { LogOut, X, Eye, EyeOff, ArrowLeft, History, RefreshCw, Home, File, Play, Download, Trash2, Users, Server, Settings, Upload, Copy, Check } from "lucide-react";
+import { LogOut, X, Eye, EyeOff, ArrowLeft, History, RefreshCw, Home, File, Play, Download, Trash2, Users, Server, Settings, Upload, Copy, Check, ClipboardCheck } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import type { Route } from "./+types/dashboard";
 import { Button, Card, Input, Loader } from "~/components/common";
@@ -13,6 +13,7 @@ import { PdfService, type PdfExtractionProgress, type PdfExtractionResponse, typ
 import { UserService, type CreateUserRequest, type HfTokenResponse, type LLMConfig, type UploadedModelFile, type UserListResponse } from "~/services/user.service";
 import { SettingsPanel, type SettingsTab } from "~/components/dashboard/settings-panel";
 import { UsersPanel, type EditingAccount } from "~/components/dashboard/users-panel";
+import { ReviewPanel } from "~/components/dashboard/review-panel";
 import { Toast } from "~/components/toast";
 import { Bilingual } from "~/lib/i18n";
 import { useAppearance } from "~/lib/theme";
@@ -24,7 +25,7 @@ export function meta({}: Route.MetaArgs) {
   ];
 }
 
-type Tab = "overview" | "documents" | "settings" | "users" | "model";
+type Tab = "overview" | "documents" | "settings" | "users" | "model" | "review";
 
 const OCR_LANGUAGES = [
   { code: "fr", label: <Bilingual fr="Français" en="French" /> },
@@ -158,7 +159,12 @@ function PdfExtractionDetails({
       </div>
       <p className="mt-1 text-xs text-ink-faint">{extraction.page_count} pages</p>
       <ExtractionMetrics extraction={extraction} fallbackPdfSizeBytes={fallbackPdfSizeBytes} />
-      <LlmResponseBlock value={extraction.analysis} maxHeightClassName="max-h-96" />
+      {extraction.reviewed_at && (
+        <p className="mt-3 text-xs font-medium text-success">
+          <Bilingual fr={`Vérifié par ${extraction.reviewed_by}`} en={`Verified by ${extraction.reviewed_by}`} />
+        </p>
+      )}
+      <LlmResponseBlock value={extraction.corrected_analysis ?? extraction.analysis} maxHeightClassName="max-h-96" />
       <details className="mt-3">
         <summary className="cursor-pointer text-sm font-medium text-ink-muted">
           <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />
@@ -376,10 +382,11 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const isAdmin = user?.scopes.split(",").includes("admin") ?? false;
+  const canReview = isAdmin || (user?.scopes.split(",").includes("reviewer") ?? false);
 
   const [activeTab, setActiveTab] = useState<Tab>(() => {
     const segment = location.pathname.split("/")[1] as Tab | undefined;
-    return segment === "overview" || segment === "documents" || segment === "settings" || segment === "users" || segment === "model"
+    return segment === "overview" || segment === "documents" || segment === "settings" || segment === "users" || segment === "model" || segment === "review"
       ? segment
       : "documents";
   });
@@ -453,6 +460,7 @@ export default function DashboardPage() {
     confirmPassword: "",
     is_active: true,
     is_admin: false,
+    is_reviewer: false,
   });
   const sessionDocuments = documents.filter((pdf) => sessionPdfIds.has(pdf.id));
   const filteredHistoryDocuments = [...documents]
@@ -510,7 +518,7 @@ export default function DashboardPage() {
   useEffect(() => {
     const segments = location.pathname.split("/").filter(Boolean);
     const tab = segments[0] as Tab | undefined;
-    if (tab === "overview" || tab === "documents" || tab === "settings" || tab === "users" || tab === "model") {
+    if (tab === "overview" || tab === "documents" || tab === "settings" || tab === "users" || tab === "model" || tab === "review") {
       setActiveTab(tab);
     } else {
       setActiveTab("documents");
@@ -867,8 +875,9 @@ export default function DashboardPage() {
         password: createData.password,
         is_active: createData.is_active,
         is_admin: createData.is_admin,
+        is_reviewer: createData.is_reviewer,
       });
-      setCreateData({ matricule: "", first_name: "", family_name: "", password: "", confirmPassword: "", is_active: true, is_admin: false });
+      setCreateData({ matricule: "", first_name: "", family_name: "", password: "", confirmPassword: "", is_active: true, is_admin: false, is_reviewer: false });
       setShowCreateAccount(false);
       await refreshUsers();
       setMessage("Compte créé.");
@@ -970,6 +979,7 @@ export default function DashboardPage() {
         first_name: editingAccount.firstName,
         family_name: editingAccount.familyName,
         is_active: editingAccount.isActive,
+        is_reviewer: editingAccount.isReviewer,
         new_password: editingAccount.newPassword || undefined,
       });
       await refreshUsers();
@@ -1056,6 +1066,12 @@ export default function DashboardPage() {
         <Bilingual fr="Documents" en="Documents" />
       </div>
     ) },
+    ...(canReview ? [{ id: "review" as Tab, label: (
+      <div className="flex items-center gap-2">
+        <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+        <Bilingual fr="Vérification" en="Review" />
+      </div>
+    ) }] : []),
     ...(isAdmin ? [{ id: "users" as Tab, label: (
       <div className="flex items-center gap-2">
         <Users className="h-4 w-4" aria-hidden="true" />
@@ -1183,6 +1199,7 @@ export default function DashboardPage() {
                 )}
                 {activeTab === "settings" && <Bilingual fr="Paramètres" en="Settings" />}
                 {activeTab === "model" && <Bilingual fr="Configuration du modèle" en="Model configuration" />}
+                {activeTab === "review" && <Bilingual fr="Vérification" en="Review" />}
               </h1>
             </div>
             {activeTab === "model" && isAdmin && (
@@ -1642,7 +1659,7 @@ export default function DashboardPage() {
                         <History className="mr-2 h-4 w-4" aria-hidden="true" />
                         <Bilingual fr="Historique" en="History" />
                       </Button>
-                      <label className={`inline-flex h-10 cursor-pointer items-center rounded-md bg-brand px-4 text-sm font-medium text-on-brand shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand-strong hover:shadow-md active:translate-y-0 active:shadow-sm ${isUploading || isBatchExtracting || !!isExtracting || !isUploadLimitLoaded ? "pointer-events-none opacity-60" : ""}`}>
+                      <label className={`inline-flex h-10 cursor-pointer items-center rounded-md bg-brand px-4 text-sm font-medium text-on-brand shadow-sm transition-colors duration-150 hover:bg-brand-strong hover:shadow-md ${isUploading || isBatchExtracting || !!isExtracting || !isUploadLimitLoaded ? "pointer-events-none opacity-60" : ""}`}>
                         {isUploading ? <Bilingual fr="Téléversement..." en="Uploading PDFs..." /> : <Bilingual fr="Téléverser des PDF" en="Upload PDFs" />}
                         <input type="file" accept="application/pdf,.pdf" className="hidden" multiple onChange={uploadPdfs} disabled={isUploading || isBatchExtracting || !!isExtracting || !isUploadLimitLoaded} />
                       </label>
@@ -1852,7 +1869,7 @@ export default function DashboardPage() {
                         role="radio"
                         aria-checked={llmConfig.ocr_language === lang.code}
                         onClick={() => setLlmConfig((current) => ({ ...current, ocr_language: lang.code }))}
-                        className={`cursor-pointer rounded-lg border px-3 py-2 text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm ${llmConfig.ocr_language === lang.code ? "bg-brand border-brand-strong text-on-brand" : "border-line-card text-ink-muted hover:border-line-hover hover:bg-surface-subtle hover:text-ink-secondary"}`}
+                        className={`cursor-pointer rounded-lg border px-3 py-2 text-sm font-medium transition-colors duration-150 hover:shadow-sm ${llmConfig.ocr_language === lang.code ? "bg-brand border-brand-strong text-on-brand" : "border-line-card text-ink-muted hover:border-line-hover hover:bg-surface-subtle hover:text-ink-secondary"}`}
                       >
                         {lang.label}
                       </button>
@@ -1972,6 +1989,10 @@ export default function DashboardPage() {
                 <Button type="submit" isLoading={isSavingModel}><Bilingual fr="Enregistrer la configuration du modèle" en="Save model configuration" /></Button>
               </form>
             </Card>
+          )}
+
+          {activeTab === "review" && canReview && (
+            <ReviewPanel onMessage={setMessage} onError={setError} />
           )}
 
           {activeTab === "users" && isAdmin && (
