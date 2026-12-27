@@ -6,7 +6,7 @@ import { PageViewer } from "~/components/dashboard/page-viewer";
 import { Bilingual } from "~/lib/i18n";
 import { viewOcrPages, type OcrPageView, type UncertainText } from "~/lib/ocr";
 import { formatError } from "~/lib/utils";
-import { PdfService, type LlmExtractionData, type PdfReviewQueueItem } from "~/services/pdf.service";
+import { PdfService, type LlmExtractionData, type PdfOcrPageData, type PdfReviewQueueItem } from "~/services/pdf.service";
 
 type ListKey = "parties" | "dates" | "amounts" | "identifiers" | "key_values";
 type Row = Record<string, string | null>;
@@ -47,8 +47,10 @@ interface Selected {
   data: LlmExtractionData;
   pageCount: number;
   ocrText: string;
-  ocrPages: OcrPageView[];
-  uncertain: UncertainText[];
+  /** The pages as the OCR read them. */
+  ocrData: PdfOcrPageData[];
+  /** Their text as it now stands, one string per page. */
+  texts: string[];
 }
 
 export function ReviewPanel({
@@ -68,6 +70,7 @@ export function ReviewPanel({
   const [isStamped, setIsStamped] = useState(false);
   const [preview, setPreview] = useState<"pdf" | "ocr">("pdf");
   const [focused, setFocused] = useState<number | null>(null);
+  const [isEditingText, setIsEditingText] = useState(false);
 
   useEffect(() => {
     if (focused === null) return;
@@ -99,8 +102,10 @@ export function ReviewPanel({
       }
       setPreview("pdf");
       setFocused(null);
-      const view = viewOcrPages(extraction.ocr_data ?? []);
-      setSelected({ item, data, pageCount: extraction.page_count, ocrText: extraction.extracted_text, ocrPages: view.pages, uncertain: view.uncertain });
+      setIsEditingText(false);
+      const ocrData = extraction.ocr_data ?? [];
+      const texts = ocrData.map((page, index) => extraction.corrected_pages?.[index] ?? page.text);
+      setSelected({ item, data, pageCount: extraction.page_count, ocrText: extraction.extracted_text, ocrData, texts });
     } catch (cause) {
       onError(formatError(cause));
     }
@@ -122,7 +127,11 @@ export function ReviewPanel({
     if (!selected) return;
     setIsSaving(true);
     try {
-      await PdfService.review(selected.item.pdf_id, selected.item.extraction_id, selected.data);
+      await PdfService.review(selected.item.pdf_id, selected.item.extraction_id, {
+        ...selected.data,
+        // Results saved without per-page data have no text to edit.
+        ...(selected.texts.length ? { corrected_pages: selected.texts } : {}),
+      });
       // Leave the stamp on the page long enough to be seen.
       setIsStamped(true);
       await new Promise((resolve) => window.setTimeout(resolve, 900));
@@ -181,7 +190,13 @@ export function ReviewPanel({
     );
   }
 
-  const { data, pageCount, ocrText, ocrPages, uncertain } = selected;
+  const { data, pageCount, ocrData, texts } = selected;
+  const ocrText = texts.length ? texts.join("\n\n") : selected.ocrText;
+  // Recomputed from the current text, so removed gibberish leaves the list.
+  const { pages: ocrPages, uncertain } = viewOcrPages(ocrData.map((page, index) => ({ ...page, text: texts[index] })));
+  const isTextEdited = ocrData.some((page, index) => page.text !== texts[index]);
+  const setText = (index: number, text: string) =>
+    setSelected((current) => current && { ...current, texts: current.texts.map((old, position) => (position === index ? text : old)) });
   const foldedOcr = fold(ocrText);
   // A hint only: the model may have reworded a date or restored characters.
   const notInOcr = (value: string | null) => !!value && !foldedOcr.includes(fold(value));
@@ -201,6 +216,7 @@ export function ReviewPanel({
         : undefined;
   // Show the item on the page, or in the OCR text if its position is unknown.
   const locateItem = (id: number) => {
+    setIsEditingText(false);
     setPreview(uncertain[id].box ? "pdf" : "ocr");
     // Reset first so choosing the same entry again scrolls to it again.
     setFocused(null);
@@ -254,28 +270,62 @@ export function ReviewPanel({
             />
           </div>
           {preview === "ocr" && (
-            <pre className="min-h-0 flex-1 overflow-auto overscroll-contain whitespace-pre-wrap bg-surface-subtle p-4 text-sm leading-6 text-ink-secondary">
-              {ocrPages.length === 0
-                ? ocrText
-                : ocrPages.map((page) => (
-                    <div key={page.page} className="mb-4">
-                      {ocrPages.length > 1 && <p className="text-xs text-ink-faint">Page {page.page}</p>}
-                      {page.segments.map((segment, index) =>
-                        segment.uncertain ? (
-                          <mark
-                            key={index}
-                            id={`uncertain-${segment.uncertain.id}`}
-                            className={`rounded-sm border-b-2 border-highlight-line bg-highlight text-on-highlight ${focused === segment.uncertain.id ? "outline-2 outline-highlight-line" : ""}`}
-                          >
-                            {segment.text}
-                          </mark>
-                        ) : (
-                          segment.text
-                        ),
-                      )}
-                    </div>
+            <>
+              {texts.length > 0 && (
+                <div className="flex flex-wrap items-center justify-end gap-2 border-b border-line-soft px-3 py-2">
+                  {isTextEdited && (
+                    <Button type="button" size="sm" variant="secondary" onClick={() => setSelected({ ...selected, texts: ocrData.map((page) => page.text) })}>
+                      <Bilingual fr="Rétablir l’original" en="Restore original" />
+                    </Button>
+                  )}
+                  <Button type="button" size="sm" variant="secondary" onClick={() => setIsEditingText((current) => !current)}>
+                    {isEditingText
+                      ? <Bilingual fr="Terminer" en="Done" />
+                      : <Bilingual fr="Modifier le texte" en="Edit text" />}
+                  </Button>
+                </div>
+              )}
+              {isEditingText ? (
+                <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto overscroll-contain bg-surface-subtle p-4">
+                  {texts.map((text, index) => (
+                    <label key={index} className={`flex flex-col gap-1 text-xs text-ink-faint ${texts.length === 1 ? "min-h-0 flex-1" : ""}`}>
+                      {texts.length > 1 && `Page ${ocrData[index].page}`}
+                      <textarea
+                        aria-label={`Texte OCR, page ${ocrData[index].page}`}
+                        value={text}
+                        rows={texts.length === 1 ? undefined : 14}
+                        spellCheck={false}
+                        onChange={(event) => setText(index, event.target.value)}
+                        className={`w-full resize-y rounded-md border border-line-card bg-surface p-3 font-mono text-sm leading-6 text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30 ${texts.length === 1 ? "min-h-0 flex-1" : ""}`}
+                      />
+                    </label>
                   ))}
-            </pre>
+                </div>
+              ) : (
+                <pre className="min-h-0 flex-1 overflow-auto overscroll-contain whitespace-pre-wrap bg-surface-subtle p-4 text-sm leading-6 text-ink-secondary">
+                  {ocrPages.length === 0
+                    ? ocrText
+                    : ocrPages.map((page) => (
+                        <div key={page.page} className="mb-4">
+                          {ocrPages.length > 1 && <p className="text-xs text-ink-faint">Page {page.page}</p>}
+                          {page.segments.map((segment, index) =>
+                            segment.uncertain ? (
+                              <mark
+                                key={index}
+                                id={`uncertain-${segment.uncertain.id}`}
+                                className={`rounded-sm border-b-2 border-highlight-line bg-highlight text-on-highlight ${focused === segment.uncertain.id ? "outline-2 outline-highlight-line" : ""}`}
+                              >
+                                {segment.text}
+                              </mark>
+                            ) : (
+                              segment.text
+                            ),
+                          )}
+                        </div>
+                      ))}
+                </pre>
+              )}
+            </>
           )}
         </section>
 

@@ -178,7 +178,8 @@ Prefix ``/api/v1/pdfs``.
        the caller's 10 latest reviews.
    * - ``PUT /{pdf_id}/extractions/{extraction_id}/review``
      - Reviewer
-     - Body is a complete analysis object. Returns the extraction.
+     - Body is a complete analysis object, plus optional ``corrected_pages`` (the
+       text of every page). Returns the extraction.
 
 Upload rules: ``.pdf`` name, PDF signature, at most ``PDF_MAX_BYTES``.
 Duplicates are detected per user by SHA-256. Both upload routes answer ``403``

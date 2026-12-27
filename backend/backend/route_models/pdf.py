@@ -1,7 +1,9 @@
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
+
+from backend.llm.extraction_schema import LLMExtractionData
 
 
 class PdfExtractionRequest(BaseModel):
@@ -14,6 +16,12 @@ class PdfOcrPageData(BaseModel):
     predictions: list[dict[str, Any]]
     # Null on results saved before rows were rebuilt.
     low_confidence: list[str] | None = None
+
+
+class PdfReviewRequest(LLMExtractionData):
+    """The corrected analysis and, if it was edited, the OCR text page by page."""
+
+    corrected_pages: list[Annotated[str, Field(max_length=100_000)]] | None = None
 
 
 class PdfExtractionResponse(BaseModel):
@@ -41,6 +49,7 @@ class PdfExtractionResponse(BaseModel):
     rag_indexed_chunks: int | None = None
     rag_duration_ms: int | None = None
     corrected_analysis: str | None = None
+    corrected_pages: list[str] | None = None
     reviewed_by: str | None = None
     reviewed_at: datetime | None = None
     created_at: datetime

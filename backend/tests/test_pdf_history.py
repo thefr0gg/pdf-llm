@@ -380,6 +380,38 @@ class PdfHistoryTests(unittest.TestCase):
             saved = self.client.put(url.format(ids[1]), json=corrected, headers=reviewer)
         self.assertEqual(saved.status_code, 200, saved.text)
 
+    def test_a_reviewer_can_clean_the_ocr_text_and_keep_the_original(self):
+        pdf_id = self._upload(b"%PDF-1.7\ngibberish").json()["id"]
+        with self.session_factory() as db:
+            extraction = PdfExtraction(
+                pdf_id=pdf_id,
+                page_count=1,
+                extracted_text="Total 7,60 ~#@",
+                analysis="{}",
+                ocr_data=[{"page": 1, "text": "Total 7,60 ~#@", "predictions": []}],
+            )
+            db.add(extraction)
+            db.commit()
+            url = f"/api/v1/pdfs/{pdf_id}/extractions/{extraction.id}/review"
+        fields = {
+            "document_type": "receipt", "title": None, "summary": None,
+            "parties": [], "dates": [], "amounts": [], "identifiers": [],
+            "key_values": [],
+        }
+        reviewer = {"x-user": "other", "x-scopes": "reviewer"}
+        put = lambda **extra: self.client.put(url, json={**fields, **extra}, headers=reviewer)
+
+        saved = put(corrected_pages=["Total 7,60"]).json()
+
+        self.assertEqual(saved["corrected_pages"], ["Total 7,60"])
+        self.assertEqual(saved["extracted_text"], "Total 7,60 ~#@")
+        self.assertEqual(saved["ocr_data"][0]["text"], "Total 7,60 ~#@")
+        self.assertNotIn("corrected_pages", saved["corrected_analysis"])
+        # Left alone when not sent, cleared when set back to what OCR read.
+        self.assertEqual(put().json()["corrected_pages"], ["Total 7,60"])
+        self.assertIsNone(put(corrected_pages=["Total 7,60 ~#@"]).json()["corrected_pages"])
+        self.assertEqual(put(corrected_pages=["a", "b"]).status_code, 422)
+
     def test_reviewers_cannot_upload(self):
         reviewer = {"x-user": "other", "x-scopes": "reviewer"}
         files = {"file": ("scan.pdf", b"%PDF-1.7\nnope", "application/pdf")}

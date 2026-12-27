@@ -174,8 +174,8 @@ function PdfExtractionDetails({
           <Bilingual fr="Afficher le texte OCR" en="Show OCR text" />
         </summary>
         <div className="mt-2">
-          <CopyButton text={extraction.extracted_text} contentType="OCR text" />
-          <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-surface-subtle p-3 text-xs text-ink-secondary">{extraction.extracted_text}</pre>
+          <CopyButton text={extraction.corrected_pages?.join("\n\n") ?? extraction.extracted_text} contentType="OCR text" />
+          <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-surface-subtle p-3 text-xs text-ink-secondary">{extraction.corrected_pages?.join("\n\n") ?? extraction.extracted_text}</pre>
         </div>
       </details>
       <details className="mt-3">

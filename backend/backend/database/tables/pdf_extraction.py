@@ -50,6 +50,8 @@ class PdfExtraction(Base):
     rag_duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # A reviewer's corrected copy of ``analysis``; the original is kept.
     corrected_analysis: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The OCR text as the reviewer cleaned it, one string per page.
+    corrected_pages: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     reviewed_by: Mapped[str | None] = mapped_column(String(320), nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True

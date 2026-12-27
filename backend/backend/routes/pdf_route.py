@@ -47,6 +47,7 @@ from backend.route_models.pdf import (
     PdfOverviewResponse,
     PdfReviewOverviewResponse,
     PdfReviewQueueItem,
+    PdfReviewRequest,
     PdfUploadLimitResponse,
     PdfUploadResponse,
     UploadedPdfResponse,
@@ -652,7 +653,7 @@ async def get_review_overview(
 async def review_extraction(
     pdf_id: str,
     extraction_id: str,
-    payload: LLMExtractionData,
+    payload: PdfReviewRequest,
     request: Request,
     db: Session = Depends(get_db),
     auth: Auth = Depends(get_auth),
@@ -667,7 +668,18 @@ async def review_extraction(
     if not extraction:
         raise HTTPException(status_code=404, detail="Extraction not found")
 
-    extraction.corrected_analysis = payload.model_dump_json(indent=2)
+    analysis = LLMExtractionData.model_validate(
+        payload.model_dump(exclude={"corrected_pages"})
+    )
+    if payload.corrected_pages is not None:
+        if len(payload.corrected_pages) != extraction.page_count:
+            raise HTTPException(status_code=422, detail="Send the text of every page")
+        # PostgreSQL cannot hold NUL characters.
+        cleaned = [page.replace("\x00", "") for page in payload.corrected_pages]
+        original = [page.get("text", "") for page in extraction.ocr_data or []]
+        # Null again when the reviewer went back to what the OCR read.
+        extraction.corrected_pages = None if cleaned == original else cleaned
+    extraction.corrected_analysis = analysis.model_dump_json(indent=2)
     extraction.reviewed_by = current_user.matricule
     extraction.reviewed_at = datetime.now(timezone.utc)
     db.commit()
@@ -688,7 +700,7 @@ async def review_extraction(
                 request.app.state.db_sessionmaker,
                 pdf_id=pdf_id,
                 user_id=db.get(UploadedPdf, pdf_id).user_id,
-                analysis=payload,
+                analysis=analysis,
                 ocr_pages=extraction.ocr_data or [],
                 verified=True,
             )

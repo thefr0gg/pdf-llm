@@ -70,6 +70,19 @@ How to verify
 The corrected version is saved with your matricule and the time. The model's
 original answer is kept unchanged.
 
+Cleaning the OCR text
+---------------------
+
+In the **Texte OCR** tab, **Modifier le texte** (Edit text) lets you remove
+gibberish and stray symbols, page by page. **Terminer** (Done) returns to the
+highlighted view, where removed text no longer appears in the list to check.
+**Rétablir l’original** (Restore original) undoes your changes. The text is saved
+when you mark the document verified, and the OCR's own reading is kept.
+
+Cleaning the text does not re-run the model or change its fields: correct those
+on the right. Only the fields, never the text, are used as reference for later
+documents.
+
 Your corrected values are also what later extractions of similar documents see.
 Until you verify a document, its doubtful values are kept out of that reference
 data, so check them carefully: once verified they are trusted.

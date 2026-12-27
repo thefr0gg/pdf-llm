@@ -149,6 +149,7 @@ export interface PdfExtractionResponse {
   rag_duration_ms: number | null;
   created_at: string;
   corrected_analysis: string | null;
+  corrected_pages: string[] | null;
   reviewed_by: string | null;
   reviewed_at: string | null;
 }
@@ -396,7 +397,7 @@ export class PdfService {
     return apiClient.get<PdfReviewQueueItem[]>(`${API_ENDPOINTS.PDFS.REVIEW_QUEUE}?reviewed=${reviewed}`);
   }
 
-  static async review(id: string, extractionId: string, data: LlmExtractionData): Promise<PdfExtractionResponse> {
+  static async review(id: string, extractionId: string, data: LlmExtractionData & { corrected_pages?: string[] }): Promise<PdfExtractionResponse> {
     return apiClient.put<PdfExtractionResponse>(API_ENDPOINTS.PDFS.REVIEW(id, extractionId), data);
   }
 

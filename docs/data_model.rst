@@ -55,6 +55,8 @@ pdf_extractions
      - Model output (JSON text)
    * - ``ocr_data``
      - Per-page OCR data (below)
+   * - ``corrected_pages``
+     - The reviewer's cleaned OCR text, one string per page; null if unchanged
    * - ``corrected_analysis``, ``reviewed_by``, ``reviewed_at``
      - Review
    * - ``pdf_size_bytes``, ``extracted_text_chars``, ``analysis_chars``
@@ -163,6 +165,8 @@ Migrations
      - Deletion and restore markers on users
    * - ``0013_rag_organised_records``
      - Empties the corpus, which held OCR text; re-index to refill it
+   * - ``0014_corrected_ocr_text``
+     - Reviewer's cleaned OCR text
 
 A matricule change does not update ``pdf_text_chunks.user_id`` or
 ``pdf_extractions.reviewed_by``, which have no foreign key.
