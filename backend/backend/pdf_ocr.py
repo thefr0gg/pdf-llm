@@ -10,6 +10,7 @@ from threading import Lock
 from typing import Any, Callable, TypedDict
 
 from backend.logger import logger
+from backend.ocr_noise import clean_line, is_cjk_page
 from backend.settings import settings
 
 
@@ -132,14 +133,18 @@ def layout_text(
         texts = result.get("rec_texts") or []
         scores = result.get("rec_scores") or []
         boxes = result.get("rec_boxes") or []
+        cjk_page = is_cjk_page([text for text in texts if isinstance(text, str)])
         lines: list[_Line] = []
         for position, text in enumerate(texts):
-            if not isinstance(text, str) or not text.strip():
+            if not isinstance(text, str):
+                continue
+            text = clean_line(text.strip(), cjk_page=cjk_page)
+            if not text:
                 continue
             score = scores[position] if len(scores) == len(texts) else None
             lines.append(
                 {
-                    "text": text.strip(),
+                    "text": text,
                     "score": score if isinstance(score, (int, float)) else None,
                     "box": _box(boxes[position]) if len(boxes) == len(texts) else None,
                 }
