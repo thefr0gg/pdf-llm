@@ -1,7 +1,8 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { getCurrentUser, type User } from "./auth";
 
-export function useAuthRequired() {
+/** Who is signed in. Checked again, quietly, whenever `page` changes. */
+export function useAuthRequired(page: string) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isChecking, setIsChecking] = useState(true);
   const [user, setUser] = useState<User | null>(null);
@@ -14,6 +15,7 @@ export function useAuthRequired() {
         if (cancelled) return;
         setUser(currentUser);
         setIsAuthenticated(currentUser !== null);
+        setAuthError(null);
         setIsChecking(false);
       })
       .catch((cause: unknown) => {
@@ -24,7 +26,7 @@ export function useAuthRequired() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [page]);
 
   return { isAuthenticated, isChecking, user, authError };
 }

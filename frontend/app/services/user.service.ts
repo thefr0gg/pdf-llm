@@ -72,10 +72,6 @@ export class UserService {
     );
   }
 
-  static async getUser(matricule: string): Promise<User> {
-    return apiClient.get<User>(API_ENDPOINTS.USERS.GET(matricule));
-  }
-
   static async updateUser(matricule: string, data: UpdateUserRequest): Promise<User> {
     return apiClient.patch<User>(API_ENDPOINTS.USERS.UPDATE(matricule), data);
   }
@@ -102,9 +98,5 @@ export class UserService {
 
   static async updateHfToken(hf_token: string): Promise<HfTokenResponse> {
     return apiClient.put<HfTokenResponse>(API_ENDPOINTS.LLM.HF_TOKEN, { hf_token });
-  }
-
-  static async deleteUser(matricule: string): Promise<void> {
-    return apiClient.delete<void>(API_ENDPOINTS.USERS.DELETE(matricule));
   }
 }

@@ -1,16 +1,19 @@
-import { type RouteConfig, index, route } from "@react-router/dev/routes";
+import { type RouteConfig, index, layout, route } from "@react-router/dev/routes";
 
 export default [
   route("login", "routes/login.tsx"),
-  index("routes/dashboard.tsx", { id: "home" }),
-  route("overview", "routes/dashboard.tsx", { id: "overview" }),
-  route("documents", "routes/dashboard.tsx", { id: "documents" }),
-  route("settings", "routes/dashboard.tsx", { id: "settings" }),
-  route("settings/appearance", "routes/dashboard.tsx", { id: "settings-appearance" }),
-  route("settings/password", "routes/dashboard.tsx", { id: "settings-password" }),
-  route("settings/devices", "routes/dashboard.tsx", { id: "settings-devices" }),
-  route("users", "routes/dashboard.tsx", { id: "users" }),
-  route("review", "routes/dashboard.tsx", { id: "review" }),
-  route("model", "routes/dashboard.tsx", { id: "model" }),
+  // Every page that needs a signed-in account.
+  layout("routes/app-layout.tsx", [
+    index("routes/home.tsx"),
+    route("overview", "routes/overview.tsx"),
+    route("documents", "routes/documents.tsx"),
+    route("settings", "routes/settings.tsx", { id: "settings" }),
+    route("settings/appearance", "routes/settings.tsx", { id: "settings-appearance" }),
+    route("settings/password", "routes/settings.tsx", { id: "settings-password" }),
+    route("settings/devices", "routes/settings.tsx", { id: "settings-devices" }),
+    route("users", "routes/users.tsx"),
+    route("review", "routes/review.tsx"),
+    route("model", "routes/model.tsx"),
+  ]),
   route("*", "routes/not-found.tsx", { id: "not-found" }),
 ] satisfies RouteConfig;

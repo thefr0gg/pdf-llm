@@ -1,18 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, Upload } from "lucide-react";
-import { Button, Card } from "~/components/common";
+import { Button, Card } from "~/components/ui";
+import { useNotify } from "~/features/session/notifications";
 import { ApiError } from "~/lib/api";
+import { formatDateTime } from "~/lib/format";
 import { Bilingual } from "~/lib/i18n";
-import { formatError } from "~/lib/utils";
 import { RagService, type ImportedSummary } from "~/services/rag.service";
 
-interface RagDataPanelProps {
-  onMessage: (message: string) => void;
-  onError: (error: string) => void;
-}
-
 /** Move verified RAG records from one deployment to another. */
-export function RagDataPanel({ onMessage, onError }: RagDataPanelProps) {
+export function RagDataPanel() {
+  const notify = useNotify();
   const [imported, setImported] = useState<ImportedSummary | null>(null);
   const [busy, setBusy] = useState<"export" | "import" | "remove" | null>(null);
   const [confirmingRemoval, setConfirmingRemoval] = useState(false);
@@ -21,24 +18,24 @@ export function RagDataPanel({ onMessage, onError }: RagDataPanelProps) {
   const loadImported = () => RagService.getImported().then(setImported);
 
   useEffect(() => {
-    loadImported().catch((cause) => onError(formatError(cause)));
-  }, []);
+    RagService.getImported().then(setImported).catch(notify.failure);
+  }, [notify]);
 
   const run = async (action: "export" | "import" | "remove", task: () => Promise<string>) => {
     setBusy(action);
-    onError("");
+    notify.clear();
     try {
-      onMessage(await task());
+      notify.success(await task());
       await loadImported();
     } catch (cause) {
       const status = cause instanceof ApiError ? cause.status : 0;
-      onError(
-        status === 422
-          ? "Ce fichier n’est pas un export RAG valide. Rien n’a été modifié."
-          : status === 413
-            ? "Ce fichier est trop volumineux (50 Mo au maximum)."
-            : formatError(cause),
-      );
+      if (status === 422) {
+        notify.error("Ce fichier n’est pas un export RAG valide. Rien n’a été modifié.");
+      } else if (status === 413) {
+        notify.error("Ce fichier est trop volumineux (50 Mo au maximum).");
+      } else {
+        notify.failure(cause);
+      }
     } finally {
       setBusy(null);
     }
@@ -123,7 +120,7 @@ export function RagDataPanel({ onMessage, onError }: RagDataPanelProps) {
           <p className="text-sm text-ink-secondary">
             {imported.documents} document(s) importé(s)
             {imported.last_imported_at &&
-              `, dernier import le ${new Intl.DateTimeFormat("fr", { dateStyle: "medium", timeStyle: "short" }).format(new Date(imported.last_imported_at))}`}
+              `, dernier import le ${formatDateTime(imported.last_imported_at)}`}
           </p>
           {confirmingRemoval ? (
             <div className="flex flex-wrap items-center gap-2">

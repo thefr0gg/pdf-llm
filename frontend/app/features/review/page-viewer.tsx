@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Download, ZoomIn, ZoomOut } from "lucide-react";
-import { Loader } from "~/components/common";
+import { Loader } from "~/components/ui";
+import { useNotify } from "~/features/session/notifications";
 import { Bilingual } from "~/lib/i18n";
 import type { UncertainText } from "~/lib/ocr";
-import { formatError } from "~/lib/utils";
 import { PdfService } from "~/services/pdf.service";
 
 const ZOOMS = [1, 1.5, 2, 3];
@@ -17,11 +17,11 @@ interface Props {
   uncertain: UncertainText[];
   focused: number | null;
   onSelect: (id: number) => void;
-  onError: (message: string) => void;
 }
 
 /** The document's pages with a rectangle around each piece of uncertain text. */
-export function PageViewer({ pdfId, name, pageCount, onError, ...boxes }: Props) {
+export function PageViewer({ pdfId, name, pageCount, ...boxes }: Props) {
+  const notify = useNotify();
   const [zoom, setZoom] = useState(0);
 
   return (
@@ -53,9 +53,7 @@ export function PageViewer({ pdfId, name, pageCount, onError, ...boxes }: Props)
           aria-label="Télécharger le PDF"
           title="Télécharger le PDF"
           onClick={() =>
-            void PdfService.download({ id: pdfId, original_name: name }).catch((cause) =>
-              onError(formatError(cause)),
-            )
+            void PdfService.download({ id: pdfId, original_name: name }).catch(notify.failure)
           }
           className="cursor-pointer rounded p-1.5 hover:bg-surface-hover"
         >
@@ -65,7 +63,7 @@ export function PageViewer({ pdfId, name, pageCount, onError, ...boxes }: Props)
       <div className="min-h-0 flex-1 overflow-auto overscroll-contain bg-surface-subtle p-3">
         <div className="space-y-3" style={{ width: `${ZOOMS[zoom] * 100}%` }}>
           {Array.from({ length: pageCount }, (_, index) => (
-            <Page key={index} pdfId={pdfId} page={index + 1} onError={onError} {...boxes} />
+            <Page key={index} pdfId={pdfId} page={index + 1} {...boxes} />
           ))}
         </div>
       </div>
@@ -79,11 +77,8 @@ function Page({
   uncertain,
   focused,
   onSelect,
-  onError,
-}: { pdfId: string; page: number } & Pick<
-  Props,
-  "uncertain" | "focused" | "onSelect" | "onError"
->) {
+}: { pdfId: string; page: number } & Pick<Props, "uncertain" | "focused" | "onSelect">) {
+  const notify = useNotify();
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   // Natural image size, needed to place boxes given in image pixels.
@@ -101,13 +96,13 @@ function Page({
       .catch((cause) => {
         if (!isCurrent) return;
         setFailed(true);
-        onError(formatError(cause));
+        notify.failure(cause);
       });
     return () => {
       isCurrent = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [pdfId, page, onError]);
+  }, [pdfId, page, notify]);
 
   if (!url) {
     return (

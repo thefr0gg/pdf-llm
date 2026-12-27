@@ -1,29 +1,24 @@
 import { useEffect, useState } from "react";
-import { Button, Card, Loader } from "~/components/common";
+import { Button, Card, Loader } from "~/components/ui";
 import { Stamp } from "~/components/stamp";
+import { useNotify } from "~/features/session/notifications";
+import { formatDateTime } from "~/lib/format";
 import { Bilingual } from "~/lib/i18n";
-import { formatError } from "~/lib/utils";
 import {
   PdfService,
   type PdfReviewOverview,
   type PdfReviewQueueItem,
 } from "~/services/pdf.service";
 
-const formatDate = (value: string) =>
-  new Intl.DateTimeFormat("fr", { dateStyle: "medium", timeStyle: "short" }).format(
-    new Date(value),
-  );
-
 /** A reviewer's desk: what is waiting, and what they have already checked. */
 export function ReviewerOverview({
   onOpen,
   onShowQueue,
-  onError,
 }: {
   onOpen: (item: PdfReviewQueueItem) => void;
   onShowQueue: () => void;
-  onError: (message: string) => void;
 }) {
+  const notify = useNotify();
   const [overview, setOverview] = useState<PdfReviewOverview | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -36,13 +31,12 @@ export function ReviewerOverview({
       .catch((cause) => {
         if (!isCurrent) return;
         setFailed(true);
-        onError(formatError(cause));
+        notify.failure(cause);
       });
     return () => {
       isCurrent = false;
     };
-    // onError is a state setter and does not change between renders.
-  }, [onError]);
+  }, [notify]);
 
   if (!overview) {
     return failed ? (
@@ -87,8 +81,8 @@ export function ReviewerOverview({
             <p className="text-xs text-ink-faint">
               {item.uploader_name} ·{" "}
               {done && item.reviewed_at
-                ? `vérifié le ${formatDate(item.reviewed_at)}`
-                : `extrait le ${formatDate(item.extracted_at)}`}
+                ? `vérifié le ${formatDateTime(item.reviewed_at)}`
+                : `extrait le ${formatDateTime(item.extracted_at)}`}
             </p>
           </div>
           {done && (

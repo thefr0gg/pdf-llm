@@ -1,5 +1,5 @@
-import { Bilingual } from "../lib/i18n";
-import type { PdfExtractionProgress, PdfExtractionStage } from "../services/pdf.service";
+import { Bilingual } from "~/lib/i18n";
+import type { PdfExtractionProgress, PdfExtractionStage } from "~/services/pdf.service";
 
 // In the order the backend runs them; starting OCR belongs to the OCR step.
 const STEPS: PdfExtractionStage[] = [

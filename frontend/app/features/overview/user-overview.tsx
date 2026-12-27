@@ -1,12 +1,8 @@
-import { Button, Card, Input, Loader } from "~/components/common";
+import { Button, Card, Input, Loader } from "~/components/ui";
 import { Stamp } from "~/components/stamp";
+import { formatDateTime } from "~/lib/format";
 import { Bilingual } from "~/lib/i18n";
 import type { PdfOverviewItem, PdfOverviewResponse } from "~/services/pdf.service";
-
-const formatDate = (value: string) =>
-  new Intl.DateTimeFormat("fr", { dateStyle: "medium", timeStyle: "short" }).format(
-    new Date(value),
-  );
 
 function Status({ status }: { status: PdfOverviewItem["status"] }) {
   if (status === "verified") return <Stamp tone="success">Vérifiée</Stamp>;
@@ -113,7 +109,7 @@ export function UserOverview({
                       {pdf.original_name}
                     </span>
                     <time className="block text-xs text-ink-faint" dateTime={pdf.created_at}>
-                      {formatDate(pdf.created_at)}
+                      {formatDateTime(pdf.created_at)}
                     </time>
                   </span>
                   <span className="shrink-0">
