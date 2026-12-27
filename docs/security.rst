@@ -47,7 +47,7 @@ Data handling
      - The user's browser
 
 Documents are processed locally. Outbound connections are used to download
-packages and model weights, and browsers load a font from Google Fonts.
+packages and model weights.
 
 .. important::
 

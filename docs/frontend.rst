@@ -20,15 +20,15 @@ Layout
    * - ``routes/login.tsx``, ``routes/not-found.tsx``
      - Sign-in and 404 pages
    * - ``components/dashboard/``
-     - Settings, users, review panel, page viewer
+     - Navigation shell, settings, users, review panel, page viewer
    * - ``components/``
-     - Shared controls, layout, notifications
+     - Shared controls, stamps, extraction progress, notifications
    * - ``services/``
      - Typed API wrappers: ``auth``, ``user``, ``pdf``
    * - ``lib/``
      - HTTP client, endpoint constants, hooks, theme, OCR view model
    * - ``app.css``
-     - Theme tokens
+     - Theme tokens, sheet and stamp styles, animations
 
 Talking to the backend
 ----------------------
@@ -48,6 +48,39 @@ rendered today; supply both.
 **Colour.** Use the semantic classes (``bg-surface``, ``text-ink``,
 ``border-line``), not palette colours, so that dark mode works. Tokens are
 defined as ``--theme-*`` in ``app.css`` and switched by ``data-theme``.
+
+Design language
+---------------
+
+The interface is a **registry desk**: paperwork that is read, checked, and
+stamped.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Colour
+     - Used for
+   * - Carbon blue (``brand``)
+     - Actions and the current place
+   * - Stamp red (``danger``)
+     - Stamps and destructive actions
+   * - Highlighter (``highlight``)
+     - Text that needs checking, and nothing else. Put ``text-on-highlight``
+       on it so it stays readable in dark mode.
+   * - Green (``success``)
+     - Confirmations
+
+**Type.** Bricolage Grotesque for titles (``font-display``), IBM Plex Sans for
+everything else, IBM Plex Mono for raw OCR text. The fonts are packaged with the
+application.
+
+**Shape.** ``Card`` is a sheet with a carbon-blue head. Capitals appear only in
+``Stamp``.
+
+**Motion.** CSS only: one reveal when a page first loads, a stamp when a result
+is verified, a highlighter pass over uncertain text, and extraction stages that
+fill as they run. All of it is switched off by ``prefers-reduced-motion``.
 
 **Types.** Response types in ``services/`` mirror
 ``backend/backend/route_models/``. Change both together.

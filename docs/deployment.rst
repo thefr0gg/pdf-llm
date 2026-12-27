@@ -111,5 +111,4 @@ Offline installation
 Provision while connected: build the images, pull the database and llama.cpp
 images, place the GGUF file in ``models/gguf``, and run both warm-up scripts.
 Then transfer the images, the model directory, and the ``llm_data`` and
-``paddleocr_cache`` volumes. The web interface loads its font from Google Fonts
-and falls back to a system font without Internet access.
+``paddleocr_cache`` volumes.
