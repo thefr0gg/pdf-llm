@@ -1,5 +1,4 @@
 from .auth import (
-    RegisterRequest,
     LoginRequest,
     UserResponse,
     MessageResponse,
@@ -21,7 +20,6 @@ from .llm import (
 )
 
 __all__ = [
-    "RegisterRequest",
     "LoginRequest",
     "UserResponse",
     "MessageResponse",

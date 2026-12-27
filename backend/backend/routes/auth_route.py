@@ -1,5 +1,5 @@
 """
-Authentication routes: register, login, logout, refresh, me.
+Authentication routes: login, logout, refresh, me.
 
 
 file: backend/backend/routes/auth_route.py
@@ -15,7 +15,6 @@ from backend.auth.dependency import get_auth
 from backend.database.tables import User, RefreshToken
 from backend.settings import settings
 from backend.route_models import (
-    RegisterRequest,
     LoginRequest,
     UserResponse,
     MessageResponse,
@@ -54,30 +53,6 @@ def _set_auth_cookies(response: Response, access_token: str, refresh_token: str)
 
 def _user_scopes(user: User) -> list[str]:
     return [s for s in user.scopes.split(",") if s]
-
-
-@auth_router.post(
-    "/register",
-    response_model=UserResponse,
-    status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(RateLimiter(times=5, minutes=1))],
-)
-async def register(payload: RegisterRequest, auth: Auth = Depends(get_auth)):
-    existing = auth._get_user_by_matricule(payload.matricule)
-    # Startup promotes this matricule, so the public must never claim it, even
-    # while no account holds it.
-    if existing or payload.matricule == settings.bootstrap_admin_matricule:
-        raise HTTPException(status_code=400, detail="Matricule already registered")
-
-    user = User(
-        matricule=payload.matricule,
-        first_name=payload.first_name.strip(),
-        family_name=payload.family_name.strip(),
-        password_hash=auth.hash_password(payload.password),
-    )
-    auth._save_user(user)
-    logger.info(f"New user registered: {user.matricule}")
-    return user
 
 
 @auth_router.post(

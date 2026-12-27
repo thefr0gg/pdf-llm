@@ -10,13 +10,6 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 
-class RegisterRequest(BaseModel):
-    matricule: str = Field(min_length=1, max_length=320)
-    password: str = Field(min_length=8, max_length=128)
-    first_name: str = Field(default="", max_length=100)
-    family_name: str = Field(default="", max_length=100)
-
-
 class LoginRequest(BaseModel):
     matricule: str = Field(min_length=1, max_length=320)
     password: str

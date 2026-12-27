@@ -63,12 +63,6 @@ export function HeaderClient() {
           >
             <Bilingual fr="Connexion" en="Login" />
           </Link>
-          <Link
-            to="/register"
-            className="text-ink-muted hover:text-ink font-medium"
-          >
-            <Bilingual fr="S'inscrire" en="Register" />
-          </Link>
         </>
       )}
       {authError && (

@@ -11,11 +11,6 @@ export interface LoginRequest {
   password: string;
 }
 
-export interface RegisterRequest {
-  matricule: string;
-  password: string;
-}
-
 export interface MessageResponse {
   message: string;
 }
@@ -40,10 +35,6 @@ export interface SessionListResponse {
 export class AuthService {
   static async login(credentials: LoginRequest): Promise<User> {
     return apiClient.post<User>(API_ENDPOINTS.AUTH.LOGIN, credentials);
-  }
-
-  static async register(data: RegisterRequest): Promise<User> {
-    return apiClient.post<User>(API_ENDPOINTS.AUTH.REGISTER, data);
   }
 
   static async logout(): Promise<MessageResponse> {

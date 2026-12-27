@@ -42,11 +42,6 @@ export function WelcomeClient() {
           <Link to="/login">
             <Button size="lg"><Bilingual fr="Connexion" en="Login" /></Button>
           </Link>
-          <Link to="/register">
-            <Button size="lg" variant="secondary">
-              Register
-            </Button>
-          </Link>
         </>
       )}
     </div>
