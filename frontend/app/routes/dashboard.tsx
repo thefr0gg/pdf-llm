@@ -15,6 +15,7 @@ import { SettingsPanel, type SettingsTab } from "~/components/dashboard/settings
 import { UsersPanel, type EditingAccount } from "~/components/dashboard/users-panel";
 import { ReviewPanel } from "~/components/dashboard/review-panel";
 import { Toast } from "~/components/toast";
+import { ExtractionProgressLabel, ExtractionStages } from "~/components/extraction-stages";
 import { Bilingual } from "~/lib/i18n";
 import { useAppearance } from "~/lib/theme";
 
@@ -223,40 +224,6 @@ function ExtractionMetrics({
       ))}
     </dl>
   );
-}
-
-function ExtractionProgressLabel({ progress }: { progress: PdfExtractionProgress | null }) {
-  switch (progress?.stage) {
-    case "reading_pdf":
-      return <Bilingual fr="Lecture du PDF" en="Reading PDF" />;
-    case "initializing_ocr":
-      return <Bilingual fr="Initialisation de l’OCR" en="Starting OCR" />;
-    case "ocr":
-      return (
-        <Bilingual
-          fr={`OCR page ${progress.current_page ?? 0} sur ${progress.total_pages ?? 0}`}
-          en={`OCR page ${progress.current_page ?? 0} of ${progress.total_pages ?? 0}`}
-        />
-      );
-    case "preparing_text":
-      return <Bilingual fr="Préparation du texte OCR" en="Preparing OCR text" />;
-    case "retrieval":
-      return <Bilingual fr="Recherche de passages similaires" en="Finding similar passages" />;
-    case "llm":
-      return <Bilingual fr="Analyse par le modèle" en="Analyzing with the model" />;
-    case "indexing":
-      return <Bilingual fr="Indexation du document" en="Indexing document" />;
-    case "saving":
-      return <Bilingual fr="Enregistrement du résultat" en="Saving results" />;
-    default:
-      if (progress?.status === "completed") {
-        return <Bilingual fr="Extraction terminée" en="Extraction completed" />;
-      }
-      if (progress?.status === "failed") {
-        return <Bilingual fr="Extraction échouée" en="Extraction failed" />;
-      }
-      return <Bilingual fr="Démarrage de l’extraction" en="Starting extraction" />;
-  }
 }
 
 function CopyButton({
@@ -1681,6 +1648,7 @@ export default function DashboardPage() {
                         <span>{documents.find((pdf) => pdf.id === isExtracting)?.original_name}{" · "}</span>
                       ) : null}
                       <span className="font-medium"><ExtractionProgressLabel progress={extractionProgress} /></span>
+                      <div className="basis-full"><ExtractionStages progress={extractionProgress} /></div>
                     </div>
                   )}
                   <p className="mb-4 text-xs text-ink-muted">

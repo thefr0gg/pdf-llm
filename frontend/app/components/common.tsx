@@ -22,18 +22,18 @@ export function Button({
   ...props
 }: ButtonProps) {
   const baseStyles =
-    "font-medium rounded-lg cursor-pointer transition-colors duration-150 ease-out inline-flex items-center justify-center shadow-sm disabled:cursor-not-allowed disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas";
+    "font-medium rounded-md border cursor-pointer inline-flex items-center justify-center active:translate-y-px disabled:cursor-not-allowed disabled:active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas";
 
   const variantStyles = {
-    primary: "bg-brand text-on-brand hover:bg-brand-hover disabled:bg-control-disabled disabled:text-ink-faint",
-    secondary: "bg-surface-raised text-ink hover:bg-control-hover disabled:bg-control-disabled disabled:text-ink-faint",
-    danger: "border border-danger-line bg-danger-bg text-danger hover:border-danger-line hover:bg-danger-bg-hover disabled:border-control-disabled disabled:bg-control-disabled disabled:text-ink-faint",
+    primary: "border-brand bg-brand text-on-brand hover:border-brand-hover hover:bg-brand-hover disabled:border-control-disabled disabled:bg-control-disabled disabled:text-ink-faint",
+    secondary: "border-line-strong bg-surface text-ink hover:bg-control-hover disabled:border-control-disabled disabled:bg-control-disabled disabled:text-ink-faint",
+    danger: "border-danger-line bg-danger-bg text-danger hover:bg-danger-bg-hover disabled:border-control-disabled disabled:bg-control-disabled disabled:text-ink-faint",
   };
 
   const sizeStyles = {
     sm: "px-3 py-1.5 text-sm",
-    md: "px-4 py-2 text-base",
-    lg: "px-6 py-3 text-lg",
+    md: "px-4 py-2 text-sm",
+    lg: "px-6 py-3 text-base",
   };
 
   return (
@@ -70,7 +70,7 @@ export function Button({
               d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
             />
           </svg>
-          Loading...
+          Chargement…
         </>
       ) : (
         children
@@ -95,7 +95,7 @@ export function Input({ label, error, className, id, type, ...props }: InputProp
       {label && (
         <label
           htmlFor={inputId}
-          className="block text-sm font-medium text-ink-muted mb-1"
+          className="block text-sm font-medium text-ink-secondary mb-1"
         >
           {label}
         </label>
@@ -105,7 +105,7 @@ export function Input({ label, error, className, id, type, ...props }: InputProp
           id={inputId}
           type={isPassword && isPasswordVisible ? "text" : type}
           className={cn(
-            "w-full px-3 py-2 border border-line-card bg-surface-raised text-ink placeholder:text-ink-faint rounded-lg transition-all duration-200 hover:border-line-hover hover:shadow-sm focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/30",
+            "w-full px-3 py-2 border border-line-strong bg-surface text-sm text-ink placeholder:text-ink-faint rounded-md transition-colors duration-150 hover:border-brand focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/30",
             isPassword && "pr-10",
             error && "border-danger focus:ring-danger",
             className
@@ -115,7 +115,7 @@ export function Input({ label, error, className, id, type, ...props }: InputProp
         {isPassword && (
           <button
             type="button"
-            aria-label={isPasswordVisible ? "Hide password" : "Show password"}
+            aria-label={isPasswordVisible ? "Masquer le mot de passe" : "Afficher le mot de passe"}
             aria-pressed={isPasswordVisible}
             onClick={() => setIsPasswordVisible((visible) => !visible)}
             className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md border-0 bg-transparent p-0 text-ink-muted hover:bg-transparent hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
@@ -138,7 +138,7 @@ interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 export function Card({ className, children, ...props }: CardProps) {
   return (
     <div
-      className={cn("bg-surface rounded-xl border border-line-card shadow-none p-6 transition-[border-color,transform] duration-200 hover:border-brand-strong", className)}
+      className={cn("sheet p-6", className)}
       {...props}
     >
       {children}
@@ -182,7 +182,7 @@ export function Loader({ size = "md" }: LoaderProps) {
 
   return (
     <svg
-      className={cn("animate-spin text-ink", sizeClasses[size])}
+      className={cn("animate-spin text-brand", sizeClasses[size])}
       xmlns="http://www.w3.org/2000/svg"
       fill="none"
       viewBox="0 0 24 24"
