@@ -43,9 +43,8 @@ Run these commands from the repository root in PowerShell.
    * Set ``CORS_ORIGINS=http://localhost:3000``. The example file lists only the
      development address (port 5173), so sign-in from the Compose frontend
      fails until you change it.
-   * The example selects the CUDA llama.cpp image. On a machine without an
-     NVIDIA GPU, set ``LLAMA_IMAGE=ghcr.io/ggml-org/llama.cpp:server``. To use
-     a GPU, see :ref:`gpu-inference`.
+   * The example runs the model on an NVIDIA GPU. On a machine without one,
+     change the settings described in :ref:`gpu-inference`.
 
 3. Install the helper dependencies and download the default model to
    ``models/gguf``:

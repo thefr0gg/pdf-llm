@@ -1,6 +1,7 @@
 # Gives llama.cpp access to NVIDIA GPUs. Use with LLAMA_IMAGE=...:server-cuda by
 # listing both files in .env:
-#   COMPOSE_FILE=docker-compose.yml;docker-compose.gpu.yml   (":" on Linux)
+#   COMPOSE_PATH_SEPARATOR=,
+#   COMPOSE_FILE=docker-compose.yml,docker-compose.gpu.yml
 services:
   llama:
     gpus: all

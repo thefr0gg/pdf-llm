@@ -20,10 +20,11 @@ class DeployScriptTests(unittest.TestCase):
             "# template\nSECRET_KEY=change-me-in-prod\nRAG_ENABLED=true\n", encoding="utf-8"
         )
 
-    def run_script(self):
+    def run_script(self, arguments=("--no-prompt",), answer=lambda label: ""):
         with (
             patch.object(deploy, "ROOT", self.root),
-            patch("sys.argv", ["deploy.py", "--no-prompt"]),
+            patch("sys.argv", ["deploy.py", *arguments]),
+            patch("builtins.input", answer),
             patch.object(deploy.subprocess, "run") as run,
             patch("builtins.print"),
         ):
@@ -51,6 +52,17 @@ class DeployScriptTests(unittest.TestCase):
         self.assertEqual(len(values["SECRET_KEY"]), 64)
         self.assertEqual(values["RAG_ENABLED"], "true")
         self.assertIn("# template", written)
+
+    def test_a_cpu_host_gets_no_gpu_settings(self):
+        (self.root / ".env.example").write_text(
+            "COMPOSE_FILE=docker-compose.yml,docker-compose.gpu.yml\n", encoding="utf-8"
+        )
+
+        self.run_script((), lambda label: "0" if "GPU layers" in label else "")
+
+        values = deploy.read_env(self.root / ".env")
+        self.assertNotIn("COMPOSE_FILE", values)
+        self.assertEqual(values["LLAMA_IMAGE"], "ghcr.io/ggml-org/llama.cpp:server")
 
 
 if __name__ == "__main__":

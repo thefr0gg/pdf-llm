@@ -35,15 +35,20 @@ Sizing
 GPU inference
 -------------
 
-Three settings are needed. Without the override file the container has no GPU
-and llama.cpp silently uses the CPU.
+``.env.example`` uses the GPU by default with these settings. Without the
+override file the container has no GPU and llama.cpp silently uses the CPU.
 
 .. code-block:: ini
 
    LLAMA_IMAGE=ghcr.io/ggml-org/llama.cpp:server-cuda
    LLAMA_N_GPU_LAYERS=-1
-   # Windows uses ";" as the separator, Linux and macOS use ":"
-   COMPOSE_FILE=docker-compose.yml;docker-compose.gpu.yml
+   # Set explicitly so the same line works on Windows, Linux, and macOS
+   COMPOSE_PATH_SEPARATOR=,
+   COMPOSE_FILE=docker-compose.yml,docker-compose.gpu.yml
+
+**Without an NVIDIA GPU**, set ``LLAMA_IMAGE=ghcr.io/ggml-org/llama.cpp:server``
+and ``LLAMA_N_GPU_LAYERS=0``, and comment out the two ``COMPOSE_`` lines.
+Otherwise the llama.cpp container does not start.
 
 Apply and confirm:
 

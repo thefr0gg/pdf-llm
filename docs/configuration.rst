@@ -262,7 +262,7 @@ Compose variables
      - Image names
    * - ``COMPOSE_FILE``
      - unset
-     - Add the GPU override file
+     - Add the GPU override file (set in ``.env.example``)
 
 Frontend
 --------

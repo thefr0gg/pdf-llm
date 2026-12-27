@@ -21,7 +21,7 @@ Requires Docker with Compose, Python 3.12 or 3.13, and Poetry.
 Copy-Item .env.example .env
 ```
 
-Edit `.env`: set `SECRET_KEY`, `DB_PASSWORD`, `BOOTSTRAP_ADMIN_PASSWORD`, and `CORS_ORIGINS=http://localhost:3000`. Without an NVIDIA GPU, set `LLAMA_IMAGE=ghcr.io/ggml-org/llama.cpp:server`.
+Edit `.env`: set `SECRET_KEY`, `DB_PASSWORD`, `BOOTSTRAP_ADMIN_PASSWORD`, and `CORS_ORIGINS=http://localhost:3000`. The example runs the model on an NVIDIA GPU. Without one, set `LLAMA_IMAGE=ghcr.io/ggml-org/llama.cpp:server` and `LLAMA_N_GPU_LAYERS=0`, and comment out the `COMPOSE_FILE` and `COMPOSE_PATH_SEPARATOR` lines.
 
 ```powershell
 poetry install

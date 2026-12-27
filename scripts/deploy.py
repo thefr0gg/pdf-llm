@@ -98,9 +98,9 @@ def main() -> None:
             ("LLAMA_EXTERNAL_PORT", "Host port for llama.cpp", "8080", False),
             ("LLAMA_MODEL_PATH_IN_CONTAINER", "llama.cpp model path in container",
              "/models/qwen3.5-4b-q4_k_m.gguf", False),
-            ("LLAMA_IMAGE", "llama.cpp Docker image", "ghcr.io/ggml-org/llama.cpp:server", False),
+            ("LLAMA_IMAGE", "llama.cpp Docker image", "ghcr.io/ggml-org/llama.cpp:server-cuda", False),
             ("LLAMA_CTX_SIZE", "llama.cpp context size", "16384", False),
-            ("LLAMA_N_GPU_LAYERS", "llama.cpp GPU layers (0 for CPU)", "0", False),
+            ("LLAMA_N_GPU_LAYERS", "llama.cpp GPU layers (-1 for all, 0 for CPU)", "-1", False),
             ("VITE_API_URL", "Public backend URL", "http://localhost:8000", False),
             ("CORS_ORIGINS", "Allowed CORS origins (comma-separated)",
              "http://localhost:3000,http://localhost:5173", False),
@@ -150,6 +150,14 @@ def main() -> None:
         # A new file starts from the documented template, with these defaults.
         base = (ROOT / ".env.example").read_text(encoding="utf-8-sig")
         updates = {**defaults, **updates}
+        if updates["LLAMA_N_GPU_LAYERS"] == "0":
+            # Asking a host without an NVIDIA GPU for one stops the container.
+            base = "".join(
+                f"# {line}" if line.startswith(("COMPOSE_FILE=", "COMPOSE_PATH_SEPARATOR=")) else line
+                for line in base.splitlines(keepends=True)
+            )
+            if updates["LLAMA_IMAGE"].endswith(":server-cuda"):
+                updates["LLAMA_IMAGE"] = updates["LLAMA_IMAGE"].removesuffix("-cuda")
     env_path.write_text(merge_env(base, updates, defaults), encoding="utf-8")
 
     env = read_env(env_path)
