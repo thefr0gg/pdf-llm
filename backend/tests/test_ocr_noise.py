@@ -18,7 +18,12 @@ class CleanLineTests(unittest.TestCase):
             self.assertEqual(_clean(line), line)
 
     def test_removes_rules_misread_as_cjk(self):
-        for line in ("******冰*************木***冰***", "*火火****", "本本本本本本", "米米"):
+        for line in (
+            "******冰*************木***冰***",
+            "*火火****",
+            "本本本本本本",
+            "米米",
+        ):
             self.assertEqual(_clean(line), "")
 
     def test_strips_cjk_from_a_masked_number_and_keeps_its_digits(self):

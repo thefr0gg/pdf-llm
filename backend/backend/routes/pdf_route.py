@@ -118,12 +118,16 @@ async def _ask_model(
                 # so a cut-off answer cannot be stitched back together.
                 max_continuations=0,
                 response_format=LLM_EXTRACTION_RESPONSE_FORMAT,
-                chat_template_kwargs=chat_template_kwargs_for_model(config["model_name"]),
+                chat_template_kwargs=chat_template_kwargs_for_model(
+                    config["model_name"]
+                ),
             )
             if completion.finish_reason != "length":
                 return completion
         if examples:
-            logger.warning("LLM answer cut off; retrying without references: part=%d", part_number)
+            logger.warning(
+                "LLM answer cut off; retrying without references: part=%d", part_number
+            )
     return completion
 
 
@@ -163,9 +167,8 @@ def _ensure_progress_terminal(handler):
         try:
             return await handler(*args, **kwargs)
         finally:
-            if (
-                isinstance(pdf_id, str)
-                and extraction_progress_broker.is_running(pdf_id)
+            if isinstance(pdf_id, str) and extraction_progress_broker.is_running(
+                pdf_id
             ):
                 _set_extraction_progress(pdf_id, "failed")
 
@@ -224,7 +227,8 @@ def _review_item(row) -> PdfReviewQueueItem:
         original_name=row.original_name,
         uploader_name=" ".join(
             name for name in (row.first_name, row.family_name) if name
-        ) or row.matricule,
+        )
+        or row.matricule,
         extracted_at=row.created_at,
         reviewed_by=row.reviewed_by,
         reviewed_at=row.reviewed_at,
@@ -386,7 +390,9 @@ async def _upload_pdf_for_user(
     return PdfUploadResponse.model_validate(record)
 
 
-@pdf_router.post("", response_model=PdfUploadResponse, status_code=status.HTTP_201_CREATED)
+@pdf_router.post(
+    "", response_model=PdfUploadResponse, status_code=status.HTTP_201_CREATED
+)
 async def upload_pdf(
     request: Request,
     response: Response,
@@ -492,14 +498,13 @@ async def get_pdf_overview(
     if not sees_all:
         pdf_query = pdf_query.filter(UploadedPdf.user_id == current_user.matricule)
         stats_query = stats_query.filter(UploadedPdf.user_id == current_user.matricule)
-        counts_query = counts_query.filter(UploadedPdf.user_id == current_user.matricule)
+        counts_query = counts_query.filter(
+            UploadedPdf.user_id == current_user.matricule
+        )
 
     if search and search.strip():
         escaped_search = (
-            search.strip()
-            .replace("\\", "\\\\")
-            .replace("%", "\\%")
-            .replace("_", "\\_")
+            search.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         )
         pdf_query = pdf_query.filter(
             UploadedPdf.original_name.ilike(f"%{escaped_search}%", escape="\\")
@@ -510,14 +515,14 @@ async def get_pdf_overview(
     total, total_size_bytes = stats_query.one()
     filtered_total = pdf_query.count()
     user_counts = (
-        counts_query
-        .group_by(User.matricule, User.first_name, User.family_name, User.scopes)
+        counts_query.group_by(
+            User.matricule, User.first_name, User.family_name, User.scopes
+        )
         .order_by(func.count(UploadedPdf.id).desc(), User.matricule.asc())
         .all()
     )
     pdf_rows = (
-        pdf_query
-        .order_by(UploadedPdf.created_at.desc(), UploadedPdf.id.desc())
+        pdf_query.order_by(UploadedPdf.created_at.desc(), UploadedPdf.id.desc())
         .offset(offset)
         .limit(limit)
         .all()
@@ -537,7 +542,9 @@ async def get_pdf_overview(
         .outerjoin(PdfExtraction, PdfExtraction.id == newest.c.id)
     )
     if not sees_all:
-        status_query = status_query.filter(UploadedPdf.user_id == current_user.matricule)
+        status_query = status_query.filter(
+            UploadedPdf.user_id == current_user.matricule
+        )
     documents, extracted, verified = status_query.one()
 
     pdf_ids = [pdf.id for pdf, _ in pdf_rows]
@@ -562,14 +569,19 @@ async def get_pdf_overview(
             .filter(ranked_extractions.c.position == 1)
             .all()
         )
-        latest_extractions = {extraction.pdf_id: extraction for extraction in extractions}
+        latest_extractions = {
+            extraction.pdf_id: extraction for extraction in extractions
+        }
 
     items = []
     for pdf, uploader in pdf_rows:
         latest = latest_extractions.get(pdf.id)
-        display_name = " ".join(
-            name for name in (uploader.first_name, uploader.family_name) if name
-        ) or uploader.matricule
+        display_name = (
+            " ".join(
+                name for name in (uploader.first_name, uploader.family_name) if name
+            )
+            or uploader.matricule
+        )
         items.append(
             {
                 "id": pdf.id,
@@ -582,8 +594,10 @@ async def get_pdf_overview(
                 "content_sha256": pdf.content_sha256,
                 "created_at": pdf.created_at,
                 "status": (
-                    "not_extracted" if latest is None
-                    else "verified" if latest.reviewed_at
+                    "not_extracted"
+                    if latest is None
+                    else "verified"
+                    if latest.reviewed_at
                     else "pending"
                 ),
                 "ocr_duration_ms": latest.ocr_duration_ms if latest else None,
@@ -609,7 +623,8 @@ async def get_pdf_overview(
                 "user_id": matricule,
                 "display_name": " ".join(
                     name for name in (first_name, family_name) if name
-                ) or matricule,
+                )
+                or matricule,
                 "is_admin": "admin" in scopes.split(","),
                 "upload_count": upload_count,
             }
@@ -708,10 +723,14 @@ async def review_extraction(
     current_user = auth.get_current_user(request)
     if not _can_review(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
-    extraction = db.query(PdfExtraction).filter(
-        PdfExtraction.id == extraction_id,
-        PdfExtraction.pdf_id == pdf_id,
-    ).first()
+    extraction = (
+        db.query(PdfExtraction)
+        .filter(
+            PdfExtraction.id == extraction_id,
+            PdfExtraction.pdf_id == pdf_id,
+        )
+        .first()
+    )
     if not extraction:
         raise HTTPException(status_code=404, detail="Extraction not found")
 
@@ -794,24 +813,45 @@ async def extract_pdf_data(
     auth: Auth = Depends(get_auth),
 ):
     current_user = auth.get_current_user(request)
-    logger.debug("PDF extraction started: pdf_id=%s user=%s", pdf_id, current_user.matricule)
-    logger.info("PDF extraction started: pdf_id=%s user=%s", pdf_id, current_user.matricule)
-    record = db.query(UploadedPdf).filter(
-        UploadedPdf.id == pdf_id,
-        UploadedPdf.user_id == current_user.matricule,
-    ).first()
+    logger.debug(
+        "PDF extraction started: pdf_id=%s user=%s", pdf_id, current_user.matricule
+    )
+    logger.info(
+        "PDF extraction started: pdf_id=%s user=%s", pdf_id, current_user.matricule
+    )
+    record = (
+        db.query(UploadedPdf)
+        .filter(
+            UploadedPdf.id == pdf_id,
+            UploadedPdf.user_id == current_user.matricule,
+        )
+        .first()
+    )
     if not record:
-        logger.warning("PDF extraction rejected: pdf_id=%s user=%s reason=not_found", pdf_id, current_user.matricule)
+        logger.warning(
+            "PDF extraction rejected: pdf_id=%s user=%s reason=not_found",
+            pdf_id,
+            current_user.matricule,
+        )
         raise HTTPException(status_code=404, detail="PDF not found")
 
-    logger.debug("PDF record found: pdf_id=%s stored_name=%s size_bytes=%d", pdf_id, record.stored_name, record.size_bytes)
+    logger.debug(
+        "PDF record found: pdf_id=%s stored_name=%s size_bytes=%d",
+        pdf_id,
+        record.stored_name,
+        record.size_bytes,
+    )
     _set_extraction_progress(pdf_id, "running", "reading_pdf")
 
     try:
         path = _storage().get_path(record.stored_name)
     except FileNotFoundError:
         _set_extraction_progress(pdf_id, "failed", "reading_pdf")
-        logger.warning("PDF extraction rejected: pdf_id=%s reason=file_missing stored_name=%s", pdf_id, record.stored_name)
+        logger.warning(
+            "PDF extraction rejected: pdf_id=%s reason=file_missing stored_name=%s",
+            pdf_id,
+            record.stored_name,
+        )
         raise HTTPException(status_code=404, detail="PDF file not found")
 
     logger.debug("PDF file path resolved: pdf_id=%s path=%s", pdf_id, str(path))
@@ -820,12 +860,24 @@ async def extract_pdf_data(
     try:
         reader = PdfReader(str(path))
         page_count = len(reader.pages)
-        logger.info("PDF extraction file ready: pdf_id=%s pages=%d size_bytes=%d", pdf_id, page_count, record.size_bytes)
+        logger.info(
+            "PDF extraction file ready: pdf_id=%s pages=%d size_bytes=%d",
+            pdf_id,
+            page_count,
+            record.size_bytes,
+        )
         logger.debug("PDF pages: pdf_id=%s page_count=%d", pdf_id, page_count)
     except Exception as exc:
         _set_extraction_progress(pdf_id, "failed", "reading_pdf")
-        logger.error("PDF extraction failed while reading PDF: pdf_id=%s error=%s", pdf_id, exc, exc_info=True)
-        raise HTTPException(status_code=422, detail=f"Could not read PDF: {exc}") from exc
+        logger.error(
+            "PDF extraction failed while reading PDF: pdf_id=%s error=%s",
+            pdf_id,
+            exc,
+            exc_info=True,
+        )
+        raise HTTPException(
+            status_code=422, detail=f"Could not read PDF: {exc}"
+        ) from exc
 
     if page_count > settings.pdf_max_pages:
         _set_extraction_progress(pdf_id, "failed", "reading_pdf")
@@ -844,8 +896,19 @@ async def extract_pdf_data(
         current_page=0,
         total_pages=page_count,
     )
-    logger.info("PDF OCR started: pdf_id=%s language=%s pages=%d", pdf_id, ocr_language, page_count)
-    logger.debug("OCR input: pdf_id=%s path=%s page_numbers=%s language=%s", pdf_id, str(path), list(range(page_count)), ocr_language)
+    logger.info(
+        "PDF OCR started: pdf_id=%s language=%s pages=%d",
+        pdf_id,
+        ocr_language,
+        page_count,
+    )
+    logger.debug(
+        "OCR input: pdf_id=%s path=%s page_numbers=%s language=%s",
+        pdf_id,
+        str(path),
+        list(range(page_count)),
+        ocr_language,
+    )
 
     def report_ocr_progress(current_page: int, total_pages: int) -> None:
         _set_extraction_progress(
@@ -870,8 +933,12 @@ async def extract_pdf_data(
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except Exception as exc:
             _set_extraction_progress(pdf_id, "failed", "initializing_ocr")
-            logger.error("PDF OCR failed: pdf_id=%s error=%s", pdf_id, exc, exc_info=True)
-            raise HTTPException(status_code=502, detail=f"PDF OCR failed: {exc}") from exc
+            logger.error(
+                "PDF OCR failed: pdf_id=%s error=%s", pdf_id, exc, exc_info=True
+            )
+            raise HTTPException(
+                status_code=502, detail=f"PDF OCR failed: {exc}"
+            ) from exc
 
     ocr_elapsed = time.perf_counter() - ocr_started
     resource_usage = resource_monitor.usage
@@ -883,7 +950,12 @@ async def extract_pdf_data(
         resource_usage.peak_rss_bytes,
         resource_usage.peak_rss_delta_bytes,
     )
-    logger.debug("OCR raw result: pdf_id=%s pages_returned=%d keys=%s", pdf_id, len(ocr_results), list(ocr_results.keys()))
+    logger.debug(
+        "OCR raw result: pdf_id=%s pages_returned=%d keys=%s",
+        pdf_id,
+        len(ocr_results),
+        list(ocr_results.keys()),
+    )
 
     _set_extraction_progress(
         pdf_id,
@@ -904,10 +976,17 @@ async def extract_pdf_data(
     ]
     pages = [page["text"] for page in ocr_data]
     for page_number in range(page_count):
-        logger.debug("OCR page %d: pdf_id=%s chars=%d", page_number + 1, pdf_id, len(pages[page_number]))
+        logger.debug(
+            "OCR page %d: pdf_id=%s chars=%d",
+            page_number + 1,
+            pdf_id,
+            len(pages[page_number]),
+        )
 
     extracted_text = "\n\n".join(pages).strip()
-    logger.debug("Combined extracted text: pdf_id=%s total_chars=%d", pdf_id, len(extracted_text))
+    logger.debug(
+        "Combined extracted text: pdf_id=%s total_chars=%d", pdf_id, len(extracted_text)
+    )
 
     if not extracted_text:
         _set_extraction_progress(pdf_id, "failed", "preparing_text")
@@ -924,7 +1003,9 @@ async def extract_pdf_data(
     )
     if len(document_parts) > settings.llm_max_document_parts:
         _set_extraction_progress(pdf_id, "failed", "preparing_text")
-        raise HTTPException(status_code=422, detail="This PDF has too much text to process.")
+        raise HTTPException(
+            status_code=422, detail="This PDF has too much text to process."
+        )
 
     document_ocr_confidence = _average_ocr_confidence(ocr_data)
 
@@ -964,7 +1045,9 @@ async def extract_pdf_data(
             time.perf_counter() - rag_started,
         )
     references = rag_context.references if rag_context is not None else []
-    custom_prompt = payload.custom_prompt.strip() if payload and payload.custom_prompt else ""
+    custom_prompt = (
+        payload.custom_prompt.strip() if payload and payload.custom_prompt else ""
+    )
     llm_started = time.perf_counter()
     _set_extraction_progress(
         pdf_id,
@@ -973,7 +1056,14 @@ async def extract_pdf_data(
         current_page=page_count,
         total_pages=page_count,
     )
-    logger.info("PDF LLM extraction started: pdf_id=%s model=%s text_chars=%d parts=%d base_url=%s", pdf_id, config["model_name"], len(extracted_text), len(document_parts), settings.llm_base_url)
+    logger.info(
+        "PDF LLM extraction started: pdf_id=%s model=%s text_chars=%d parts=%d base_url=%s",
+        pdf_id,
+        config["model_name"],
+        len(extracted_text),
+        len(document_parts),
+        settings.llm_base_url,
+    )
 
     part_results: list[LLMExtractionData] = []
     prompt_tokens: int | None = None
@@ -1007,8 +1097,16 @@ async def extract_pdf_data(
             ) from exc
         except Exception as exc:
             _set_extraction_progress(pdf_id, "failed", "llm")
-            logger.error("PDF LLM extraction failed: pdf_id=%s model=%s error=%s", pdf_id, config["model_name"], exc, exc_info=True)
-            raise HTTPException(status_code=502, detail=f"LLM inference failed: {exc}") from exc
+            logger.error(
+                "PDF LLM extraction failed: pdf_id=%s model=%s error=%s",
+                pdf_id,
+                config["model_name"],
+                exc,
+                exc_info=True,
+            )
+            raise HTTPException(
+                status_code=502, detail=f"LLM inference failed: {exc}"
+            ) from exc
 
         logger.info(
             "PDF LLM part completed: pdf_id=%s part=%d/%d finish_reason=%s",
@@ -1116,7 +1214,12 @@ async def extract_pdf_data(
             rag_duration_ms,
         )
 
-    logger.info("PDF extraction completed: pdf_id=%s total_elapsed=%.2fs analysis_chars=%d", pdf_id, total_duration_ms / 1000, len(analysis))
+    logger.info(
+        "PDF extraction completed: pdf_id=%s total_elapsed=%.2fs analysis_chars=%d",
+        pdf_id,
+        total_duration_ms / 1000,
+        len(analysis),
+    )
     _set_extraction_progress(
         pdf_id,
         "running",
@@ -1347,7 +1450,10 @@ async def list_pdf_extractions(
         .all()
     )
 
-def _readable_pdf_path(pdf_id: str, user: User, db: Session) -> tuple[UploadedPdf, Path]:
+
+def _readable_pdf_path(
+    pdf_id: str, user: User, db: Session
+) -> tuple[UploadedPdf, Path]:
     """Return a PDF the user owns or may review, or raise 404."""
     pdf_query = db.query(UploadedPdf).filter(UploadedPdf.id == pdf_id)
     if not _can_review(user):

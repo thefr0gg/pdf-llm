@@ -9,7 +9,9 @@ from backend.routes import pdf_route
 
 
 def auth_for(matricule):
-    return SimpleNamespace(get_current_user=lambda _: SimpleNamespace(matricule=matricule))
+    return SimpleNamespace(
+        get_current_user=lambda _: SimpleNamespace(matricule=matricule)
+    )
 
 
 class ExtractionSlotTests(unittest.TestCase):

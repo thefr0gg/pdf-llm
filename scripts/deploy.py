@@ -106,20 +106,52 @@ def main() -> None:
             ("BACKEND_EXTERNAL_PORT", "Host port for backend", "8000", False),
             ("FRONTEND_EXTERNAL_PORT", "Host port for frontend", "3000", False),
             ("LLAMA_EXTERNAL_PORT", "Host port for llama.cpp", "8080", False),
-            ("LLAMA_MODEL_PATH_IN_CONTAINER", "llama.cpp model path in container",
-             "/models/qwen3.5-4b-q4_k_m.gguf", False),
-            ("LLAMA_IMAGE", "llama.cpp Docker image", "ghcr.io/ggml-org/llama.cpp:server-cuda", False),
+            (
+                "LLAMA_MODEL_PATH_IN_CONTAINER",
+                "llama.cpp model path in container",
+                "/models/qwen3.5-4b-q4_k_m.gguf",
+                False,
+            ),
+            (
+                "LLAMA_IMAGE",
+                "llama.cpp Docker image",
+                "ghcr.io/ggml-org/llama.cpp:server-cuda",
+                False,
+            ),
             ("LLAMA_CTX_SIZE", "llama.cpp context size", "16384", False),
-            ("LLAMA_N_GPU_LAYERS", "llama.cpp GPU layers (-1 for all, 0 for CPU)", "-1", False),
+            (
+                "LLAMA_N_GPU_LAYERS",
+                "llama.cpp GPU layers (-1 for all, 0 for CPU)",
+                "-1",
+                False,
+            ),
             ("VITE_API_URL", "Public backend URL", "http://localhost:8000", False),
-            ("CORS_ORIGINS", "Allowed CORS origins (comma-separated)",
-             "http://localhost:3000,http://localhost:5173", False),
+            (
+                "CORS_ORIGINS",
+                "Allowed CORS origins (comma-separated)",
+                "http://localhost:3000,http://localhost:5173",
+                False,
+            ),
             ("COOKIE_SECURE", "Use secure cookies (true/false)", "false", False),
-            ("BOOTSTRAP_ADMIN_MATRICULE", "Initial administrator matricule", "admin", False),
-            ("BOOTSTRAP_ADMIN_PASSWORD", "Initial administrator password",
-             "change-me-admin", True),
+            (
+                "BOOTSTRAP_ADMIN_MATRICULE",
+                "Initial administrator matricule",
+                "admin",
+                False,
+            ),
+            (
+                "BOOTSTRAP_ADMIN_PASSWORD",
+                "Initial administrator password",
+                "change-me-admin",
+                True,
+            ),
             ("BACKEND_IMAGE", "Backend Docker image", "pdf-llm-backend:latest", False),
-            ("FRONTEND_IMAGE", "Frontend Docker image", "pdf-llm-frontend:latest", False),
+            (
+                "FRONTEND_IMAGE",
+                "Frontend Docker image",
+                "pdf-llm-frontend:latest",
+                False,
+            ),
         )
     }
     secret_key = current.get("SECRET_KEY", "")
@@ -163,7 +195,9 @@ def main() -> None:
         if updates["LLAMA_N_GPU_LAYERS"] == "0":
             # Asking a host without an NVIDIA GPU for one stops the container.
             base = "".join(
-                f"# {line}" if line.startswith(("COMPOSE_FILE=", "COMPOSE_PATH_SEPARATOR=")) else line
+                f"# {line}"
+                if line.startswith(("COMPOSE_FILE=", "COMPOSE_PATH_SEPARATOR="))
+                else line
                 for line in base.splitlines(keepends=True)
             )
             if updates["LLAMA_IMAGE"].endswith(":server-cuda"):
@@ -172,11 +206,16 @@ def main() -> None:
 
     env = read_env(env_path)
     frontend_path = ROOT / "frontend" / ".env.local"
-    frontend_base = frontend_path.read_text(encoding="utf-8-sig") if frontend_path.is_file() else ""
+    frontend_base = (
+        frontend_path.read_text(encoding="utf-8-sig") if frontend_path.is_file() else ""
+    )
     frontend_path.write_text(
         merge_env(
             frontend_base,
-            {key: env[key] for key in ("VITE_API_URL", "VITE_APP_NAME", "VITE_APP_VERSION")},
+            {
+                key: env[key]
+                for key in ("VITE_API_URL", "VITE_APP_NAME", "VITE_APP_VERSION")
+            },
             {},
         ),
         encoding="utf-8",

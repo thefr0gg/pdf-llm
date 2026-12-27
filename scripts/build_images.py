@@ -62,8 +62,12 @@ def main() -> None:
                 "yes",
             }
 
-    backend_name = f"{registry}/pdf-llm-backend:{tag}" if registry else f"pdf-llm-backend:{tag}"
-    frontend_name = f"{registry}/pdf-llm-frontend:{tag}" if registry else f"pdf-llm-frontend:{tag}"
+    backend_name = (
+        f"{registry}/pdf-llm-backend:{tag}" if registry else f"pdf-llm-backend:{tag}"
+    )
+    frontend_name = (
+        f"{registry}/pdf-llm-frontend:{tag}" if registry else f"pdf-llm-frontend:{tag}"
+    )
 
     frontend_env = (
         f"VITE_API_URL={api_url}\n"
@@ -73,7 +77,17 @@ def main() -> None:
     (ROOT / "frontend" / ".env.local").write_text(frontend_env, encoding="ascii")
 
     run(["docker", "build", "-f", "backend/Dockerfile", "-t", backend_name, "."])
-    run(["docker", "build", "-f", "frontend/Dockerfile", "-t", frontend_name, "./frontend"])
+    run(
+        [
+            "docker",
+            "build",
+            "-f",
+            "frontend/Dockerfile",
+            "-t",
+            frontend_name,
+            "./frontend",
+        ]
+    )
 
     if args.push:
         run(["docker", "push", backend_name])

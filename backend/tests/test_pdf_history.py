@@ -104,7 +104,9 @@ class PdfHistoryTests(unittest.TestCase):
         other_user = self._upload(content, user="other")
 
         self.assertEqual(first.status_code, 201)
-        self.assertEqual(first.json()["content_sha256"], hashlib.sha256(content).hexdigest())
+        self.assertEqual(
+            first.json()["content_sha256"], hashlib.sha256(content).hexdigest()
+        )
         self.assertFalse(first.json()["duplicate"])
         self.assertEqual(duplicate.status_code, 200)
         self.assertTrue(duplicate.json()["duplicate"])
@@ -185,7 +187,10 @@ class PdfHistoryTests(unittest.TestCase):
             second_page.json()["items"][0]["id"],
         )
         self.assertEqual(
-            {item["display_name"]: item["upload_count"] for item in first_page.json()["uploads_by_user"]},
+            {
+                item["display_name"]: item["upload_count"]
+                for item in first_page.json()["uploads_by_user"]
+            },
             {"Test User": 1, "Other User": 1},
         )
         tester_entry = next(
@@ -221,10 +226,13 @@ class PdfHistoryTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 200, response.text)
-        admin_pdf = next(item for item in response.json()["items"] if item["id"] == uploaded["id"])
+        admin_pdf = next(
+            item for item in response.json()["items"] if item["id"] == uploaded["id"]
+        )
         self.assertTrue(admin_pdf["uploader_is_admin"])
         admin_count = next(
-            item for item in response.json()["uploads_by_user"]
+            item
+            for item in response.json()["uploads_by_user"]
             if item["user_id"] == "administrator"
         )
         self.assertTrue(admin_count["is_admin"])
@@ -297,7 +305,9 @@ class PdfHistoryTests(unittest.TestCase):
         with self.session_factory() as db:
             self.assertIsNone(db.get(UploadedPdf, single_pdf["id"]))
             self.assertEqual(
-                db.query(PdfExtraction).filter(PdfExtraction.pdf_id == single_pdf["id"]).count(),
+                db.query(PdfExtraction)
+                .filter(PdfExtraction.pdf_id == single_pdf["id"])
+                .count(),
                 0,
             )
 
@@ -327,10 +337,19 @@ class PdfHistoryTests(unittest.TestCase):
         regular = {"x-user": "other"}
         reviewer = {"x-user": "other", "x-scopes": "reviewer"}
 
-        self.assertEqual(self.client.put(url, json=corrected, headers=regular).status_code, 403)
-        self.assertEqual(self.client.get("/api/v1/pdfs/review-queue", headers=regular).status_code, 403)
-        self.assertEqual(self.client.get(f"/api/v1/pdfs/{pdf_id}", headers=regular).status_code, 404)
-        self.assertEqual(self.client.get(f"/api/v1/pdfs/{pdf_id}", headers=reviewer).status_code, 200)
+        self.assertEqual(
+            self.client.put(url, json=corrected, headers=regular).status_code, 403
+        )
+        self.assertEqual(
+            self.client.get("/api/v1/pdfs/review-queue", headers=regular).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(f"/api/v1/pdfs/{pdf_id}", headers=regular).status_code, 404
+        )
+        self.assertEqual(
+            self.client.get(f"/api/v1/pdfs/{pdf_id}", headers=reviewer).status_code, 200
+        )
         pending = self.client.get("/api/v1/pdfs/review-queue", headers=reviewer).json()
         self.assertEqual([item["extraction_id"] for item in pending], [extraction_id])
 
@@ -340,7 +359,9 @@ class PdfHistoryTests(unittest.TestCase):
         self.assertEqual(result.json()["reviewed_by"], "other")
         self.assertEqual(result.json()["analysis"], "{}")
         self.assertEqual(json.loads(result.json()["corrected_analysis"]), corrected)
-        self.assertEqual(self.client.get("/api/v1/pdfs/review-queue", headers=reviewer).json(), [])
+        self.assertEqual(
+            self.client.get("/api/v1/pdfs/review-queue", headers=reviewer).json(), []
+        )
 
     def test_a_review_updates_rag_only_for_the_latest_extraction(self):
         pdf_id = self._upload(b"%PDF-1.7\nrag sample").json()["id"]
@@ -358,8 +379,13 @@ class PdfHistoryTests(unittest.TestCase):
                 db.commit()
                 ids.append(extraction.id)
         corrected = {
-            "document_type": "receipt", "title": None, "summary": None,
-            "parties": [], "dates": [], "amounts": [], "identifiers": [],
+            "document_type": "receipt",
+            "title": None,
+            "summary": None,
+            "parties": [],
+            "dates": [],
+            "amounts": [],
+            "identifiers": [],
             "key_values": [],
         }
         reviewer = {"x-user": "other", "x-scopes": "reviewer"}
@@ -377,7 +403,9 @@ class PdfHistoryTests(unittest.TestCase):
         self.assertEqual(index.call_args.kwargs["analysis"].document_type, "receipt")
 
         with patch.object(pdf_route, "index_record", side_effect=RuntimeError("down")):
-            saved = self.client.put(url.format(ids[1]), json=corrected, headers=reviewer)
+            saved = self.client.put(
+                url.format(ids[1]), json=corrected, headers=reviewer
+            )
         self.assertEqual(saved.status_code, 200, saved.text)
 
     def test_a_reviewer_can_clean_the_ocr_text_and_keep_the_original(self):
@@ -394,12 +422,19 @@ class PdfHistoryTests(unittest.TestCase):
             db.commit()
             url = f"/api/v1/pdfs/{pdf_id}/extractions/{extraction.id}/review"
         fields = {
-            "document_type": "receipt", "title": None, "summary": None,
-            "parties": [], "dates": [], "amounts": [], "identifiers": [],
+            "document_type": "receipt",
+            "title": None,
+            "summary": None,
+            "parties": [],
+            "dates": [],
+            "amounts": [],
+            "identifiers": [],
             "key_values": [],
         }
         reviewer = {"x-user": "other", "x-scopes": "reviewer"}
-        put = lambda **extra: self.client.put(url, json={**fields, **extra}, headers=reviewer)
+        put = lambda **extra: self.client.put(
+            url, json={**fields, **extra}, headers=reviewer
+        )
 
         saved = put(corrected_pages=["Total 7,60"]).json()
 
@@ -409,7 +444,9 @@ class PdfHistoryTests(unittest.TestCase):
         self.assertNotIn("corrected_pages", saved["corrected_analysis"])
         # Left alone when not sent, cleared when set back to what OCR read.
         self.assertEqual(put().json()["corrected_pages"], ["Total 7,60"])
-        self.assertIsNone(put(corrected_pages=["Total 7,60 ~#@"]).json()["corrected_pages"])
+        self.assertIsNone(
+            put(corrected_pages=["Total 7,60 ~#@"]).json()["corrected_pages"]
+        )
         self.assertEqual(put(corrected_pages=["a", "b"]).status_code, 422)
 
     def test_reviewers_cannot_upload(self):
@@ -451,7 +488,9 @@ class PdfHistoryTests(unittest.TestCase):
             db.commit()
         reviewer = {"x-user": "other", "x-scopes": "reviewer"}
 
-        mine = self.client.get("/api/v1/pdfs/overview", headers={"x-user": "tester"}).json()
+        mine = self.client.get(
+            "/api/v1/pdfs/overview", headers={"x-user": "tester"}
+        ).json()
         self.assertEqual(
             mine["status_counts"], {"not_extracted": 1, "pending": 1, "verified": 1}
         )
@@ -460,7 +499,8 @@ class PdfHistoryTests(unittest.TestCase):
         )
         # A reviewer's general overview holds nothing of other people's.
         self.assertEqual(
-            self.client.get("/api/v1/pdfs/overview", headers=reviewer).json()["total"], 0
+            self.client.get("/api/v1/pdfs/overview", headers=reviewer).json()["total"],
+            0,
         )
 
         work = self.client.get("/api/v1/pdfs/review-overview", headers=reviewer).json()
@@ -470,7 +510,9 @@ class PdfHistoryTests(unittest.TestCase):
         self.assertEqual(work["reviewed_total"], 1)
         self.assertEqual(work["reviewed_last_7_days"], 1)
         self.assertEqual(
-            self.client.get("/api/v1/pdfs/review-overview", headers={"x-user": "tester"}).status_code,
+            self.client.get(
+                "/api/v1/pdfs/review-overview", headers={"x-user": "tester"}
+            ).status_code,
             403,
         )
 
@@ -492,7 +534,9 @@ class PdfHistoryTests(unittest.TestCase):
         # Width and height from the PNG header: 1x2 inches at 200 dpi.
         width, height = struct.unpack(">II", image.content[16:24])
         self.assertEqual((width, height), (200, 400))
-        self.assertEqual(self.client.get(url, headers={"x-user": "other"}).status_code, 404)
+        self.assertEqual(
+            self.client.get(url, headers={"x-user": "other"}).status_code, 404
+        )
         reviewer = {"x-user": "other", "x-scopes": "reviewer"}
         self.assertEqual(self.client.get(url, headers=reviewer).status_code, 200)
         for missing in (0, 2):
@@ -509,7 +553,12 @@ class PdfHistoryTests(unittest.TestCase):
                     extracted_text="recognized",
                     analysis="{}",
                     ocr_data=[
-                        {"page": 1, "text": "58,9", "predictions": [], "low_confidence": ["58,9"]},
+                        {
+                            "page": 1,
+                            "text": "58,9",
+                            "predictions": [],
+                            "low_confidence": ["58,9"],
+                        },
                         {"page": 2, "text": "old result", "predictions": []},
                     ],
                 )
@@ -705,12 +754,16 @@ class PdfHistoryTests(unittest.TestCase):
                 llm_mock.call_args_list[0].kwargs["messages"][1]["content"],
                 "scanned page one\n\nscanned page two",
             )
-            custom_extraction_prompt = llm_mock.call_args_list[1].kwargs["messages"][1]["content"]
+            custom_extraction_prompt = llm_mock.call_args_list[1].kwargs["messages"][1][
+                "content"
+            ]
             self.assertIn(
                 "Additional extraction instructions for this PDF:\nOnly extract the invoice total.",
                 custom_extraction_prompt,
             )
-            self.assertIn("scanned page one\n\nscanned page two", custom_extraction_prompt)
+            self.assertIn(
+                "scanned page one\n\nscanned page two", custom_extraction_prompt
+            )
             self.assertEqual(
                 llm_mock.call_args.kwargs["chat_template_kwargs"],
                 {"enable_thinking": False},
@@ -810,9 +863,7 @@ class PdfHistoryTests(unittest.TestCase):
                 patch.object(
                     pdf_route,
                     "recognize_pdf_pages",
-                    return_value={
-                        0: {"text": "recognized text", "predictions": []}
-                    },
+                    return_value={0: {"text": "recognized text", "predictions": []}},
                 ),
                 patch.object(
                     pdf_route,

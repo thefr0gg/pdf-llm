@@ -17,7 +17,9 @@ class AccessTokenTests(unittest.TestCase):
         self.auth = Auth(db=self.db)
 
     def _user_for(self, token):
-        return self.auth.get_current_user(SimpleNamespace(cookies={"access_token": token}))
+        return self.auth.get_current_user(
+            SimpleNamespace(cookies={"access_token": token})
+        )
 
     def test_a_refresh_token_is_not_an_access_token(self):
         refresh = self.auth.create_refresh_token("u1", "laptop")

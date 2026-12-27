@@ -72,7 +72,7 @@ class LocalLLM:
                 pad_token_id=self.tokenizer.eos_token_id,
             )
 
-        generated = output[0][prompt.shape[-1]:]
+        generated = output[0][prompt.shape[-1] :]
         return self.tokenizer.decode(generated, skip_special_tokens=True).strip()
 
     def chat_stream(

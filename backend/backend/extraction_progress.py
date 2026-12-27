@@ -55,7 +55,9 @@ class ExtractionProgressBroker:
         self._progress: dict[str, PdfExtractionProgressEvent] = {}
         # Keyed by queue identity so unsubscribe can remove the exact listener
         # without relying on dataclass equality of the subscriber wrapper.
-        self._subscribers: dict[str, dict[asyncio.Queue, _Subscriber]] = defaultdict(dict)
+        self._subscribers: dict[str, dict[asyncio.Queue, _Subscriber]] = defaultdict(
+            dict
+        )
 
     @staticmethod
     def _offer_event(

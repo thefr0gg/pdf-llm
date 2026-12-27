@@ -42,12 +42,16 @@ COMPOSE_SERVICE = "backend"
 PADDLEX_HOME = "/root/.paddlex"
 
 
-def run(command: Sequence[str], *, cwd: Path, check: bool = True) -> subprocess.CompletedProcess:
+def run(
+    command: Sequence[str], *, cwd: Path, check: bool = True
+) -> subprocess.CompletedProcess:
     print(f"$ {' '.join(command)}", flush=True)
     return subprocess.run(command, cwd=cwd, check=check)
 
 
-def container_run(command: Sequence[str], *, check: bool = True) -> subprocess.CompletedProcess:
+def container_run(
+    command: Sequence[str], *, check: bool = True
+) -> subprocess.CompletedProcess:
     """Run a command inside the backend service container (no deps, thrown away after)."""
     return run(
         [

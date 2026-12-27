@@ -58,7 +58,9 @@ class PdfOcrProgressTests(unittest.TestCase):
             result = recognize_pdf_pages(
                 Path("sample.pdf"),
                 [0, 1, 2],
-                progress_callback=lambda current, total: progress.append((current, total)),
+                progress_callback=lambda current, total: progress.append(
+                    (current, total)
+                ),
             )
 
         self.assertEqual(list(result), [0, 1, 2])

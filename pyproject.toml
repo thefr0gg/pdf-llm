@@ -45,6 +45,7 @@ sphinx = ">=9.1.0,<10.0.0"
 sphinx-rtd-theme = ">=3.0.2,<4.0.0"
 huggingface-hub = ">=1.0.0"
 devp = {git = "https://github.com/thefr0gg/devp.git"}
+ruff = "^0.17.8"
 
 [tool.poetry]
 package-mode = false
@@ -52,3 +53,25 @@ package-mode = false
 [build-system]
 requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
+
+[tool.ruff]
+line-length = 88
+# Migrations are history; they stay as they were written.
+extend-exclude = ["backend/alembic"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+# The formatter handles line length.
+ignore = ["E501"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI declares dependencies and parameters as argument defaults.
+extend-immutable-calls = [
+    "fastapi.Body",
+    "fastapi.Depends",
+    "fastapi.File",
+    "fastapi.Query",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["backend"]

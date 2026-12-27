@@ -15,7 +15,14 @@ from sqlalchemy.pool import StaticPool
 from backend.auth.auth import Auth
 from backend.auth.bootstrap import ensure_administrator
 from backend.auth.dependency import get_auth
-from backend.database.tables import AuthLog, Base, PdfExtraction, RefreshToken, UploadedPdf, User
+from backend.database.tables import (
+    AuthLog,
+    Base,
+    PdfExtraction,
+    RefreshToken,
+    UploadedPdf,
+    User,
+)
 from backend.routes import auth_route, user_route
 from backend.settings import settings
 
@@ -30,7 +37,9 @@ def make_sessions():
     engine = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
-    event.listen(engine, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON"))
+    event.listen(
+        engine, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON")
+    )
     Base.metadata.create_all(engine)
     sessions = sessionmaker(bind=engine, expire_on_commit=False)
     with sessions() as db:
@@ -74,7 +83,11 @@ class AccountDeletionTests(unittest.TestCase):
             )
             db.add(pdf)
             db.commit()
-            db.add(PdfExtraction(pdf_id=pdf.id, page_count=1, extracted_text="t", analysis="{}"))
+            db.add(
+                PdfExtraction(
+                    pdf_id=pdf.id, page_count=1, extracted_text="t", analysis="{}"
+                )
+            )
             db.commit()
 
         response = self.client.delete("/api/v1/users/u1")
@@ -97,7 +110,10 @@ class AccountDeletionTests(unittest.TestCase):
             for model in (RefreshToken, UploadedPdf, PdfExtraction):
                 self.assertEqual(db.query(model).count(), 1, model.__name__)
         self.assertTrue(stored.exists())
-        self.assertNotIn("u1", [u["matricule"] for u in self.client.get("/api/v1/users/").json()["items"]])
+        self.assertNotIn(
+            "u1",
+            [u["matricule"] for u in self.client.get("/api/v1/users/").json()["items"]],
+        )
         self.assertEqual(self.client.get("/api/v1/users/u1").status_code, 404)
         self.assertEqual(self.client.delete("/api/v1/users/u1").status_code, 404)
 
@@ -107,19 +123,25 @@ class AccountDeletionTests(unittest.TestCase):
         self.client.delete("/api/v1/users/u1")
         account = {"matricule": "u1", "password": "new-password"}
 
-        self.assertEqual(self.client.post("/api/v1/users/", json=account).status_code, 409)
+        self.assertEqual(
+            self.client.post("/api/v1/users/", json=account).status_code, 409
+        )
         with self.sessions() as db:
             self.assertIsNotNone(db.get(User, "u1").deleted_at)
 
         time.sleep(1.1)  # token times have one-second precision
-        response = self.client.post("/api/v1/users/", json={**account, "restore_deleted": True})
+        response = self.client.post(
+            "/api/v1/users/", json={**account, "restore_deleted": True}
+        )
 
         self.assertEqual(response.status_code, 201, response.text)
         with self.sessions() as db:
             self.assertIsNone(db.get(User, "u1").deleted_at)
             self.assertIsNotNone(Auth(db=db).authenticate_user("u1", "new-password"))
             with self.assertRaises(HTTPException):
-                Auth(db=db).get_current_user(SimpleNamespace(cookies={"access_token": old_token}))
+                Auth(db=db).get_current_user(
+                    SimpleNamespace(cookies={"access_token": old_token})
+                )
             self.assertEqual(
                 sorted(log.event_type for log in db.query(AuthLog)),
                 ["account_deleted", "account_restored"],
@@ -143,7 +165,9 @@ class AccountDeletionTests(unittest.TestCase):
 
         only = self.client.patch("/api/v1/users/chief", json={"is_admin": False})
         promoted = self.client.patch("/api/v1/users/u1", json={"is_admin": True})
-        demoted = self.client.patch("/api/v1/users/chief", json={"is_admin": False, "is_reviewer": True})
+        demoted = self.client.patch(
+            "/api/v1/users/chief", json={"is_admin": False, "is_reviewer": True}
+        )
         last = self.client.patch("/api/v1/users/u1", json={"is_admin": False})
 
         self.assertEqual(only.status_code, 403, only.text)

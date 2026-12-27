@@ -95,7 +95,10 @@ def _dates(text: str) -> set[tuple[int, int, int]]:
         else:
             year = int(third) % 100 + 2000
             # Day first or month first: both are printed.
-            readings = [(year, int(second), int(first)), (year, int(first), int(second))]
+            readings = [
+                (year, int(second), int(first)),
+                (year, int(first), int(second)),
+            ]
         found.update((y, m, d) for y, m, d in readings if 1 <= m <= 12 and 1 <= d <= 31)
     return found
 
@@ -119,7 +122,9 @@ def restore_printed_amounts(
         if _fold(bare) and _fold(bare) in page:
             amount["value"] = bare
             name = code.group().upper()
-            amount["currency"] = amount["currency"] or ("EUR" if name.startswith("EURO") else name)
+            amount["currency"] = amount["currency"] or (
+                "EUR" if name.startswith("EURO") else name
+            )
     return LLMExtractionData.model_validate(data)
 
 

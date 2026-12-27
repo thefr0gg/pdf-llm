@@ -117,7 +117,7 @@ async def chat_completion(
                         continue
                     if not line.startswith("data:"):
                         continue
-                    data = line[len("data:"):].strip()
+                    data = line[len("data:") :].strip()
                     if data == "[DONE]":
                         break
                     if not data:

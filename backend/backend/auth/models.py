@@ -6,11 +6,12 @@ file: backend/backend/auth/models.py
 """
 
 from typing import List
-from pydantic import BaseModel 
+from pydantic import BaseModel
 
 from datetime import (
     datetime,
 )
+
 
 class TokenPayload(BaseModel):
     sub: str

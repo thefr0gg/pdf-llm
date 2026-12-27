@@ -27,10 +27,15 @@ class RefreshToken(Base):
         String(36), primary_key=True, default=lambda: str(uuid.uuid4())
     )
     user_id: Mapped[str] = mapped_column(
-        String(320), ForeignKey("users.matricule", onupdate="CASCADE"), nullable=False, index=True
+        String(320),
+        ForeignKey("users.matricule", onupdate="CASCADE"),
+        nullable=False,
+        index=True,
     )
     device_id: Mapped[str] = mapped_column(String(255), nullable=False)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
     revoked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     # Set when the token is exchanged for a new one.

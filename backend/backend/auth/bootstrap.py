@@ -51,7 +51,9 @@ def ensure_administrator(session: Session, matricule: str, password: str) -> Non
     # rejects the access tokens, revocation the refresh tokens.
     user.restored_at = datetime.now(timezone.utc)
     auth.revoke_all_user_tokens(matricule)
-    user.scopes = ",".join(sorted(set(filter(None, user.scopes.split(","))) | {"admin"}))
+    user.scopes = ",".join(
+        sorted(set(filter(None, user.scopes.split(","))) | {"admin"})
+    )
     user.is_active = True
     user.deleted_at = None
     user.deleted_by = None

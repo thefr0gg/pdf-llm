@@ -23,7 +23,9 @@ def candidate(
 
 class VectorLiteralTests(unittest.TestCase):
     def test_renders_postgresql_vector_literal(self):
-        self.assertEqual(vector_literal([1.0, -0.5, 0.0]), "[1.000000,-0.500000,0.000000]")
+        self.assertEqual(
+            vector_literal([1.0, -0.5, 0.0]), "[1.000000,-0.500000,0.000000]"
+        )
 
     def test_round_trips_through_pgvector_cast(self):
         literal = vector_literal([0.25, 0.75])
@@ -64,9 +66,7 @@ class MergeCandidatesTests(unittest.TestCase):
         passages = merge_candidates(
             candidates, top_k=5, min_similarity=0.0, max_per_pdf=2, char_budget=1000
         )
-        self.assertEqual(
-            [passage.pdf_id for passage in passages], ["a", "a", "b"]
-        )
+        self.assertEqual([passage.pdf_id for passage in passages], ["a", "a", "b"])
 
     def test_respects_char_budget_but_keeps_looking(self):
         candidates = [

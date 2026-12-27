@@ -9,7 +9,13 @@ from fastapi.testclient import TestClient
 
 from backend.auth.auth import Auth
 from backend.auth.dependency import get_auth
-from backend.database.tables import AuthLog, PdfExtraction, RagImportedChunk, UploadedPdf, User
+from backend.database.tables import (
+    AuthLog,
+    PdfExtraction,
+    RagImportedChunk,
+    UploadedPdf,
+    User,
+)
 from backend.llm.extraction_schema import LLMExtractionData
 from backend.rag.reindex import reindex_imported
 from backend.routes import rag_route
@@ -21,7 +27,10 @@ NOW = datetime.now(timezone.utc)
 
 
 def analysis(title: str) -> str:
-    fields = {name: [] for name in ("parties", "dates", "amounts", "identifiers", "key_values")}
+    fields = {
+        name: []
+        for name in ("parties", "dates", "amounts", "identifiers", "key_values")
+    }
     return LLMExtractionData.model_validate(
         {"document_type": "receipt", "title": title, "summary": "", **fields}
     ).model_dump_json()
@@ -64,7 +73,10 @@ def export_file(*records) -> bytes:
             "format": "pdf-llm-rag",
             "version": 1,
             "exported_at": NOW.isoformat(),
-            "records": [{"sha256": sha, "name": name, "record": text} for sha, name, text in records],
+            "records": [
+                {"sha256": sha, "name": name, "record": text}
+                for sha, name, text in records
+            ],
         }
     ).encode()
 
@@ -77,7 +89,10 @@ class RagTransferTests(unittest.TestCase):
     def setUp(self):
         self.sessions = make_sessions()
         self.scopes = "admin"
-        for target in ("backend.rag.transfer.embed_texts", "backend.rag.reindex.embed_texts"):
+        for target in (
+            "backend.rag.transfer.embed_texts",
+            "backend.rag.reindex.embed_texts",
+        ):
             patcher = patch(target, side_effect=fake_embeddings)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -98,13 +113,15 @@ class RagTransferTests(unittest.TestCase):
 
     def upload(self, content: bytes):
         return self.client.post(
-            "/api/v1/rag/import", files={"file": ("rag.json", content, "application/json")}
+            "/api/v1/rag/import",
+            files={"file": ("rag.json", content, "application/json")},
         )
 
     def stored(self):
         with self.sessions() as db:
             return sorted(
-                (chunk.content_sha256, chunk.content) for chunk in db.query(RagImportedChunk)
+                (chunk.content_sha256, chunk.content)
+                for chunk in db.query(RagImportedChunk)
             )
 
     def test_export_holds_only_reviewed_latest_results(self):
@@ -125,7 +142,9 @@ class RagTransferTests(unittest.TestCase):
 
     def test_latest_review_wins_when_two_users_share_a_file(self):
         add_document(self.sessions, SHA_A, ("earlier", NOW))
-        add_document(self.sessions, SHA_A, ("later", NOW + timedelta(hours=1)), user="u2")
+        add_document(
+            self.sessions, SHA_A, ("later", NOW + timedelta(hours=1)), user="u2"
+        )
 
         records = self.client.get("/api/v1/rag/export").json()["records"]
 
@@ -160,8 +179,12 @@ class RagTransferTests(unittest.TestCase):
             export_file((SHA_B, "b.pdf", "x"), (SHA_B, "b.pdf", "y")),
         ):
             self.assertEqual(self.upload(content).status_code, 422)
-        with patch("backend.rag.transfer.embed_texts", side_effect=RuntimeError("no model")):
-            self.assertEqual(self.upload(export_file((SHA_A, "a.pdf", "new"))).status_code, 500)
+        with patch(
+            "backend.rag.transfer.embed_texts", side_effect=RuntimeError("no model")
+        ):
+            self.assertEqual(
+                self.upload(export_file((SHA_A, "a.pdf", "new"))).status_code, 500
+            )
 
         self.assertEqual(self.stored(), [(SHA_A, "one")])
 
@@ -181,7 +204,9 @@ class RagTransferTests(unittest.TestCase):
         with patch.object(settings, "rag_embedding_model", "another-model"):
             self.assertEqual(reindex_imported(self.sessions), 1)
         with self.sessions() as db:
-            self.assertEqual(db.query(RagImportedChunk).one().embedding_model, "another-model")
+            self.assertEqual(
+                db.query(RagImportedChunk).one().embedding_model, "another-model"
+            )
 
     def test_only_admins_may_move_records(self):
         self.scopes = "reviewer"

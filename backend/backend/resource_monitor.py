@@ -81,7 +81,9 @@ class ProcessResourceMonitor:
             final_rss_bytes = self._read_rss()
             if final_rss_bytes is not None:
                 with self._peak_lock:
-                    self._peak_rss_bytes = max(self._peak_rss_bytes or 0, final_rss_bytes)
+                    self._peak_rss_bytes = max(
+                        self._peak_rss_bytes or 0, final_rss_bytes
+                    )
             self._stop_event.set()
             self._thread.join()
 

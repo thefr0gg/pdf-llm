@@ -5,7 +5,16 @@ Moving RAG records between deployments, for administrators.
 file: backend/backend/routes/rag_route.py
 """
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -19,7 +28,11 @@ from backend.rag.transfer import (
     imported_summary,
     remove_imported,
 )
-from backend.route_models.rag import RagExportFile, RagImportedSummary, RagImportResponse
+from backend.route_models.rag import (
+    RagExportFile,
+    RagImportedSummary,
+    RagImportResponse,
+)
 
 rag_router = APIRouter(prefix="/api/v1/rag", tags=["rag"])
 
@@ -50,7 +63,9 @@ async def export_corpus(
 ):
     export = await run_in_threadpool(export_records, request.app.state.db_sessionmaker)
     _record_event(auth, request, user, "rag_exported")
-    logger.info("RAG exported: records=%d skipped=%d", len(export.records), export.skipped)
+    logger.info(
+        "RAG exported: records=%d skipped=%d", len(export.records), export.skipped
+    )
     return Response(
         content=export.model_dump_json(),
         media_type="application/json",
@@ -79,7 +94,9 @@ async def import_corpus(
         export = RagExportFile.model_validate_json(content)
     except ValidationError:
         # The details would repeat the file's contents.
-        raise HTTPException(status_code=422, detail="This is not a RAG export file") from None
+        raise HTTPException(
+            status_code=422, detail="This is not a RAG export file"
+        ) from None
     try:
         result = await run_in_threadpool(
             import_records, request.app.state.db_sessionmaker, export

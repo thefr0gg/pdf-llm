@@ -49,9 +49,7 @@ def prepare_rag_context(
     if not chunks:
         return None
 
-    uncertain = [
-        line for page in pages for line in page.get("low_confidence") or []
-    ]
+    uncertain = [line for page in pages for line in page.get("low_confidence") or []]
     # Stable sort: with no uncertain text the first chunks are used.
     queries = sorted(
         chunks,
@@ -77,8 +75,7 @@ def prepare_rag_context(
         },
     )
     logger.info(
-        "RAG context prepared: chunks=%d references=%d "
-        "embedding=%.2fs retrieval=%.2fs",
+        "RAG context prepared: chunks=%d references=%d embedding=%.2fs retrieval=%.2fs",
         len(chunks),
         len(references),
         context.timings["embedding"],

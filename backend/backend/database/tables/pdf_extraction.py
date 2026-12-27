@@ -3,7 +3,16 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import BigInteger, JSON, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import (
+    BigInteger,
+    JSON,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.database.tables.base import Base
@@ -24,9 +33,7 @@ class PdfExtraction(Base):
     page_count: Mapped[int] = mapped_column(Integer, nullable=False)
     extracted_text: Mapped[str] = mapped_column(Text, nullable=False)
     analysis: Mapped[str] = mapped_column(Text, nullable=False)
-    ocr_data: Mapped[list[dict[str, Any]] | None] = mapped_column(
-        JSON, nullable=True
-    )
+    ocr_data: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
     pdf_size_bytes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     total_duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     ocr_duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -57,5 +64,7 @@ class PdfExtraction(Base):
         DateTime(timezone=True), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
     )

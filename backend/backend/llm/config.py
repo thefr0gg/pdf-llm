@@ -31,9 +31,13 @@ def get_llm_config() -> dict:
                 return {
                     "model_path": str(data.get("model_path", settings.llm_model_path)),
                     "model_name": str(data.get("model_name", settings.llm_model_name)),
-                    "max_memory_mb": int(data.get("max_memory_mb", settings.llm_max_memory_mb)),
+                    "max_memory_mb": int(
+                        data.get("max_memory_mb", settings.llm_max_memory_mb)
+                    ),
                     "ocr_language": _ocr_code(str(data.get("ocr_language", "fr"))),
-                    "extraction_prompt": str(data.get("extraction_prompt", DEFAULT_EXTRACTION_PROMPT)),
+                    "extraction_prompt": str(
+                        data.get("extraction_prompt", DEFAULT_EXTRACTION_PROMPT)
+                    ),
                     "max_pdf_files_per_upload": max_pdf_files_per_upload,
                 }
         except (OSError, json.JSONDecodeError, ValueError, TypeError):

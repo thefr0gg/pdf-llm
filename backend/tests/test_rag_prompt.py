@@ -8,7 +8,9 @@ from backend.rag.prompt import (
 from backend.rag.store import ReferencePassage
 
 
-def passage(name: str, page: int, content: str, similarity: float = 0.8) -> ReferencePassage:
+def passage(
+    name: str, page: int, content: str, similarity: float = 0.8
+) -> ReferencePassage:
     return ReferencePassage(
         pdf_id="pdf-1",
         original_name=name,
@@ -105,6 +107,7 @@ class SectionTitleTests(unittest.TestCase):
         context = build_extraction_context(selected_text="real", references=[passage])
 
         self.assertLess(len(context), 500)
+
 
 if __name__ == "__main__":
     unittest.main()

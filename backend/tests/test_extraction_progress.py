@@ -59,7 +59,9 @@ class ExtractionProgressBrokerTests(unittest.IsolatedAsyncioTestCase):
         event = await asyncio.wait_for(queue.get(), timeout=1)
         self.assertEqual(event.stage, "llm")
 
-    async def test_terminal_event_clears_active_state_and_unsubscribe_stops_events(self):
+    async def test_terminal_event_clears_active_state_and_unsubscribe_stops_events(
+        self,
+    ):
         broker = ExtractionProgressBroker()
         queue, _ = broker.subscribe("pdf-done")
         broker.set_progress("pdf-done", "running", "saving")

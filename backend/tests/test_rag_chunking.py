@@ -10,8 +10,7 @@ from backend.rag.chunking import (
 
 def make_pages(*texts: str) -> list[dict]:
     return [
-        {"page": number, "text": text}
-        for number, text in enumerate(texts, start=1)
+        {"page": number, "text": text} for number, text in enumerate(texts, start=1)
     ]
 
 
@@ -102,18 +101,12 @@ class ChunkPagesTests(unittest.TestCase):
 class BuildIndexChunksTests(unittest.TestCase):
     def test_small_documents_are_left_alone(self):
         pages = make_pages("Petit document.")
-        chunks = build_index_chunks(
-            pages, chunk_size=900, overlap=150, max_chunks=400
-        )
+        chunks = build_index_chunks(pages, chunk_size=900, overlap=150, max_chunks=400)
         self.assertEqual(len(chunks), 1)
 
     def test_oversized_documents_widen_chunks_instead_of_exploding(self):
-        pages = make_pages(
-            *(" ".join("mot" for _ in range(300)) for _ in range(20))
-        )
-        chunks = build_index_chunks(
-            pages, chunk_size=100, overlap=10, max_chunks=50
-        )
+        pages = make_pages(*(" ".join("mot" for _ in range(300)) for _ in range(20)))
+        chunks = build_index_chunks(pages, chunk_size=100, overlap=10, max_chunks=50)
         self.assertLessEqual(len(chunks), 50)
         self.assertGreater(len(chunks), 0)
         # Widened chunks are larger than the original chunk size.
@@ -121,9 +114,7 @@ class BuildIndexChunksTests(unittest.TestCase):
 
     def test_documents_with_many_pages_keep_one_chunk_per_page(self):
         pages = make_pages(*("texte page" for _ in range(80)))
-        chunks = build_index_chunks(
-            pages, chunk_size=900, overlap=150, max_chunks=10
-        )
+        chunks = build_index_chunks(pages, chunk_size=900, overlap=150, max_chunks=10)
         # Cannot go below one chunk per non-empty page; widening must stop
         # instead of looping forever.
         self.assertEqual(len(chunks), 80)

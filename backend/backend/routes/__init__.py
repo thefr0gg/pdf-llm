@@ -1,4 +1,3 @@
-
 # Routes
 from .home_route import home_router
 from .auth_route import auth_router

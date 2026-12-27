@@ -18,7 +18,8 @@ class DeployScriptTests(unittest.TestCase):
         self.root = Path(directory.name)
         (self.root / "frontend").mkdir()
         (self.root / ".env.example").write_text(
-            "# template\nSECRET_KEY=change-me-in-prod\nRAG_ENABLED=true\n", encoding="utf-8"
+            "# template\nSECRET_KEY=change-me-in-prod\nRAG_ENABLED=true\n",
+            encoding="utf-8",
         )
 
     def run_script(self, arguments=("--no-prompt",), answer=lambda label: ""):

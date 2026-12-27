@@ -23,6 +23,7 @@ from backend.settings import settings
 # Logger
 from backend.logger import logger
 
+
 @asynccontextmanager
 async def lifespan(api: FastAPI):
     """
@@ -32,12 +33,14 @@ async def lifespan(api: FastAPI):
 
     # Initialize the cache manager
     from backend.cache.cache_manager import init_cache_manager
+
     init_cache_manager(max_size=2000, ttl=3600)
 
     await FastAPILimiter.init()
 
     # Initialize the database
     from backend.database import Database, DatabaseHandler
+
     database = Database(
         username=settings.db_user,
         password=settings.db_password,
@@ -70,17 +73,13 @@ async def lifespan(api: FastAPI):
 
 
 # Initialize the api
-api = FastAPI(
-    lifespan=lifespan
-)
+api = FastAPI(lifespan=lifespan)
 
 # CORS
 api.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        origin.strip()
-        for origin in settings.cors_origins.split(",")
-        if origin.strip()
+        origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()
     ],
     allow_credentials=True,
     allow_methods=["*"],

@@ -66,9 +66,7 @@ class FakeStreamResponse:
         if self.is_error:
             request = httpx.Request("POST", "http://llama/v1/chat/completions")
             response = httpx.Response(self.status_code, request=request)
-            raise httpx.HTTPStatusError(
-                "error", request=request, response=response
-            )
+            raise httpx.HTTPStatusError("error", request=request, response=response)
 
     async def aiter_lines(self):
         if self.stream_error is not None:
@@ -150,9 +148,7 @@ class ChatCompletionTests(unittest.IsolatedAsyncioTestCase):
     async def test_configures_connect_read_write_and_pool_timeouts(self):
         captured = {}
         client = FakeAsyncClient(
-            FakeStreamResponse(
-                sse(delta_chunk("result", finish_reason="stop"))
-            )
+            FakeStreamResponse(sse(delta_chunk("result", finish_reason="stop")))
         )
 
         def factory(*args, **kwargs):
@@ -255,9 +251,7 @@ class ChatCompletionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_stops_after_the_configured_continuation_limit(self):
         responses = [
-            FakeStreamResponse(
-                sse(delta_chunk("part", finish_reason="length"))
-            )
+            FakeStreamResponse(sse(delta_chunk("part", finish_reason="length")))
             for _ in range(3)
         ]
         client = FakeAsyncClient(*responses)
@@ -319,9 +313,7 @@ class ChatCompletionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_embedded_stream_error_raises(self):
         client = FakeAsyncClient(
-            FakeStreamResponse(
-                sse({"error": {"message": "boom"}}, done=False)
-            )
+            FakeStreamResponse(sse({"error": {"message": "boom"}}, done=False))
         )
 
         with patch("backend.llm.client.httpx.AsyncClient", return_value=client):

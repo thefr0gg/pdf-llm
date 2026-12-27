@@ -24,7 +24,9 @@ user_router = APIRouter(prefix="/api/v1/users", tags=["users"])
 
 
 def _require_self_or_admin(current_user: User, target_id: str) -> None:
-    if current_user.matricule != target_id and "admin" not in current_user.scopes.split(","):
+    if current_user.matricule != target_id and "admin" not in current_user.scopes.split(
+        ","
+    ):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
 
 
@@ -35,7 +37,9 @@ def _get_live_user(auth: Auth, matricule: str) -> User:
     return user
 
 
-def _log_account_event(auth: Auth, request: Request, matricule: str, event_type: str) -> None:
+def _log_account_event(
+    auth: Auth, request: Request, matricule: str, event_type: str
+) -> None:
     """Add to the account's history; address and agent are the administrator's."""
     auth.log_auth_event(
         user_id=matricule,
@@ -91,7 +95,11 @@ async def create_user(
     auth._save_user(user)
     if existing:
         _log_account_event(auth, request, user.matricule, "account_restored")
-        logger.info("Account restored: matricule=%r by=%r", user.matricule, current_user.matricule)
+        logger.info(
+            "Account restored: matricule=%r by=%r",
+            user.matricule,
+            current_user.matricule,
+        )
     return user
 
 
@@ -144,7 +152,9 @@ async def update_user(
             or payload.is_reviewer is not None
             or payload.is_admin is not None
         ):
-            raise HTTPException(status_code=403, detail="Only admins can change account fields")
+            raise HTTPException(
+                status_code=403, detail="Only admins can change account fields"
+            )
 
     # Checked before anything changes: someone must be left to manage accounts.
     if payload.is_admin is False and "admin" in user.scopes.split(","):
@@ -154,7 +164,10 @@ async def update_user(
             User.is_active.is_(True),
         )
         if not any("admin" in other.scopes.split(",") for other in others):
-            raise HTTPException(status_code=403, detail="The only administrator cannot lose the admin role")
+            raise HTTPException(
+                status_code=403,
+                detail="The only administrator cannot lose the admin role",
+            )
 
     if payload.matricule is not None:
         new_matricule = payload.matricule.strip()
@@ -163,22 +176,40 @@ async def update_user(
         if new_matricule != matricule:
             existing = auth._get_user_by_matricule(new_matricule)
             if existing:
-                raise HTTPException(status_code=400, detail="Matricule already registered")
+                raise HTTPException(
+                    status_code=400, detail="Matricule already registered"
+                )
 
             if auth.db.bind.dialect.name == "sqlite":
                 from sqlalchemy import text, update
+
                 auth.db.execute(text("PRAGMA defer_foreign_keys=ON"))
                 from backend.database.tables import RefreshToken, AuthLog, UploadedPdf
 
-                auth.db.execute(update(RefreshToken).where(RefreshToken.user_id == matricule).values(user_id=new_matricule))
-                auth.db.execute(update(AuthLog).where(AuthLog.user_id == matricule).values(user_id=new_matricule))
-                auth.db.execute(update(UploadedPdf).where(UploadedPdf.user_id == matricule).values(user_id=new_matricule))
+                auth.db.execute(
+                    update(RefreshToken)
+                    .where(RefreshToken.user_id == matricule)
+                    .values(user_id=new_matricule)
+                )
+                auth.db.execute(
+                    update(AuthLog)
+                    .where(AuthLog.user_id == matricule)
+                    .values(user_id=new_matricule)
+                )
+                auth.db.execute(
+                    update(UploadedPdf)
+                    .where(UploadedPdf.user_id == matricule)
+                    .values(user_id=new_matricule)
+                )
             user.matricule = new_matricule
 
     # Roles come first, so demoting and disabling can be done in one request.
     if payload.is_admin is not None or payload.is_reviewer is not None:
         scopes = set(filter(None, user.scopes.split(",")))
-        for scope, granted in (("admin", payload.is_admin), ("reviewer", payload.is_reviewer)):
+        for scope, granted in (
+            ("admin", payload.is_admin),
+            ("reviewer", payload.is_reviewer),
+        ):
             if granted:
                 scopes.add(scope)
             elif granted is False:
@@ -187,7 +218,12 @@ async def update_user(
         if new_scopes != user.scopes:
             user.scopes = new_scopes
             _log_account_event(auth, request, matricule, "role_changed")
-            logger.info("Role changed: matricule=%r scopes=%r by=%r", matricule, new_scopes, current_user.matricule)
+            logger.info(
+                "Role changed: matricule=%r scopes=%r by=%r",
+                matricule,
+                new_scopes,
+                current_user.matricule,
+            )
 
     if payload.first_name is not None:
         user.first_name = payload.first_name.strip()
@@ -195,15 +231,21 @@ async def update_user(
         user.family_name = payload.family_name.strip()
     if payload.is_active is not None:
         if not is_admin:
-            raise HTTPException(status_code=403, detail="Only admins can change is_active")
+            raise HTTPException(
+                status_code=403, detail="Only admins can change is_active"
+            )
         if not payload.is_active and "admin" in user.scopes.split(","):
-            raise HTTPException(status_code=403, detail="Administrator accounts cannot be disabled")
+            raise HTTPException(
+                status_code=403, detail="Administrator accounts cannot be disabled"
+            )
         user.is_active = payload.is_active
         if not payload.is_active:
             auth.revoke_all_user_tokens(matricule)
     if payload.new_password is not None:
         if not is_admin:
-            raise HTTPException(status_code=403, detail="Only admins can change account passwords")
+            raise HTTPException(
+                status_code=403, detail="Only admins can change account passwords"
+            )
         user.password_hash = auth.hash_password(payload.new_password)
         auth.revoke_all_user_tokens(user.matricule)
 
@@ -221,7 +263,9 @@ async def delete_user(matricule: str, request: Request, auth: Auth = Depends(get
 
     # As with disabling.
     if "admin" in user.scopes.split(","):
-        raise HTTPException(status_code=403, detail="Administrator accounts cannot be deleted")
+        raise HTTPException(
+            status_code=403, detail="Administrator accounts cannot be deleted"
+        )
 
     user.is_active = False
     user.deleted_at = datetime.now(timezone.utc)
@@ -229,4 +273,6 @@ async def delete_user(matricule: str, request: Request, auth: Auth = Depends(get
     auth._save_user(user)
     auth.revoke_all_user_tokens(matricule)
     _log_account_event(auth, request, matricule, "account_deleted")
-    logger.info("Account deleted: matricule=%r by=%r", matricule, current_user.matricule)
+    logger.info(
+        "Account deleted: matricule=%r by=%r", matricule, current_user.matricule
+    )

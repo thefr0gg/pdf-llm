@@ -30,7 +30,9 @@ from backend.logger import logger
 auth_router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
-def _set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
+def _set_auth_cookies(
+    response: Response, access_token: str, refresh_token: str
+) -> None:
     response.set_cookie(
         key="access_token",
         value=access_token,
@@ -73,7 +75,9 @@ async def login(
     access_token = auth.create_access_token(user.matricule, _user_scopes(user))
     ip_address = request.client.host if request.client else "unknown"
     user_agent = request.headers.get("user-agent", "Unknown device")
-    refresh_token = auth.create_refresh_token(user.matricule, device_id=f"{ip_address} | {user_agent[:180]}")
+    refresh_token = auth.create_refresh_token(
+        user.matricule, device_id=f"{ip_address} | {user_agent[:180]}"
+    )
     _set_auth_cookies(response, access_token, refresh_token)
 
     auth.log_auth_event(
@@ -144,11 +148,16 @@ async def list_sessions(request: Request, auth: Auth = Depends(get_auth)):
             current_token_id = None
 
     now = datetime.now(timezone.utc)
-    records = auth.db.query(RefreshToken).filter(
-        RefreshToken.user_id == user.matricule,
-        RefreshToken.revoked.is_(False),
-        RefreshToken.expires_at > now,
-    ).order_by(RefreshToken.created_at.desc()).all()
+    records = (
+        auth.db.query(RefreshToken)
+        .filter(
+            RefreshToken.user_id == user.matricule,
+            RefreshToken.revoked.is_(False),
+            RefreshToken.expires_at > now,
+        )
+        .order_by(RefreshToken.created_at.desc())
+        .all()
+    )
 
     items = [
         SessionResponse(
@@ -164,12 +173,18 @@ async def list_sessions(request: Request, auth: Auth = Depends(get_auth)):
 
 
 @auth_router.delete("/sessions/{token_id}", response_model=MessageResponse)
-async def revoke_session(token_id: str, request: Request, auth: Auth = Depends(get_auth)):
+async def revoke_session(
+    token_id: str, request: Request, auth: Auth = Depends(get_auth)
+):
     user = auth.get_current_user(request)
-    record = auth.db.query(RefreshToken).filter(
-        RefreshToken.token_id == token_id,
-        RefreshToken.user_id == user.matricule,
-    ).first()
+    record = (
+        auth.db.query(RefreshToken)
+        .filter(
+            RefreshToken.token_id == token_id,
+            RefreshToken.user_id == user.matricule,
+        )
+        .first()
+    )
     if not record:
         raise HTTPException(status_code=404, detail="Session not found")
     record.revoked = True

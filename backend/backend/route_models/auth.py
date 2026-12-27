@@ -27,7 +27,6 @@ class UserResponse(BaseModel):
         from_attributes = True
 
 
-
 class MessageResponse(BaseModel):
     message: str
 

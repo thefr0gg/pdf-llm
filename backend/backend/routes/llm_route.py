@@ -10,7 +10,13 @@ from fastapi.responses import StreamingResponse
 
 from backend.auth.auth import Auth
 from backend.auth.dependency import get_auth
-from backend.llm import get_llm, list_model_ids, reset_llm, get_llm_config, set_llm_config
+from backend.llm import (
+    get_llm,
+    list_model_ids,
+    reset_llm,
+    get_llm_config,
+    set_llm_config,
+)
 from backend.logger import logger
 from backend.route_models.llm import (
     ChatCompletionRequest,
@@ -224,7 +230,9 @@ async def chat_completions(request: ChatCompletionRequest):
                 max_tokens=request.max_tokens,
             )
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"LLM generation failed: {exc}") from exc
+            raise HTTPException(
+                status_code=500, detail=f"LLM generation failed: {exc}"
+            ) from exc
 
         config = get_llm_config()
         completion_id = f"chatcmpl-{uuid.uuid4().hex}"
@@ -287,7 +295,9 @@ async def completions(request: CompletionRequest):
             max_tokens=request.max_tokens,
         )
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"LLM generation failed: {exc}") from exc
+        raise HTTPException(
+            status_code=500, detail=f"LLM generation failed: {exc}"
+        ) from exc
 
     config = get_llm_config()
     return {

@@ -28,7 +28,11 @@ from backend.rag.records import (
     index_record,
     restore_printed_amounts,
 )
-from backend.rag.store import ReferencePassage, index_pdf_chunks, retrieve_reference_passages
+from backend.rag.store import (
+    ReferencePassage,
+    index_pdf_chunks,
+    retrieve_reference_passages,
+)
 
 __all__ = [
     "TextChunk",

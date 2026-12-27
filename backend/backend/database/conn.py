@@ -10,15 +10,16 @@ import sqlalchemy
 from urllib.parse import quote
 from sqlalchemy_utils import database_exists
 
+
 class Database:
     def __init__(
-            self,
-            username: str,
-            password: str,
-            database_name: str,
-            host: str,
-            port: int,
-            database_uri: str | None = None
+        self,
+        username: str,
+        password: str,
+        database_name: str,
+        host: str,
+        port: int,
+        database_uri: str | None = None,
     ) -> None:
         self.username = username
         self.password = password
@@ -83,7 +84,6 @@ class Database:
         """
         return database_exists(database_uri)
 
-
     @classmethod
     def _create_database_uri(
         cls,
@@ -96,7 +96,6 @@ class Database:
         ssl_cert: str | None = None,
         ssl_key: str | None = None,
         ssl_root_cert: str | None = None,
-
     ) -> str:
         """
         Create a database uri to use to connect

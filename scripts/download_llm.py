@@ -65,7 +65,9 @@ def main() -> None:
 
     filename = args.filename
     if filename is None:
-        files = HfApi(token=token).list_repo_files(repo_id=args.repo, revision=args.revision)
+        files = HfApi(token=token).list_repo_files(
+            repo_id=args.repo, revision=args.revision
+        )
         gguf_files = [name for name in files if name.lower().endswith(".gguf")]
         preferred = [name for name in gguf_files if "q4_k_m" in name.lower()]
         candidates = preferred or gguf_files

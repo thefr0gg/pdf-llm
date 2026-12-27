@@ -4,6 +4,7 @@ This file contains a database class for handling database interactions.
 
 file:backend/backend/database/handler.py
 """
+
 import sqlalchemy
 
 from pathlib import Path
@@ -31,7 +32,6 @@ class DatabaseHandler:
             bind=self.database_engine, expire_on_commit=False
         )
 
-
         self.run_migrations()
 
     def run_migrations(self) -> None:
@@ -58,10 +58,9 @@ class DatabaseHandler:
             with self.database_engine.begin() as connection:
                 config.attributes["connection"] = connection
                 inspector = inspect(connection)
-                existing_legacy_schema = (
-                    not inspector.has_table("alembic_version")
-                    and inspector.has_table("users")
-                )
+                existing_legacy_schema = not inspector.has_table(
+                    "alembic_version"
+                ) and inspector.has_table("users")
                 if existing_legacy_schema:
                     logger.info("Stamping legacy schema as 0001_initial_schema")
                     command.stamp(config, "0001_initial_schema")

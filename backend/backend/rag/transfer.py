@@ -117,9 +117,11 @@ def import_records(
             existing = db.query(RagImportedChunk).filter(
                 RagImportedChunk.content_sha256.in_(hashes[start : start + _BATCH])
             )
-            replaced += existing.with_entities(
-                RagImportedChunk.content_sha256
-            ).distinct().count()
+            replaced += (
+                existing.with_entities(RagImportedChunk.content_sha256)
+                .distinct()
+                .count()
+            )
             existing.delete(synchronize_session=False)
         db.add_all(
             RagImportedChunk(

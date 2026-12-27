@@ -153,9 +153,7 @@ def layout_text(
             plain.append("  ".join(line["text"] for line in row))
             marked.append("  ".join(_marked(line, threshold) for line in row))
             uncertain.extend(
-                line["text"]
-                for line in row
-                if _uncertain(line, threshold)
+                line["text"] for line in row if _uncertain(line, threshold)
             )
     return "\n".join(plain), "\n".join(marked), uncertain
 
@@ -217,7 +215,10 @@ def _get_ocr_pipeline(language: str) -> Any:
             try:
                 from paddleocr import PaddleOCR
             except ImportError as exc:
-                logger.error("PaddleOCR initialization failed: dependency unavailable language=%s", language)
+                logger.error(
+                    "PaddleOCR initialization failed: dependency unavailable language=%s",
+                    language,
+                )
                 raise RuntimeError(
                     "PaddleOCR is unavailable; install the OCR dependencies"
                 ) from exc
@@ -248,7 +249,9 @@ def _get_ocr_pipeline(language: str) -> Any:
                     use_textline_orientation=False,
                 )
             except Exception:
-                logger.exception("PaddleOCR initialization failed: language=%s", language)
+                logger.exception(
+                    "PaddleOCR initialization failed: language=%s", language
+                )
                 raise
             _ocr_language = language
             logger.info(
@@ -299,7 +302,9 @@ def render_page(pdf_path: Path, page_index: int) -> Any:
     try:
         import pypdfium2 as pdfium
     except ImportError as exc:
-        raise RuntimeError("pypdfium2 is unavailable; install the OCR dependencies") from exc
+        raise RuntimeError(
+            "pypdfium2 is unavailable; install the OCR dependencies"
+        ) from exc
 
     with _pdfium_lock:
         with pdfium.PdfDocument(str(pdf_path)) as document:
@@ -316,7 +321,9 @@ def render_page(pdf_path: Path, page_index: int) -> Any:
                 max(columns, rows) > MAX_PAGE_SIDE_PIXELS
                 or columns * rows > settings.pdf_max_page_pixels
             ):
-                raise PageTooLargeError(f"Page {page_index + 1} is too large to process")
+                raise PageTooLargeError(
+                    f"Page {page_index + 1} is too large to process"
+                )
             # Copied so the image does not borrow PDFium memory.
             return page.render(scale=RENDER_SCALE).to_pil().copy()
 
@@ -332,19 +339,38 @@ def recognize_pdf_pages(
         logger.debug("OCR called with no page numbers: pdf=%s", pdf_path.name)
         return {}
 
-    logger.debug("OCR starting: pdf=%s pages=%d language=%s", pdf_path.name, len(page_numbers), language)
-    logger.info("PDF page OCR started: pdf=%s pages=%d language=%s", pdf_path.name, len(page_numbers), language)
+    logger.debug(
+        "OCR starting: pdf=%s pages=%d language=%s",
+        pdf_path.name,
+        len(page_numbers),
+        language,
+    )
+    logger.info(
+        "PDF page OCR started: pdf=%s pages=%d language=%s",
+        pdf_path.name,
+        len(page_numbers),
+        language,
+    )
     pipeline = _get_ocr_pipeline(language)
     recognized: dict[int, OcrPageResult] = {}
     with TemporaryDirectory(prefix="pdf-ocr-") as temp_dir:
         with _pipeline_lock:
             for page_number in page_numbers:
                 page_started = time.perf_counter()
-                logger.info("PDF OCR page started: pdf=%s page=%d", pdf_path.name, page_number + 1)
+                logger.info(
+                    "PDF OCR page started: pdf=%s page=%d",
+                    pdf_path.name,
+                    page_number + 1,
+                )
                 image_path = Path(temp_dir) / f"page-{page_number + 1}.png"
                 render_page(pdf_path, page_number).save(str(image_path))
                 predictions = pipeline.predict(str(image_path))
-                logger.debug("OCR page prediction received: pdf=%s page=%d predictions_type=%s", pdf_path.name, page_number + 1, type(predictions).__name__)
+                logger.debug(
+                    "OCR page prediction received: pdf=%s page=%d predictions_type=%s",
+                    pdf_path.name,
+                    page_number + 1,
+                    type(predictions).__name__,
+                )
                 raw_predictions = _recognized_ocr_data(predictions)
                 text, marked_text, low_confidence = layout_text(raw_predictions)
                 recognized[page_number] = {
@@ -363,6 +389,13 @@ def recognize_pdf_pages(
                     time.perf_counter() - page_started,
                 )
 
-    logger.info("PDF page OCR completed: pdf=%s pages=%d", pdf_path.name, len(page_numbers))
-    logger.debug("OCR result summary: pdf=%s pages=%d total_chars=%d", pdf_path.name, len(recognized), sum(len(page["text"]) for page in recognized.values()))
+    logger.info(
+        "PDF page OCR completed: pdf=%s pages=%d", pdf_path.name, len(page_numbers)
+    )
+    logger.debug(
+        "OCR result summary: pdf=%s pages=%d total_chars=%d",
+        pdf_path.name,
+        len(recognized),
+        sum(len(page["text"]) for page in recognized.values()),
+    )
     return recognized
