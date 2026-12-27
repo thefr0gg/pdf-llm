@@ -13,19 +13,12 @@ Context and goals
 Components
 ----------
 
-.. code-block:: text
-
-   ┌──────────────┐   HTTPS / WebSocket   ┌──────────────────────────────┐
-   │ Web browser  │ ────────────────────► │ FastAPI backend              │
-   └──────────────┘                       │  routes ─► auth              │
-                                          │  pdf_ocr  (PaddleOCR)        │
-   ┌──────────────┐                       │  rag      (embed, retrieve)  │
-   │ frontend     │  serves the app       │  extraction (prompt, merge)  │
-   │ (Node, SSR)  │                       │  llm.client ──────────┐      │
-   └──────────────┘                       └───┬──────────┬────────┼──────┘
-                                              │          │        │
-                                        PostgreSQL    PDF files  llama.cpp
-                                        + pgvector
+.. image:: images/architecture.svg
+   :alt: Component diagram. The browser gets the app from the frontend server and
+      calls the FastAPI backend over REST and WebSocket. The backend's extraction
+      pipeline runs OCR, retrieval, prompt assembly, and the LLM client, and uses
+      PDF file storage, PostgreSQL with pgvector, and llama.cpp.
+   :width: 100%
 
 Backend layout
 --------------

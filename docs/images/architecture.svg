@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 770" width="1200" height="770" font-family="Segoe UI, Helvetica, Arial, sans-serif" role="img">
+<title>PDF LLM component diagram</title>
+<defs>
+<marker id="end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#64748b"/></marker>
+<marker id="start" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#64748b"/></marker>
+<filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.08"/></filter>
+</defs>
+<rect width="1200" height="770" fill="#ffffff"/>
+<rect x="370" y="30" width="460" height="710" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="390" y="60" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">Backend  ·  FastAPI  :8000</text>
+<rect x="390" y="250" width="420" height="358" rx="14" fill="#eef2ff" stroke="#a5b4fc" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="410" y="280" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">Extraction pipeline</text>
+<rect x="30" y="85" width="210" height="90" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="30" y="93" width="4" height="74" rx="2" fill="#2563eb"/>
+<g fill="#ffffff" stroke="#2563eb" stroke-width="1.3"><rect x="212" y="95" width="16" height="18" rx="2"/><rect x="208" y="98" width="9" height="4"/><rect x="208" y="106" width="9" height="4"/></g>
+<text x="48" y="123.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">Web browser</text>
+<text x="48" y="140.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">React app, French UI</text>
+<rect x="30" y="300" width="210" height="90" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="30" y="308" width="4" height="74" rx="2" fill="#2563eb"/>
+<g fill="#ffffff" stroke="#2563eb" stroke-width="1.3"><rect x="212" y="310" width="16" height="18" rx="2"/><rect x="208" y="313" width="9" height="4"/><rect x="208" y="321" width="9" height="4"/></g>
+<text x="48" y="338.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">Frontend  :3000</text>
+<text x="48" y="355.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">Node server (SSR)</text>
+<rect x="390" y="85" width="420" height="70" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="390" y="93" width="4" height="54" rx="2" fill="#475569"/>
+<g fill="#ffffff" stroke="#475569" stroke-width="1.3"><rect x="782" y="95" width="16" height="18" rx="2"/><rect x="778" y="98" width="9" height="4"/><rect x="778" y="106" width="9" height="4"/></g>
+<text x="408" y="113.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">API routes</text>
+<text x="408" y="130.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">REST endpoints and progress WebSocket</text>
+<rect x="390" y="170" width="202" height="62" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="390" y="178" width="4" height="46" rx="2" fill="#475569"/>
+<g fill="#ffffff" stroke="#475569" stroke-width="1.3"><rect x="564" y="180" width="16" height="18" rx="2"/><rect x="560" y="183" width="9" height="4"/><rect x="560" y="191" width="9" height="4"/></g>
+<text x="408" y="194.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">Auth</text>
+<text x="408" y="211.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">Cookies, roles</text>
+<rect x="608" y="170" width="202" height="62" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="608" y="178" width="4" height="46" rx="2" fill="#475569"/>
+<g fill="#ffffff" stroke="#475569" stroke-width="1.3"><rect x="782" y="180" width="16" height="18" rx="2"/><rect x="778" y="183" width="9" height="4"/><rect x="778" y="191" width="9" height="4"/></g>
+<text x="626" y="194.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">Progress broker</text>
+<text x="626" y="211.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">In-memory</text>
+<rect x="410" y="292" width="380" height="60" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="410" y="300" width="4" height="44" rx="2" fill="#7c3aed"/>
+<g fill="#ffffff" stroke="#7c3aed" stroke-width="1.3"><rect x="762" y="302" width="16" height="18" rx="2"/><rect x="758" y="305" width="9" height="4"/><rect x="758" y="313" width="9" height="4"/></g>
+<text x="428" y="315.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">1 · OCR</text>
+<text x="428" y="332.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">PaddleOCR reads every page</text>
+<rect x="410" y="370" width="380" height="60" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="410" y="378" width="4" height="44" rx="2" fill="#7c3aed"/>
+<g fill="#ffffff" stroke="#7c3aed" stroke-width="1.3"><rect x="762" y="380" width="16" height="18" rx="2"/><rect x="758" y="383" width="9" height="4"/><rect x="758" y="391" width="9" height="4"/></g>
+<text x="428" y="393.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">2 · Retrieval</text>
+<text x="428" y="410.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">Embeds text, finds similar passages</text>
+<path d="M600 352 L600 368" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#end)"/>
+<rect x="410" y="448" width="380" height="60" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="410" y="456" width="4" height="44" rx="2" fill="#7c3aed"/>
+<g fill="#ffffff" stroke="#7c3aed" stroke-width="1.3"><rect x="762" y="458" width="16" height="18" rx="2"/><rect x="758" y="461" width="9" height="4"/><rect x="758" y="469" width="9" height="4"/></g>
+<text x="428" y="471.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">3 · Prompt and merge</text>
+<text x="428" y="488.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">Splits long documents, merges results</text>
+<path d="M600 430 L600 446" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#end)"/>
+<rect x="410" y="526" width="380" height="60" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="410" y="534" width="4" height="44" rx="2" fill="#7c3aed"/>
+<g fill="#ffffff" stroke="#7c3aed" stroke-width="1.3"><rect x="762" y="536" width="16" height="18" rx="2"/><rect x="758" y="539" width="9" height="4"/><rect x="758" y="547" width="9" height="4"/></g>
+<text x="428" y="549.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">4 · LLM client</text>
+<text x="428" y="566.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">Requests JSON that fits the schema</text>
+<path d="M600 508 L600 524" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#end)"/>
+<rect x="390" y="640" width="420" height="72" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="390" y="648" width="4" height="56" rx="2" fill="#475569"/>
+<g fill="#ffffff" stroke="#475569" stroke-width="1.3"><rect x="782" y="650" width="16" height="18" rx="2"/><rect x="778" y="653" width="9" height="4"/><rect x="778" y="661" width="9" height="4"/></g>
+<text x="408" y="669.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">In-process model  ·  Transformers</text>
+<text x="408" y="686.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">Serves the /v1 generation endpoints only</text>
+<rect x="950" y="288" width="220" height="68" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="950" y="296" width="4" height="52" rx="2" fill="#b45309"/>
+<g fill="#ffffff" stroke="#b45309" stroke-width="1.3"><rect x="1142" y="298" width="16" height="18" rx="2"/><rect x="1138" y="301" width="9" height="4"/><rect x="1138" y="309" width="9" height="4"/></g>
+<text x="968" y="315.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">PDF files</text>
+<text x="968" y="332.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">Uploaded originals</text>
+<rect x="950" y="366" width="220" height="68" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="950" y="374" width="4" height="52" rx="2" fill="#0f766e"/>
+<g fill="#ffffff" stroke="#0f766e" stroke-width="1.3"><rect x="1142" y="376" width="16" height="18" rx="2"/><rect x="1138" y="379" width="9" height="4"/><rect x="1138" y="387" width="9" height="4"/></g>
+<text x="968" y="393.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">PostgreSQL + pgvector</text>
+<text x="968" y="410.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">Accounts, results, vectors</text>
+<rect x="950" y="522" width="220" height="76" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="950" y="530" width="4" height="60" rx="2" fill="#0f766e"/>
+<g fill="#ffffff" stroke="#0f766e" stroke-width="1.3"><rect x="1142" y="532" width="16" height="18" rx="2"/><rect x="1138" y="535" width="9" height="4"/><rect x="1138" y="543" width="9" height="4"/></g>
+<text x="968" y="545.0" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">llama.cpp  :8080</text>
+<text x="968" y="562.0" font-size="12" fill="#475569" font-weight="400" text-anchor="start">Qwen3.5-4B, GGUF</text>
+<text x="968" y="579.0" font-size="12" fill="#475569" font-weight="400" text-anchor="start">NVIDIA GPU</text>
+<path d="M240 120 L388 120" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#end)" marker-start="url(#start)"/>
+<text x="305" y="108" font-size="12" fill="#475569" font-weight="400" text-anchor="middle">REST, WebSocket</text>
+<path d="M135 300 L135 179" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#end)"/>
+<text x="147" y="243" font-size="12" fill="#475569" font-weight="400" text-anchor="start">serves the app</text>
+<path d="M600 155 L600 248" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#end)"/>
+<text x="612" y="244" font-size="11" fill="#475569" font-weight="400" text-anchor="start">extract</text>
+<path d="M792 322 L948 322" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#end)" marker-start="url(#start)"/>
+<text x="890" y="312" font-size="12" fill="#475569" font-weight="400" text-anchor="middle">files</text>
+<path d="M792 400 L948 400" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#end)" marker-start="url(#start)"/>
+<text x="890" y="390" font-size="12" fill="#475569" font-weight="400" text-anchor="middle">SQL</text>
+<path d="M792 556 L948 556" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#end)" marker-start="url(#start)"/>
+<text x="890" y="546" font-size="12" fill="#475569" font-weight="400" text-anchor="middle">HTTP</text>
+</svg>
