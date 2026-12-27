@@ -6,6 +6,9 @@ import { useReview } from "~/features/review/use-review";
 import { useSession } from "~/features/session/session";
 import { Bilingual } from "~/lib/i18n";
 import type { PdfReviewQueueItem } from "~/services/pdf.service";
+import { pageTitle } from "~/lib/page-title";
+
+export const meta = () => pageTitle("Vérification");
 
 export default function ReviewRoute() {
   const { canReview } = useSession();

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- A page being read, with one value highlighted. -->
+  <rect width="32" height="32" rx="6" fill="#2436a8"/>
+  <rect x="7" y="4" width="18" height="24" rx="1.5" fill="#ffffff"/>
+  <rect x="10" y="8" width="9" height="3" fill="#141b3c"/>
+  <rect x="9" y="13.5" width="14" height="6" fill="#ffe45c"/>
+  <rect x="10" y="15" width="12" height="3" fill="#141b3c"/>
+  <rect x="10" y="22" width="10" height="3" fill="#7c86a8"/>
+</svg>

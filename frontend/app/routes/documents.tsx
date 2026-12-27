@@ -11,6 +11,9 @@ import { useNotify } from "~/features/session/notifications";
 import { useSession } from "~/features/session/session";
 import { Bilingual } from "~/lib/i18n";
 import { PdfService, type UploadedPdf } from "~/services/pdf.service";
+import { pageTitle } from "~/lib/page-title";
+
+export const meta = () => pageTitle("Documents");
 
 export default function DocumentsRoute() {
   // Reviewers upload nothing of their own.

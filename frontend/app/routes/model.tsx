@@ -6,6 +6,9 @@ import { ModelUploadDialog } from "~/features/model/model-upload-dialog";
 import { RagDataPanel } from "~/features/model/rag-data-panel";
 import { useSession } from "~/features/session/session";
 import { Bilingual } from "~/lib/i18n";
+import { pageTitle } from "~/lib/page-title";
+
+export const meta = () => pageTitle("Modèle");
 
 export default function ModelRoute() {
   const { isAdmin } = useSession();

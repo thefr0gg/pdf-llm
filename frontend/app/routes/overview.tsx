@@ -11,6 +11,9 @@ import { UserOverview } from "~/features/overview/user-overview";
 import { useSession } from "~/features/session/session";
 import { Bilingual } from "~/lib/i18n";
 import type { PdfOverviewItem } from "~/services/pdf.service";
+import { pageTitle } from "~/lib/page-title";
+
+export const meta = () => pageTitle("Vue générale");
 
 /** What it shows depends on the role; opening a document replaces it. */
 export default function OverviewRoute() {

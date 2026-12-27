@@ -1,5 +1,8 @@
 import { Link } from "react-router";
 import { Bilingual } from "~/lib/i18n";
+import { pageTitle } from "~/lib/page-title";
+
+export const meta = () => pageTitle("Page introuvable");
 
 export default function NotFoundPage() {
   return (

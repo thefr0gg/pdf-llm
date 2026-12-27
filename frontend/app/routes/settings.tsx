@@ -4,16 +4,34 @@ import { AppearanceSettings } from "~/features/settings/appearance-settings";
 import { DeviceSettings } from "~/features/settings/device-settings";
 import { PasswordSettings } from "~/features/settings/password-settings";
 import { Bilingual } from "~/lib/i18n";
+import { pageTitle } from "~/lib/page-title";
+import type { Route } from "./+types/settings";
 
 const SECTIONS = [
   {
     id: "appearance",
     label: <Bilingual fr="Apparence" en="Appearance" />,
+    title: "Apparence",
     Panel: AppearanceSettings,
   },
-  { id: "password", label: <Bilingual fr="Mot de passe" en="Password" />, Panel: PasswordSettings },
-  { id: "devices", label: <Bilingual fr="Appareils" en="Devices" />, Panel: DeviceSettings },
+  {
+    id: "password",
+    label: <Bilingual fr="Mot de passe" en="Password" />,
+    title: "Mot de passe",
+    Panel: PasswordSettings,
+  },
+  {
+    id: "devices",
+    label: <Bilingual fr="Appareils" en="Devices" />,
+    title: "Appareils",
+    Panel: DeviceSettings,
+  },
 ];
+
+export function meta({ location }: Route.MetaArgs) {
+  const section = SECTIONS.find(({ id }) => id === location.pathname.split("/")[2]);
+  return pageTitle(section ? `${section.title} - Paramètres` : "Paramètres");
+}
 
 export default function SettingsRoute() {
   const navigate = useNavigate();

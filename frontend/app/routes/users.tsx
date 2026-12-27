@@ -8,6 +8,9 @@ import { useUsers } from "~/features/users/use-users";
 import { UsersTable } from "~/features/users/users-table";
 import { Bilingual } from "~/lib/i18n";
 import type { User } from "~/lib/auth";
+import { pageTitle } from "~/lib/page-title";
+
+export const meta = () => pageTitle("Utilisateurs");
 
 export default function UsersRoute() {
   const { isAdmin } = useSession();
