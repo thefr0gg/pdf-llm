@@ -44,7 +44,7 @@ def _neutralize(value: str) -> str:
     Folding can lengthen text, so the result is cut back to the size that was
     counted against the reference budget.
     """
-    return _SECTION_TITLES.sub("[removed]", fold_disguises(value))[: len(value)]
+    return _SECTION_TITLES.sub("[removed]", fold_disguises(value)[: len(value)])
 
 
 def format_reference_passages(passages: list[ReferencePassage]) -> str:
