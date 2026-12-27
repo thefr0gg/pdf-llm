@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" font-family="Segoe UI, Helvetica, Arial, sans-serif" role="img">
+<title>Docker Compose topology</title>
+<defs>
+<marker id="end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#64748b"/></marker>
+<marker id="start" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#64748b"/></marker>
+<filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.08"/></filter>
+</defs>
+<rect width="1200" height="640" fill="#ffffff"/>
+<rect x="290" y="20" width="890" height="600" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="310" y="50" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">Docker Compose</text>
+<rect x="30" y="205" width="190" height="80" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="30" y="213" width="4" height="64" rx="2" fill="#2563eb"/>
+<g fill="#ffffff" stroke="#2563eb" stroke-width="1.3"><rect x="196" y="213" width="16" height="18" rx="2"/><rect x="192" y="216" width="9" height="4"/><rect x="192" y="224" width="9" height="4"/></g>
+<text x="46" y="238.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">Web browser</text>
+<text x="46" y="255.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">On the user's machine</text>
+<rect x="320" y="80" width="220" height="76" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="320" y="88" width="4" height="60" rx="2" fill="#2563eb"/>
+<g fill="#ffffff" stroke="#2563eb" stroke-width="1.3"><rect x="516" y="88" width="16" height="18" rx="2"/><rect x="512" y="91" width="9" height="4"/><rect x="512" y="99" width="9" height="4"/></g>
+<text x="336" y="111.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">frontend  :3000</text>
+<text x="336" y="128.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">Serves the web app</text>
+<rect x="320" y="207" width="220" height="76" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="320" y="215" width="4" height="60" rx="2" fill="#475569"/>
+<g fill="#ffffff" stroke="#475569" stroke-width="1.3"><rect x="516" y="215" width="16" height="18" rx="2"/><rect x="512" y="218" width="9" height="4"/><rect x="512" y="226" width="9" height="4"/></g>
+<text x="336" y="238.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">backend  :8000</text>
+<text x="336" y="255.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">FastAPI, one process</text>
+<rect x="900" y="80" width="250" height="76" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="900" y="88" width="4" height="60" rx="2" fill="#0f766e"/>
+<g fill="#ffffff" stroke="#0f766e" stroke-width="1.3"><rect x="1126" y="88" width="16" height="18" rx="2"/><rect x="1122" y="91" width="9" height="4"/><rect x="1122" y="99" width="9" height="4"/></g>
+<text x="916" y="111.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">llama  :8080</text>
+<text x="916" y="128.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">Language model, GPU</text>
+<rect x="900" y="207" width="250" height="76" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="900" y="215" width="4" height="60" rx="2" fill="#0f766e"/>
+<g fill="#ffffff" stroke="#0f766e" stroke-width="1.3"><rect x="1126" y="215" width="16" height="18" rx="2"/><rect x="1122" y="218" width="9" height="4"/><rect x="1122" y="226" width="9" height="4"/></g>
+<text x="916" y="238.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">db  :5432</text>
+<text x="916" y="255.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">PostgreSQL + pgvector</text>
+<rect x="590" y="330" width="560" height="265" rx="14" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="610" y="360" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">Storage used by the backend</text>
+<rect x="610" y="382" width="255" height="72" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="610" y="390" width="4" height="56" rx="2" fill="#b45309"/>
+<g fill="#ffffff" stroke="#b45309" stroke-width="1.3"><rect x="841" y="390" width="16" height="18" rx="2"/><rect x="837" y="393" width="9" height="4"/><rect x="837" y="401" width="9" height="4"/></g>
+<text x="626" y="411.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">pdf_uploads</text>
+<text x="626" y="428.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">PDF files</text>
+<rect x="875" y="382" width="255" height="72" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="875" y="390" width="4" height="56" rx="2" fill="#b45309"/>
+<g fill="#ffffff" stroke="#b45309" stroke-width="1.3"><rect x="1106" y="390" width="16" height="18" rx="2"/><rect x="1102" y="393" width="9" height="4"/><rect x="1102" y="401" width="9" height="4"/></g>
+<text x="891" y="411.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">llm_data</text>
+<text x="891" y="428.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">Settings, embedding cache</text>
+<rect x="610" y="482" width="255" height="72" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="610" y="490" width="4" height="56" rx="2" fill="#b45309"/>
+<g fill="#ffffff" stroke="#b45309" stroke-width="1.3"><rect x="841" y="490" width="16" height="18" rx="2"/><rect x="837" y="493" width="9" height="4"/><rect x="837" y="501" width="9" height="4"/></g>
+<text x="626" y="511.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">paddleocr_cache</text>
+<text x="626" y="528.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">OCR weights</text>
+<rect x="875" y="482" width="255" height="72" rx="8" fill="#ffffff" stroke="#cbd5e1" filter="url(#shadow)"/>
+<rect x="875" y="490" width="4" height="56" rx="2" fill="#b45309"/>
+<g fill="#ffffff" stroke="#b45309" stroke-width="1.3"><rect x="1106" y="490" width="16" height="18" rx="2"/><rect x="1102" y="493" width="9" height="4"/><rect x="1102" y="501" width="9" height="4"/></g>
+<text x="891" y="511.5" font-size="14" fill="#0f172a" font-weight="700" text-anchor="start">models/gguf  (folder)</text>
+<text x="891" y="528.5" font-size="12" fill="#475569" font-weight="400" text-anchor="start">Model files, shared with llama</text>
+<path d="M220 230 L260 230 L260 118 L318 118" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#end)"/>
+<path d="M220 262 L318 262" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#end)" marker-start="url(#start)"/>
+<text x="30" y="308" font-size="12" fill="#475569" font-weight="400" text-anchor="start">REST and WebSocket,</text>
+<text x="30" y="325" font-size="12" fill="#475569" font-weight="400" text-anchor="start">straight to the backend</text>
+<path d="M540 232 L640 232 L640 118 L898 118" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#end)" marker-start="url(#start)"/>
+<text x="770" y="108" font-size="12" fill="#475569" font-weight="400" text-anchor="middle">HTTP</text>
+<path d="M540 258 L898 258" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#end)" marker-start="url(#start)"/>
+<text x="770" y="248" font-size="12" fill="#475569" font-weight="400" text-anchor="middle">SQL</text>
+<path d="M430 283 L430 460 L588 460" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#end)" marker-start="url(#start)"/>
+<text x="442" y="448" font-size="12" fill="#475569" font-weight="400" text-anchor="start">read, write</text>
+</svg>

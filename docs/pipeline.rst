@@ -3,12 +3,11 @@ Extraction Pipeline
 
 ``POST /api/v1/pdfs/{pdf_id}/extract`` runs the whole pipeline in one request.
 
-.. code-block:: text
-
-   read ─► OCR ─► prepare text ─► retrieve ─► model ─► index ─► save
-    │       │                        │          │        │
-    │       │                        └ optional ┘        └ optional
-    └───────┴──── failures end the request; nothing is saved
+.. image:: images/pipeline.svg
+   :alt: Extraction pipeline: read, OCR, prepare text, retrieve, model, index, save.
+      A failure ends the request and saves no result, except in retrieval and
+      indexing, which are optional.
+   :width: 100%
 
 Limits
 ------

@@ -4,16 +4,11 @@ Deployment
 Topology
 --------
 
-.. code-block:: text
-
-   Browser ──► frontend :3000   (serves the web application)
-      │
-      └──────► backend  :8000 ──► llama  :8080   (language model)
-                  │
-                  ├──► db :5432                  (PostgreSQL + pgvector)
-                  ├──► volume pdf_uploads        (PDF files)
-                  ├──► volume llm_data           (settings, embedding cache)
-                  └──► volume paddleocr_cache    (OCR weights)
+.. image:: images/deployment.svg
+   :alt: Docker Compose topology. The browser loads the app from the frontend and
+      calls the backend directly. The backend uses llama, the database, and the
+      pdf_uploads, llm_data, paddleocr_cache, and models storage.
+   :width: 100%
 
 The browser talks to the backend directly, so the backend address must be
 reachable from users' machines.

@@ -4,12 +4,10 @@ Data Model
 Relationships
 -------------
 
-.. code-block:: text
-
-   users ─┬─< refresh_tokens
-          ├─< auth_logs
-          └─< uploaded_pdfs ─┬─< pdf_extractions
-                             └─< pdf_text_chunks
+.. image:: images/data-model.svg
+   :alt: Table relationships. One user has many refresh tokens, sign-in records, and
+      uploaded PDFs. One uploaded PDF has many extractions and many text chunks.
+   :width: 100%
 
 Identifiers other than ``matricule`` are UUID strings. Timestamps include a time
 zone and are stored by the application in UTC.
