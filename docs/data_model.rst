@@ -78,8 +78,9 @@ pdf_text_chunks
 
 ``id``, ``pdf_id``, ``user_id``, ``page_number``, ``chunk_index``, ``content``,
 ``embedding`` (vector), ``ocr_avg_confidence``, ``embedding_model``,
-``created_at``. An HNSW index serves cosine searches. Rows are replaced on each
-successful extraction.
+``created_at``. ``content`` is part of the document's organised record (see
+:doc:`pipeline`), and ``page_number`` is always 1. An HNSW index serves cosine
+searches. Rows are replaced on each successful extraction and verification.
 
 OCR data
 --------
@@ -160,6 +161,8 @@ Migrations
      - Which refresh token replaced which
    * - ``0012_keep_deleted_accounts``
      - Deletion and restore markers on users
+   * - ``0013_rag_organised_records``
+     - Empties the corpus, which held OCR text; re-index to refill it
 
 A matricule change does not update ``pdf_text_chunks.user_id`` or
 ``pdf_extractions.reviewed_by``, which have no foreign key.

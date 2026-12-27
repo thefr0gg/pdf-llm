@@ -1,9 +1,10 @@
 """Persistence and retrieval for the pgvector RAG corpus.
 
 Vectors live in PostgreSQL (pgvector) next to the rest of the data. Each
-document's chunks are replaced on every re-extraction, so the corpus always
-reflects the latest OCR output. Retrieval uses cosine distance over an HNSW
-index and always excludes the PDF currently being extracted.
+document's chunks are replaced on every re-extraction and verification, so the
+corpus always reflects its latest organised data (see :mod:`backend.rag.records`).
+Retrieval uses cosine distance over an HNSW index and always excludes the PDF
+currently being extracted.
 """
 
 from __future__ import annotations

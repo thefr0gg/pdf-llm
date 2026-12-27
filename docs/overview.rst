@@ -20,7 +20,7 @@ What it does
 * Runs PaddleOCR on every page, whether the PDF is scanned or digital.
 * Rebuilds printed rows from text positions and marks text read with low
   confidence.
-* Retrieves similar passages from earlier documents (retrieval-augmented
+* Retrieves organised data from similar earlier documents (retrieval-augmented
   generation, or RAG).
 * Asks a llama.cpp server for JSON that follows a fixed schema.
 * Shows live progress and keeps every successful extraction with its metrics.
@@ -109,4 +109,5 @@ GGUF
     The model file format used by llama.cpp.
 
 Corpus
-    The stored text chunks and vectors that retrieval searches.
+    The stored records of organised data, and their vectors, that retrieval
+    searches.

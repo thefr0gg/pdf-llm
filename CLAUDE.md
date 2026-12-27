@@ -63,8 +63,9 @@ poetry run alembic revision --autogenerate -m "describe change"
 
 **Startup** (`backend/api.py`): initializes the in-memory cache and rate limiter, builds `DatabaseHandler`, which **applies Alembic migrations to head automatically**, then, only if no active admin exists, creates or restores the bootstrap admin (`auth/bootstrap.py`). ORM models must be exported from `database/tables/__init__.py` to be seen by Alembic.
 
-**Extraction pipeline** is orchestrated inline in `routes/pdf_route.py` (`extract_pdf_data`): read PDF → OCR all pages (`pdf_ocr.py`, in a threadpool) → optional RAG (`rag/`) → llama.cpp chat completion (`llm/client.py`) → validate against `llm/extraction_schema.py` → index chunks → save a `PdfExtraction` row with timing, resource and token metrics. `docs/pipeline.rst` describes it in detail.
+**Extraction pipeline** is orchestrated inline in `routes/pdf_route.py` (`extract_pdf_data`): read PDF → OCR all pages (`pdf_ocr.py`, in a threadpool) → optional RAG (`rag/`) → llama.cpp chat completion (`llm/client.py`) → validate against `llm/extraction_schema.py` → store the organised record in the corpus → save a `PdfExtraction` row with timing, resource and token metrics. `docs/pipeline.rst` describes it in detail.
 
+- The corpus holds the model's organised data, never OCR text (`rag/records.py`). Doubtful values are held back until a reviewer verifies the document.
 - RAG retrieval and indexing are best-effort: a failure falls back to truncated OCR text and must not fail the extraction.
 - The RAG corpus is shared across users **on purpose** (one company, same document types): retrieval excludes only the current PDF. Do not "fix" this.
 - Prompt assembly, document splitting and result merging live in `extraction.py`, shared with `scripts/eval_extraction.py`.
@@ -85,7 +86,7 @@ poetry run alembic revision --autogenerate -m "describe change"
 
 **RAG embedding dimension** is read from settings by both the ORM model and migration `0009`, so changing it on an existing database needs a new migration and a re-indexed corpus.
 
-**Auth**: JWTs in HttpOnly cookies with refresh-token rotation. Routes call `auth.get_current_user(request)` themselves and check for `"admin"` in the comma-separated `user.scopes`. Users are keyed by `matricule`. Admins can grant the `reviewer` scope: reviewers and admins can read anyone's PDFs and verify extractions; reviewers who are not admins cannot upload. `/overview` differs by role (`/review` page; corrections are stored in `corrected_analysis`, the original `analysis` is kept, and RAG does not use them yet).
+**Auth**: JWTs in HttpOnly cookies with refresh-token rotation. Routes call `auth.get_current_user(request)` themselves and check for `"admin"` in the comma-separated `user.scopes`. Users are keyed by `matricule`. Admins can grant the `reviewer` scope: reviewers and admins can read anyone's PDFs and verify extractions; reviewers who are not admins cannot upload. `/overview` differs by role (`/review` page; corrections are stored in `corrected_analysis`, the original `analysis` is kept, and the corpus record is rebuilt from them).
 
 ## Frontend architecture
 

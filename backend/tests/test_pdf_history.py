@@ -342,6 +342,44 @@ class PdfHistoryTests(unittest.TestCase):
         self.assertEqual(json.loads(result.json()["corrected_analysis"]), corrected)
         self.assertEqual(self.client.get("/api/v1/pdfs/review-queue", headers=reviewer).json(), [])
 
+    def test_a_review_updates_rag_only_for_the_latest_extraction(self):
+        pdf_id = self._upload(b"%PDF-1.7\nrag sample").json()["id"]
+        with self.session_factory() as db:
+            ids = []
+            for day in (1, 2):
+                extraction = PdfExtraction(
+                    pdf_id=pdf_id,
+                    page_count=1,
+                    extracted_text="recognized",
+                    analysis="{}",
+                    created_at=datetime(2026, 1, day, tzinfo=timezone.utc),
+                )
+                db.add(extraction)
+                db.commit()
+                ids.append(extraction.id)
+        corrected = {
+            "document_type": "receipt", "title": None, "summary": None,
+            "parties": [], "dates": [], "amounts": [], "identifiers": [],
+            "key_values": [],
+        }
+        reviewer = {"x-user": "other", "x-scopes": "reviewer"}
+        self.client.app.state.db_sessionmaker = self.session_factory
+        url = f"/api/v1/pdfs/{pdf_id}/extractions/{{}}/review"
+
+        with patch.object(pdf_route, "index_record") as index:
+            self.client.put(url.format(ids[0]), json=corrected, headers=reviewer)
+            index.assert_not_called()
+            self.client.put(url.format(ids[1]), json=corrected, headers=reviewer)
+
+        index.assert_called_once()
+        self.assertEqual(index.call_args.kwargs["user_id"], "tester")
+        self.assertTrue(index.call_args.kwargs["verified"])
+        self.assertEqual(index.call_args.kwargs["analysis"].document_type, "receipt")
+
+        with patch.object(pdf_route, "index_record", side_effect=RuntimeError("down")):
+            saved = self.client.put(url.format(ids[1]), json=corrected, headers=reviewer)
+        self.assertEqual(saved.status_code, 200, saved.text)
+
     def test_reviewers_cannot_upload(self):
         reviewer = {"x-user": "other", "x-scopes": "reviewer"}
         files = {"file": ("scan.pdf", b"%PDF-1.7\nnope", "application/pdf")}

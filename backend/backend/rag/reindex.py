@@ -1,7 +1,8 @@
-"""Rebuild the RAG corpus from each PDF's latest stored OCR result.
+"""Rebuild the RAG corpus from each PDF's latest stored extraction.
 
 Run after changing ``RAG_EMBEDDING_MODEL`` (retrieval ignores chunks written by
-another model). From ``backend/``, or inside the backend container::
+another model) or upgrading past migration 0013. From ``backend/``, or inside
+the backend container::
 
     python -m backend.rag.reindex
 """
@@ -13,10 +14,8 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.database.conn import Database
 from backend.database.tables import PdfExtraction, UploadedPdf
-from backend.pdf_ocr import layout_text
-from backend.rag.chunking import build_index_chunks
-from backend.rag.embeddings import embed_texts, embedding_model_name
-from backend.rag.store import index_pdf_chunks
+from backend.llm.extraction_schema import LLMExtractionData
+from backend.rag.records import index_record
 from backend.settings import settings
 
 
@@ -28,7 +27,9 @@ def main() -> None:
         host=settings.db_host,
         port=settings.db_port,
     )
-    session_factory = sessionmaker(bind=create_engine(database.database_uri))
+    session_factory = sessionmaker(
+        bind=create_engine(database.database_uri), expire_on_commit=False
+    )
 
     with session_factory() as db:
         records = db.query(UploadedPdf.id, UploadedPdf.user_id).all()
@@ -42,38 +43,28 @@ def main() -> None:
                 .order_by(PdfExtraction.created_at.desc())
                 .first()
             )
-            ocr_data = extraction.ocr_data if extraction else None
-        if not ocr_data:
+        if not extraction:
             continue
 
-        pages = [
-            {
-                "page": page["page"],
-                # Older results predate row reconstruction.
-                "text": layout_text(page.get("predictions") or [])[0]
-                or page.get("text", ""),
-            }
-            for page in ocr_data
-        ]
-        chunks = build_index_chunks(
-            pages,
-            chunk_size=settings.rag_chunk_size,
-            overlap=settings.rag_chunk_overlap,
-            max_chunks=settings.rag_index_max_chunks,
-        )
-        if not chunks:
+        verified = extraction.reviewed_at is not None
+        try:
+            analysis = LLMExtractionData.model_validate_json(
+                extraction.corrected_analysis if verified else extraction.analysis
+            )
+        except ValueError:
+            print(f"Skipped {pdf_id}: its result is not in the current format")
             continue
-        index_pdf_chunks(
+
+        chunks = index_record(
             session_factory,
             pdf_id=pdf_id,
             user_id=user_id,
-            chunks=chunks,
-            embeddings=embed_texts([chunk.content for chunk in chunks]),
-            ocr_avg_confidence=None,
-            model_name=embedding_model_name(),
+            analysis=analysis,
+            ocr_pages=extraction.ocr_data or [],
+            verified=verified,
         )
         indexed += 1
-        print(f"Re-indexed {pdf_id}: {len(chunks)} chunks")
+        print(f"Re-indexed {pdf_id}: {chunks} chunks")
 
     print(f"Done: {indexed} of {len(records)} PDFs indexed")
 

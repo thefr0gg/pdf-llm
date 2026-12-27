@@ -1,10 +1,9 @@
 """High-level RAG preparation for a single extraction.
 
 ``prepare_rag_context`` runs synchronously (call it through
-``run_in_threadpool``): it chunks the document's OCR text, embeds every chunk
-once (the embeddings are reused for retrieval queries and later indexing) and
-retrieves similar passages from the pgvector corpus, querying first with the
-chunks where OCR was least certain.
+``run_in_threadpool``): it chunks the document's OCR text and searches the
+pgvector corpus with the chunks where OCR was least certain. The OCR text is
+only used to search; what gets stored is built by :mod:`backend.rag.records`.
 """
 
 from __future__ import annotations
@@ -15,7 +14,7 @@ from time import perf_counter
 from sqlalchemy.orm import sessionmaker
 
 from backend.logger import logger
-from backend.rag.chunking import TextChunk, build_index_chunks
+from backend.rag.chunking import build_index_chunks
 from backend.rag.embeddings import embed_texts
 from backend.rag.store import ReferencePassage, retrieve_reference_passages
 from backend.settings import settings
@@ -26,8 +25,6 @@ class RagExtractionContext:
     """Everything the extraction route needs from a RAG preparation run."""
 
     references: list[ReferencePassage]
-    chunks: list[TextChunk]
-    embeddings: list[list[float]]
     timings: dict[str, float] = field(default_factory=dict)
 
 
@@ -52,23 +49,17 @@ def prepare_rag_context(
     if not chunks:
         return None
 
-    embedding_started = perf_counter()
-    embeddings = embed_texts([chunk.content for chunk in chunks])
-
     uncertain = [
         line for page in pages for line in page.get("low_confidence") or []
     ]
     # Stable sort: with no uncertain text the first chunks are used.
-    by_uncertainty = sorted(
-        range(len(chunks)),
-        key=lambda position: -sum(
-            line in chunks[position].content for line in uncertain
-        ),
-    )
-    query_embeddings = [
-        embeddings[position]
-        for position in by_uncertainty[: settings.rag_reference_queries]
-    ]
+    queries = sorted(
+        chunks,
+        key=lambda chunk: -sum(line in chunk.content for line in uncertain),
+    )[: settings.rag_reference_queries]
+
+    embedding_started = perf_counter()
+    query_embeddings = embed_texts([chunk.content for chunk in queries])
 
     retrieval_started = perf_counter()
     references = retrieve_reference_passages(
@@ -79,8 +70,6 @@ def prepare_rag_context(
 
     context = RagExtractionContext(
         references=references,
-        chunks=chunks,
-        embeddings=embeddings,
         timings={
             "chunking": embedding_started - chunking_started,
             "embedding": retrieval_started - embedding_started,

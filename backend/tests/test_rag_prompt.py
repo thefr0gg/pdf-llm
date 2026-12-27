@@ -26,9 +26,9 @@ class FormatReferencePassagesTests(unittest.TestCase):
                 passage("lettre-b.pdf", 5, "Cher client", 0.64),
             ]
         )
-        self.assertIn("REFERENCE PASSAGES", rendered)
-        self.assertIn('[1] "facture-a.pdf", page 2 (relevance 0.87):', rendered)
-        self.assertIn('[2] "lettre-b.pdf", page 5 (relevance 0.64):', rendered)
+        self.assertIn("REFERENCE RECORDS", rendered)
+        self.assertIn('[1] "facture-a.pdf" (relevance 0.87):', rendered)
+        self.assertIn('[2] "lettre-b.pdf" (relevance 0.64):', rendered)
         self.assertIn("Montant : 12 EUR", rendered)
         self.assertIn("Cher client", rendered)
 
@@ -49,7 +49,7 @@ class BuildExtractionContextTests(unittest.TestCase):
         result = build_extraction_context(
             selected_text="Texte du PDF.", references=references
         )
-        self.assertIn("REFERENCE PASSAGES", result)
+        self.assertIn("REFERENCE RECORDS", result)
         self.assertIn("Passage similaire.", result)
         self.assertIn("PDF TEXT (the document to analyze):", result)
         self.assertIn("Texte du PDF.", result)

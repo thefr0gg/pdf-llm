@@ -11,10 +11,10 @@ from backend.settings import settings
 
 
 class PdfTextChunk(Base):
-    """One embedded slice of a PDF's OCR text, stored for RAG retrieval.
+    """One embedded slice of a PDF's organised data, stored for RAG retrieval.
 
-    Chunks are replaced every time a PDF is re-extracted, so the corpus always
-    reflects the latest OCR output of every processed document. ``user_id`` is
+    Chunks are replaced when a PDF is re-extracted or its result verified, so
+    the corpus always reflects the latest data of every processed document. ``user_id`` is
     denormalized from ``uploaded_pdfs`` so retrieval can be scoped (or not)
     without a join, and so the provenance of every passage stays visible.
     """

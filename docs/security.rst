@@ -51,7 +51,7 @@ packages and model weights.
 
 .. important::
 
-   **Retrieval crosses users by design.** Passages from one user's documents,
+   **Retrieval crosses users by design.** Data extracted from one user's documents,
    with the source file name, may be placed in the model prompt for another
    user's extraction, and the model could repeat them. Do not use PDF LLM where
    users' documents must be kept apart. ``RAG_ENABLED=false`` stops this.

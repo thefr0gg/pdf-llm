@@ -95,15 +95,17 @@ start older code against a newer database.
 Re-indexing the corpus
 ----------------------
 
-Required after changing ``RAG_EMBEDDING_MODEL``. Retrieval ignores chunks made
-by another model until this is done.
+Required after changing ``RAG_EMBEDDING_MODEL``, and once after upgrading to
+migration ``0013``, which empties the corpus. Retrieval ignores chunks made by
+another model until this is done.
 
 .. code-block:: powershell
 
    docker compose exec backend python -m backend.rag.reindex
 
-It rebuilds chunks from each document's latest stored OCR result; OCR is not run
-again. It is safe to run more than once.
+It rebuilds each document's record from its latest stored extraction, using the
+reviewer's version where there is one. Neither OCR nor the model is run again.
+It is safe to run more than once.
 
 Changing the vector **size** additionally needs a migration that alters
 ``pdf_text_chunks.embedding`` and its index.

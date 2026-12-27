@@ -70,6 +70,10 @@ How to verify
 The corrected version is saved with your matricule and the time. The model's
 original answer is kept unchanged.
 
+Your corrected values are also what later extractions of similar documents see.
+Until you verify a document, its doubtful values are kept out of that reference
+data, so check them carefully: once verified they are trusted.
+
 .. important::
 
    **An empty "À contrôler" list does not mean the result is correct.** OCR can

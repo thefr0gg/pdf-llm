@@ -70,8 +70,7 @@ from backend.extraction import (
 from backend.logger import logger
 from backend.pdf_ocr import PageTooLargeError, recognize_pdf_pages, render_page
 from backend.rag import (
-    embedding_model_name,
-    index_pdf_chunks,
+    index_record,
     prepare_rag_context,
 )
 from backend.resource_monitor import ProcessResourceMonitor
@@ -673,6 +672,29 @@ async def review_extraction(
     extraction.reviewed_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(extraction)
+
+    # Pass the fixes on to later documents, unless a newer extraction has
+    # replaced this one.
+    newest = _latest_extraction_ids(db)
+    latest_id = (
+        db.query(newest.c.id)
+        .filter(newest.c.pdf_id == pdf_id, newest.c.position == 1)
+        .scalar()
+    )
+    if settings.rag_enabled and latest_id == extraction.id:
+        try:
+            await run_in_threadpool(
+                index_record,
+                request.app.state.db_sessionmaker,
+                pdf_id=pdf_id,
+                user_id=db.get(UploadedPdf, pdf_id).user_id,
+                analysis=payload,
+                ocr_pages=extraction.ocr_data or [],
+                verified=True,
+            )
+        except Exception:
+            # The review is saved; reindexing can pass it on later.
+            logger.exception("PDF RAG update after review failed: pdf_id=%s", pdf_id)
     return extraction
 
 
@@ -996,7 +1018,8 @@ async def extract_pdf_data(
     total_duration_ms = round((time.perf_counter() - operation_started) * 1000)
     ocr_duration_ms = round(ocr_elapsed * 1000)
     llm_duration_ms = round(llm_elapsed * 1000)
-    analysis = merge_extractions(part_results).model_dump_json(indent=2)
+    merged = merge_extractions(part_results)
+    analysis = merged.model_dump_json(indent=2)
     logger.info(
         "PDF LLM extraction completed: pdf_id=%s elapsed=%.2fs analysis_chars=%d",
         pdf_id,
@@ -1006,7 +1029,7 @@ async def extract_pdf_data(
 
     rag_duration_ms: int | None = None
     rag_indexed_chunks: int | None = None
-    if rag_context is not None:
+    if settings.rag_enabled:
         _set_extraction_progress(
             pdf_id,
             "running",
@@ -1014,21 +1037,17 @@ async def extract_pdf_data(
             current_page=page_count,
             total_pages=page_count,
         )
-        logger.info(
-            "PDF RAG indexing started: pdf_id=%s chunks=%d",
-            pdf_id,
-            len(rag_context.chunks),
-        )
+        logger.info("PDF RAG indexing started: pdf_id=%s", pdf_id)
         try:
             rag_indexed_chunks = await run_in_threadpool(
-                index_pdf_chunks,
+                index_record,
                 request.app.state.db_sessionmaker,
                 pdf_id=pdf_id,
                 user_id=current_user.matricule,
-                chunks=rag_context.chunks,
-                embeddings=rag_context.embeddings,
+                analysis=merged,
+                ocr_pages=ocr_data,
+                verified=False,
                 ocr_avg_confidence=document_ocr_confidence,
-                model_name=embedding_model_name(),
             )
         except Exception as exc:
             # The extraction itself is complete and valid; corpus indexing is

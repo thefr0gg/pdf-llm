@@ -1,0 +1,130 @@
+"""What the RAG corpus stores: a document's organised data, never its OCR text.
+
+Until a reviewer has verified a document, values the OCR cannot vouch for are
+left out, so a misreading or a guess is not passed on to later documents. The
+rule matches what the review screen flags (``review-panel.tsx``).
+"""
+
+from __future__ import annotations
+
+from sqlalchemy.orm import sessionmaker
+
+from backend.llm.extraction_schema import LLMExtractionData
+from backend.pdf_ocr import layout_text
+from backend.rag.chunking import TextChunk, chunk_page_text
+from backend.rag.embeddings import embed_texts, embedding_model_name
+from backend.rag.store import index_pdf_chunks
+from backend.settings import settings
+
+
+def _fold(value: str) -> str:
+    """Letters and digits only, so spacing and punctuation do not matter."""
+    return "".join(char for char in value.lower() if char.isalnum())
+
+
+class _Evidence:
+    """What the OCR read, and which parts of it it was unsure about."""
+
+    def __init__(self, ocr_pages: list[dict]) -> None:
+        self.text = _fold("\n".join(str(page.get("text") or "") for page in ocr_pages))
+        self.uncertain: list[str] = []
+        for page in ocr_pages:
+            lines = page.get("low_confidence")
+            if lines is None:  # results saved before pages listed them
+                lines = layout_text(page.get("predictions") or [])[2]
+            self.uncertain.extend(filter(None, map(_fold, lines)))
+
+    def doubts(self, value: str) -> bool:
+        wanted = _fold(value)
+        if wanted and wanted not in self.text:
+            return True
+        return len(wanted) >= 2 and any(
+            wanted in read or (len(read) >= 3 and read in wanted)
+            for read in self.uncertain
+        )
+
+
+def render_record(
+    analysis: LLMExtractionData,
+    ocr_pages: list[dict],
+    verified: bool,
+) -> str | None:
+    """One labelled line per fact, or ``None`` if nothing can be passed on."""
+    evidence = None if verified else _Evidence(ocr_pages)
+    held_back = False
+
+    def trusted(value: str) -> bool:
+        nonlocal held_back
+        if evidence is None or not evidence.doubts(value):
+            return True
+        held_back = True
+        return False
+
+    lines: list[str] = []
+    if analysis.title and trusted(analysis.title):
+        lines.append(f"Title: {analysis.title}")
+    for party in analysis.parties:
+        if trusted(party.name):
+            role = f" ({party.role})" if party.role else ""
+            lines.append(f"Party{role}: {party.name}")
+    for date in analysis.dates:
+        if trusted(date.value):
+            lines.append(f"Date, {date.label}: {date.value}")
+    for amount in analysis.amounts:
+        if trusted(amount.value):
+            currency = f" {amount.currency}" if amount.currency else ""
+            lines.append(f"Amount, {amount.label}: {amount.value}{currency}")
+    for identifier in analysis.identifiers:
+        if trusted(identifier.value):
+            lines.append(f"Identifier, {identifier.type}: {identifier.value}")
+    for item in analysis.key_values:
+        if trusted(item.value):
+            lines.append(f"{item.label}: {item.value}")
+
+    # The summary is free text and may repeat a value that was just left out.
+    if analysis.summary and not held_back:
+        lines.append(f"Summary: {analysis.summary}")
+    if analysis.document_type:
+        lines.insert(0, f"Document type: {analysis.document_type}")
+    if not lines:
+        return None
+    if verified:
+        lines.insert(0, "Verified by a reviewer.")
+    # Blank lines let a long record be split between facts, not inside one.
+    return "\n\n".join(lines)
+
+
+def index_record(
+    session_factory: sessionmaker,
+    *,
+    pdf_id: str,
+    user_id: str,
+    analysis: LLMExtractionData,
+    ocr_pages: list[dict],
+    verified: bool,
+    ocr_avg_confidence: float | None = None,
+) -> int:
+    """Replace what the corpus holds for ``pdf_id``; returns the chunk count."""
+    record = render_record(analysis, ocr_pages, verified)
+    contents = (
+        chunk_page_text(
+            record,
+            chunk_size=settings.rag_chunk_size,
+            overlap=settings.rag_chunk_overlap,
+        )
+        if record
+        else []
+    )
+    return index_pdf_chunks(
+        session_factory,
+        pdf_id=pdf_id,
+        user_id=user_id,
+        # A record describes the whole document, not one of its pages.
+        chunks=[
+            TextChunk(page_number=1, chunk_index=index, content=content)
+            for index, content in enumerate(contents)
+        ],
+        embeddings=embed_texts(contents) if contents else [],
+        ocr_avg_confidence=ocr_avg_confidence,
+        model_name=embedding_model_name(),
+    )

@@ -32,11 +32,11 @@ Stages
    * - ``preparing_text``
      - Build page text and confidence.
    * - ``retrieval``
-     - Chunk, embed, and search the corpus.
+     - Chunk the OCR text and search the corpus with it.
    * - ``llm``
      - Call the model for each part, then validate and merge.
    * - ``indexing``
-     - Replace this document's chunks in the corpus.
+     - Replace this document's record in the corpus.
    * - ``saving``
      - Insert the ``pdf_extractions`` row.
 
@@ -68,23 +68,38 @@ followed by a marker in the model's copy only:
 The system prompt explains the marker and forbids copying it; any that slip
 through are removed. Unmarked text is used for history and search.
 
+Corpus
+------
+
+The corpus holds each document's **organised data**, never its OCR text: one
+labelled line per title, party, date, amount, identifier, and other fact, plus
+the type and summary.
+
+Before a reviewer verifies a document, *doubtful* values are left out: those
+taken from low-confidence text, or not found in the OCR text at all (the ones
+the review screen flags). The summary is left out too if anything was, since it
+can repeat the value. Verification replaces the record with every corrected
+value, marked as verified. A new extraction replaces it with a filtered record
+again. Verifying an older, replaced extraction changes nothing.
+
 Retrieval
 ---------
 
-1. Each page is split into chunks of up to ``RAG_CHUNK_SIZE`` characters. A
-   chunk never spans pages.
-2. All chunks are embedded once. E5 models receive the ``query:`` prefix.
-3. The chunks with the most uncertain lines become search queries.
-4. Candidates come from all users' documents, excluding this one, made by the
+1. The new document's OCR pages are split into chunks of up to
+   ``RAG_CHUNK_SIZE`` characters. They are used to search and are not stored.
+2. The chunks with the most uncertain lines are embedded as search queries. E5
+   models receive the ``query:`` prefix.
+3. Candidates come from all users' documents, excluding this one, made by the
    current embedding model.
-5. Results are de-duplicated, filtered by similarity, limited per document, and
+4. Results are de-duplicated, filtered by similarity, limited per document, and
    fitted to the character budget.
 
-The prompt presents these as *reference passages*: for resolving unclear
+The prompt presents these as *reference records*: for resolving unclear
 characters only, never as a source of values. This is an instruction to the
 model, not a guarantee.
 
-If retrieval fails, extraction continues without it and nothing is indexed.
+If retrieval fails, extraction continues without it. If storing the record
+fails, the extraction or review is still saved; :ref:`reindexing` adds it later.
 
 Model call
 ----------
@@ -125,7 +140,7 @@ Review
 ------
 
 ``PUT .../review`` stores ``corrected_analysis``, ``reviewed_by``, and
-``reviewed_at``. The review screen draws rectangles from the stored ``rec_boxes``
+``reviewed_at``, then updates the document's corpus record. The review screen draws rectangles from the stored ``rec_boxes``
 over page images rendered at the same scale, so no re-processing is needed.
 
 Progress

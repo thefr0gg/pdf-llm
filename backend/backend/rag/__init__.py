@@ -23,6 +23,7 @@ from backend.rag.prompt import (
     RAG_SYSTEM_PROMPT_ADDENDUM,
     build_extraction_context,
 )
+from backend.rag.records import index_record
 from backend.rag.store import ReferencePassage, index_pdf_chunks, retrieve_reference_passages
 
 __all__ = [
@@ -35,6 +36,7 @@ __all__ = [
     "embedding_model_name",
     "embed_texts",
     "index_pdf_chunks",
+    "index_record",
     "prepare_rag_context",
     "retrieve_reference_passages",
     "warmup_embedding_model",
