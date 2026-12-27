@@ -56,8 +56,13 @@ packages and model weights.
    user's extraction, and the model could repeat them. Do not use PDF LLM where
    users' documents must be kept apart. ``RAG_ENABLED=false`` stops this.
 
+An administrator can export the records of verified documents and import them on
+another deployment (:ref:`moving-rag-data`). The file is not encrypted or signed,
+and imported text goes into model prompts: protect exports like documents, and
+import only your own.
+
 Deleting a document removes its file, extractions, and search chunks. It does
-not remove copies from backups. There is no automatic retention period.
+not remove copies from backups, exports, or imports on other deployments. There is no automatic retention period.
 
 Exposed by default
 ------------------

@@ -82,6 +82,13 @@ In **Modèle** (Model configuration):
 
 Click **Enregistrer la configuration du modèle** to save.
 
+RAG data
+--------
+
+The **Données RAG** card on the same page exports the records of verified
+documents and imports those exported by another deployment. See
+:ref:`moving-rag-data`.
+
 Writing the extraction prompt
 -----------------------------
 

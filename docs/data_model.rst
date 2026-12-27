@@ -84,6 +84,14 @@ pdf_text_chunks
 :doc:`pipeline`), and ``page_number`` is always 1. An HNSW index serves cosine
 searches. Rows are replaced on each successful extraction and verification.
 
+rag_imported_chunks
+-------------------
+
+``id``, ``content_sha256``, ``original_name``, ``chunk_index``, ``content``,
+``embedding`` (vector), ``embedding_model``, ``imported_at``. Records imported
+from another deployment (see :ref:`moving-rag-data`). They refer to no document
+or account here; the PDF's hash identifies each one.
+
 OCR data
 --------
 
@@ -167,6 +175,8 @@ Migrations
      - Empties the corpus, which held OCR text; re-index to refill it
    * - ``0014_corrected_ocr_text``
      - Reviewer's cleaned OCR text
+   * - ``0015_rag_imported_records``
+     - Records imported from another deployment
 
 A matricule change does not update ``pdf_text_chunks.user_id`` or
 ``pdf_extractions.reviewed_by``, which have no foreign key.

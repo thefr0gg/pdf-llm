@@ -51,7 +51,7 @@ All paths are under ``backend/backend/``.
    * - ``extraction.py``
      - Splitting, prompt assembly, merging; shared with the evaluation script
    * - ``rag/``
-     - Chunking, embeddings, pgvector storage and search, re-indexing
+     - Chunking, embeddings, pgvector storage and search, re-indexing, transfer between deployments
    * - ``llm/``
      - llama.cpp client, output schema, runtime settings, in-process model
    * - ``extraction_progress.py``

@@ -104,11 +104,47 @@ another model until this is done.
    docker compose exec backend python -m backend.rag.reindex
 
 It rebuilds each document's record from its latest stored extraction, using the
-reviewer's version where there is one. Neither OCR nor the model is run again.
+reviewer's version where there is one. Imported records are embedded again from
+their stored text. Neither OCR nor the model is run again.
 It is safe to run more than once.
 
 Changing the vector **size** additionally needs a migration that alters
-``pdf_text_chunks.embedding`` and its index.
+``pdf_text_chunks.embedding``, ``rag_imported_chunks.embedding``, and their
+indexes.
+
+.. _moving-rag-data:
+
+Moving RAG data between deployments
+-----------------------------------
+
+One deployment can be used to build up good records and another for daily work.
+Both need the version that includes migration ``0015``.
+
+1. On the tuning deployment, process documents and have a reviewer verify them.
+2. There, sign in as an administrator, open **Modèle**, and under **Données
+   RAG** click **Exporter les données vérifiées**.
+3. On the production deployment, open the same card, click **Importer un
+   fichier**, and choose the downloaded file. No restart is needed.
+
+The file has one entry for every document whose latest result was verified: the
+PDF's SHA-256, its file name, and the record text. It holds no PDF, OCR text,
+account, or vector. It does hold extracted values, so protect it like the
+documents and delete it after use. Only import files from your own
+deployments, because their text is given to the model.
+
+* Importing again adds new documents and replaces those already imported. It
+  never removes one, so a document dropped from the tuning deployment stays
+  until you remove the imported data and import afresh.
+* Imported records are stored apart from production's own documents, reviews,
+  and records, which are not changed. **Supprimer les données importées**
+  deletes all of them.
+* An imported record is not used while its own PDF is being extracted, or once
+  production has verified that PDF itself.
+* Production's export holds only its own documents, not imported ones.
+* The import is all or nothing. The limit is 50 MB.
+
+A database dump cannot be used for this: a restore replaces production's data,
+and corpus rows refer to documents and accounts that production does not have.
 
 Removing a departed user
 ------------------------

@@ -256,6 +256,29 @@ Prefix ``/api/v1/llm``. All routes are Admin only.
      - ``{hf_token}``. Updates memory and a local ``.env`` if the backend can
        see one; in Compose the change does not survive a restart.
 
+RAG transfer
+------------
+
+Prefix ``/api/v1/rag``. All routes are Admin only. See :ref:`moving-rag-data`.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Request
+     - Behaviour
+   * - ``GET /export``
+     - Downloads ``{format, version, exported_at, skipped, records}``; each
+       record is ``{sha256, name, record}``. ``skipped`` counts verified
+       documents that could not be included.
+   * - ``GET /imported``
+     - ``{documents, last_imported_at}``
+   * - ``POST /import``
+     - Multipart ``file``: an export. Returns ``{added, replaced}``. 413 over
+       50 MB, 422 if it is not an export file; on failure nothing changes.
+   * - ``DELETE /imported``
+     - Removes every imported record. 204.
+
 Generation endpoints
 --------------------
 

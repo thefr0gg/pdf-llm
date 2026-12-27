@@ -92,8 +92,9 @@ Retrieval
    ``RAG_CHUNK_SIZE`` characters. They are used to search and are not stored.
 2. The chunks with the most uncertain lines are embedded as search queries. E5
    models receive the ``query:`` prefix.
-3. Candidates come from all users' documents, excluding this one, made by the
-   current embedding model.
+3. Candidates come from all users' documents, excluding this one, and from
+   records imported from another deployment (:ref:`moving-rag-data`), made by
+   the current embedding model.
 4. Results are de-duplicated, filtered by similarity, limited per document, and
    fitted to the character budget.
 

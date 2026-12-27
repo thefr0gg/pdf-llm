@@ -71,6 +71,7 @@ poetry run alembic revision --autogenerate -m "describe change"
 - Prompt assembly, document splitting and result merging live in `extraction.py`, shared with `scripts/eval_extraction.py`.
 - Never drop text from the current document to fit a budget; split and merge.
 - Constrained-JSON calls use `max_continuations=0`: a continuation restarts the grammar.
+- Records from another deployment (`rag/transfer.py`) live in `rag_imported_chunks`, never in `pdf_text_chunks`, so removing them restores the deployment.
 - Chunks from another embedding model are ignored. After changing it run `python -m backend.rag.reindex`.
 - The response schema is fixed. The admin's extraction prompt (with a `{text}` placeholder) changes priorities, not shape.
 - A new metric or field touches the model, a migration, `route_models/pdf.py` and `frontend/app/services/pdf.service.ts`.

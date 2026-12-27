@@ -59,6 +59,10 @@ Roles
      - No
      - No
      - Yes
+   * - Export and import RAG data
+     - No
+     - No
+     - Yes
 
 Extraction can only be started by the document's owner, whatever their role.
 
