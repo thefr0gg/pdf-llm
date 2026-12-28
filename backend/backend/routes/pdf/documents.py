@@ -22,7 +22,7 @@ from backend.extraction_progress import extraction_progress_broker
 from backend.llm.config import get_llm_config
 from backend.pdf.queries import name_reviewers, readable_pdf, readable_pdf_path
 from backend.pdf.uploads import storage_manager, upload_pdf_for_user
-from backend.pdf_ocr import PageTooLargeError, render_page
+from backend.pdf_ocr import PageTooLargeError, count_pages, render_page
 from backend.route_models.pdf import (
     PdfBatchUploadItem,
     PdfBatchUploadResponse,
@@ -118,6 +118,17 @@ async def list_pdf_extractions(
     )
     name_reviewers(db, extractions)
     return extractions
+
+
+@router.get("/{pdf_id}/pages")
+async def get_pdf_page_count(
+    pdf_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_user),
+):
+    """For previews of documents that have no extraction yet."""
+    _, path = readable_pdf_path(pdf_id, current_user, db)
+    return {"page_count": await run_in_threadpool(count_pages, path)}
 
 
 @router.get("/{pdf_id}/pages/{page_number}")

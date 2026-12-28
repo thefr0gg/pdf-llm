@@ -316,6 +316,15 @@ class PageTooLargeError(ValueError):
     """A page whose image would exceed ``PDF_MAX_PAGE_PIXELS``."""
 
 
+def count_pages(pdf_path: Path) -> int:
+    """How many pages ``render_page`` can draw."""
+    import pypdfium2 as pdfium
+
+    with _pdfium_lock:
+        with pdfium.PdfDocument(str(pdf_path)) as document:
+            return len(document)
+
+
 def render_page(pdf_path: Path, page_index: int) -> Any:
     """Render one page as a PIL image; raise ``IndexError`` if it does not exist."""
     try:

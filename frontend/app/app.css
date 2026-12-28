@@ -11,6 +11,7 @@
   --radius-sheet: 3px;
 
   --animate-rise: rise 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-slide-in: slide-in 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
   --animate-stamp: stamp-land 520ms cubic-bezier(0.3, 0, 0.2, 1) both;
 
   --color-canvas: var(--theme-canvas);
@@ -420,6 +421,12 @@ tbody tr:hover {
   from {
     opacity: 0;
     transform: translateY(10px);
+  }
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
   }
 }
 

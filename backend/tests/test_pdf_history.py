@@ -97,6 +97,21 @@ class PdfHistoryTests(unittest.TestCase):
             files={"file": (filename, content, "application/pdf")},
         )
 
+    def test_page_count_is_read_from_the_file(self):
+        from pypdf import PdfWriter
+
+        writer = PdfWriter()
+        writer.add_blank_page(width=200, height=200)
+        writer.add_blank_page(width=200, height=200)
+        content = io.BytesIO()
+        writer.write(content)
+        pdf_id = self._upload(content.getvalue()).json()["id"]
+
+        response = self.client.get(f"/api/v1/pdfs/{pdf_id}/pages")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"page_count": 2})
+
     def test_identical_uploads_reuse_record_per_user(self):
         content = b"%PDF-1.7\nscanned sample"
 

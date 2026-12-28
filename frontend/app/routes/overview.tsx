@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { Card, Loading, PageHeader } from "~/components/ui";
 import { ExtractionDetails } from "~/features/documents/extraction-details";
+import { PdfPreviewButton } from "~/features/documents/pdf-preview";
 import { useExtractionHistory } from "~/features/documents/use-extraction-history";
 import { AdminOverview } from "~/features/overview/admin-overview";
 import { PdfSummary } from "~/features/overview/pdf-summary";
@@ -115,6 +116,11 @@ export default function OverviewRoute() {
                 onClick: () => setOpened(null),
               }
             : undefined
+        }
+        action={
+          opened && (
+            <PdfPreviewButton key={opened.id} pdfId={opened.id} name={opened.original_name} />
+          )
         }
       />
       {content()}

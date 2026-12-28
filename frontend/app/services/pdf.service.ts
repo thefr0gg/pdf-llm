@@ -209,6 +209,11 @@ export class PdfService {
   }
 
   /** One page as an image, in the pixel space of the OCR boxes. */
+  static async getPageCount(id: string): Promise<number> {
+    const data = await apiClient.get<{ page_count: number }>(API_ENDPOINTS.PDFS.PAGE_COUNT(id));
+    return data.page_count;
+  }
+
   static async fetchPageImage(id: string, page: number): Promise<Blob> {
     return fetchBlob(API_ENDPOINTS.PDFS.PAGE_IMAGE(id, page));
   }

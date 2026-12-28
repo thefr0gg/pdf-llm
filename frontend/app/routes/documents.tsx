@@ -3,6 +3,7 @@ import { Navigate } from "react-router";
 import { Card, EmptyState, Loading, PageHeader } from "~/components/ui";
 import { DocumentList } from "~/features/documents/document-list";
 import { ExtractionDetails } from "~/features/documents/extraction-details";
+import { PdfPreviewButton } from "~/features/documents/pdf-preview";
 import { UploadHistory } from "~/features/documents/upload-history";
 import { useUploads } from "~/features/documents/uploads-session";
 import { useDocuments } from "~/features/documents/use-documents";
@@ -153,6 +154,9 @@ function DocumentsPage() {
       <PageHeader
         title={title}
         back={showHistory || openId ? { label: backLabel, onClick: back } : undefined}
+        action={
+          openId && <PdfPreviewButton key={openId} pdfId={openId} name={nameOf(openId) ?? "PDF"} />
+        }
       />
       <Card>
         {files.isLoading ? (
