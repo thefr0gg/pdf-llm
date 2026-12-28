@@ -173,7 +173,7 @@ def main() -> None:
         "ENABLE_FILE_LOGGING": "false",
         "PDF_STORAGE_DIR": "data/pdfs",
         "PDF_MAX_BYTES": "26214400",
-        "PDF_OCR_LANGUAGE": "en",
+        "PDF_OCR_LANGUAGE": "fr",
         "LLM_MODEL_PATH": "models/Qwen3.5-4B",
         "LLM_MODEL_NAME": "qwen3.5-4b",
         "LLM_MAX_MEMORY_MB": "8192",

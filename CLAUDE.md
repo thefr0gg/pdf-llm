@@ -6,7 +6,7 @@ PDF workspace: users upload PDFs, the backend OCRs every page (PaddleOCR) and as
 
 ## Commands
 
-Setup (from repo root). PaddlePaddle comes from its own index:
+Setup (from repo root). PaddlePaddle comes from its own index and is not in the lock file (on an NVIDIA GPU install `paddlepaddle-gpu==3.2.0` from the `cu129` index instead, never both):
 
 ```powershell
 Copy-Item .env.example .env
@@ -53,6 +53,12 @@ Accuracy evaluation (needs a running llama.cpp; labels in `data/eval/gold/`, git
 
 ```powershell
 poetry run python scripts/eval_extraction.py --variant layout --base-url http://127.0.0.1:9931/v1
+```
+
+Speed, accuracy and confidence as the corpus grows, with matplotlib charts (needs a `bench` database and llama.cpp):
+
+```powershell
+poetry run python scripts/benchmark_rag.py archive --base-url http://127.0.0.1:9931/v1
 ```
 
 New migration (from `backend/`):

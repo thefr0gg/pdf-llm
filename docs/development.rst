@@ -11,6 +11,8 @@ From the repository root:
    Copy-Item .env.example .env
    poetry install
    poetry run python -m pip install paddlepaddle==3.2.0 -i https://www.paddlepaddle.org.cn/packages/stable/cpu/
+   # On an NVIDIA GPU, install this build instead (never both):
+   # poetry run python -m pip install paddlepaddle-gpu==3.2.0 -i https://www.paddlepaddle.org.cn/packages/stable/cu129/
    npm install --prefix frontend
 
 Running
@@ -139,14 +141,12 @@ Utility scripts
 
    * - Script in ``scripts/``
      - Purpose
-   * - ``download_llm.py``
-     - Download a GGUF model (default Q4_K_M)
-   * - ``convert_to_gguf.py``
-     - Convert a Hugging Face checkpoint using a llama.cpp checkout
-   * - ``download_ocr_models.py``
-     - Cache OCR weights in Docker
-   * - ``download_rag_models.py``
-     - Cache the embedding model in Docker
+   * - ``download_models.py``
+     - Download the GGUF model and cache the OCR and embedding models in Docker
+       (``llm``, ``ocr``, ``rag``; all three by default)
+   * - ``benchmark_rag.py``
+     - Measure speed, accuracy and confidence on a directory of PDFs as the
+       corpus grows, and chart the results with matplotlib
    * - ``deploy.py``
      - Configure and start the stack
    * - ``build_images.py``

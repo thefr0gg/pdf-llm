@@ -1,7 +1,13 @@
-# Gives llama.cpp access to NVIDIA GPUs. Use with LLAMA_IMAGE=...:server-cuda by
+# Gives llama.cpp and the backend's OCR access to NVIDIA GPUs. Use with LLAMA_IMAGE=...:server-cuda by
 # listing both files in .env:
 #   COMPOSE_PATH_SEPARATOR=,
 #   COMPOSE_FILE=docker-compose.yml,docker-compose.gpu.yml
 services:
   llama:
     gpus: all
+
+  backend:
+    gpus: all
+    build:
+      args:
+        PADDLE_VARIANT: ${PADDLE_VARIANT:-cu129}

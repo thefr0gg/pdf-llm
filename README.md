@@ -25,10 +25,9 @@ Edit `.env`: set `SECRET_KEY`, `DB_PASSWORD`, `BOOTSTRAP_ADMIN_PASSWORD`, and `C
 
 ```powershell
 poetry install
-poetry run python scripts/download_llm.py --output-dir models/gguf
+poetry run python scripts/download_models.py llm --output-dir models/gguf
 docker compose build
-python scripts/download_ocr_models.py --language fr
-python scripts/download_rag_models.py
+python scripts/download_models.py ocr rag
 docker compose up -d
 ```
 

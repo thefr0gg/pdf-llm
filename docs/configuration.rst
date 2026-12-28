@@ -123,6 +123,9 @@ Files and OCR
      - ``false``
      - Also write ``webapp-template-backend.log`` (10 MB, 5 rotations).
 
+``OCR_DEVICE`` is ``auto`` (default), ``gpu`` or ``cpu``; ``auto`` uses a GPU
+when PaddlePaddle was built for CUDA and finds one.
+
 ``PDF_OCR_LANGUAGE`` is defined but not used. The OCR language is a runtime
 setting.
 

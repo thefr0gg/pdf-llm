@@ -35,6 +35,11 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Use local image names and default frontend settings",
     )
+    parser.add_argument(
+        "--paddle",
+        default="cpu",
+        help='PaddlePaddle build for OCR: "cpu" (default) or a CUDA one, e.g. cu129',
+    )
     return parser.parse_args()
 
 
@@ -76,7 +81,19 @@ def main() -> None:
     )
     (ROOT / "frontend" / ".env.local").write_text(frontend_env, encoding="ascii")
 
-    run(["docker", "build", "-f", "backend/Dockerfile", "-t", backend_name, "."])
+    run(
+        [
+            "docker",
+            "build",
+            "-f",
+            "backend/Dockerfile",
+            "--build-arg",
+            f"PADDLE_VARIANT={args.paddle}",
+            "-t",
+            backend_name,
+            ".",
+        ]
+    )
     run(
         [
             "docker",

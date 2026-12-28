@@ -19,7 +19,8 @@ model caches live in process memory.
 Sizing
 ------
 
-* **CPU and memory:** OCR runs on the CPU and is serialized within the backend
+* **CPU and memory:** OCR runs on the GPU when the backend has one (see
+  :ref:`gpu-inference`), else on the CPU. It is serialized within the backend
   process, so documents are processed one at a time.
 * **GPU:** optional, used by llama.cpp. The default 4B model with a 16,384-token
   context has been run on an 8 GB RTX 5060.
@@ -45,11 +46,16 @@ override file the container has no GPU and llama.cpp silently uses the CPU.
 and ``LLAMA_N_GPU_LAYERS=0``, and comment out the two ``COMPOSE_`` lines.
 Otherwise the llama.cpp container does not start.
 
+The same override file gives the backend the GPU for OCR and builds its image
+with the CUDA 12.9 PaddlePaddle wheel (``PADDLE_VARIANT`` picks another one).
+Rebuild after adding or removing it. ``OCR_DEVICE=cpu`` keeps OCR on the CPU,
+for instance when the model leaves too little GPU memory.
+
 Apply and confirm:
 
 .. code-block:: powershell
 
-   docker compose up -d --force-recreate llama
+   docker compose up -d --build --force-recreate llama backend
    docker compose logs llama
    nvidia-smi
 

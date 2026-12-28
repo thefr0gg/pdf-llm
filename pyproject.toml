@@ -28,7 +28,6 @@ dependencies = [
     "pypdf>=6.6.0",
     "psutil>=7.0.0,<8.0.0",
     "httpx>=0.28.1",
-    "paddlepaddle==3.2.0",
     "paddleocr==3.8.0",
     "pypdfium2>=5.15.2,<6.0.0",
     "pillow>=10",
@@ -46,6 +45,7 @@ sphinx-rtd-theme = ">=3.0.2,<4.0.0"
 huggingface-hub = ">=1.0.0"
 devp = {git = "https://github.com/thefr0gg/devp.git"}
 ruff = "^0.17.8"
+matplotlib = ">=3.9"
 
 [tool.poetry]
 package-mode = false

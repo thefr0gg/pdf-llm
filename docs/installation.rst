@@ -52,18 +52,18 @@ Run these commands from the repository root in PowerShell.
    .. code-block:: powershell
 
       poetry install
-      poetry run python scripts/download_llm.py --output-dir models/gguf
+      poetry run python scripts/download_models.py llm --output-dir models/gguf
 
 4. Build the images and cache the OCR and embedding models:
 
    .. code-block:: powershell
 
       docker compose build
-      python scripts/download_ocr_models.py --language fr
-      python scripts/download_rag_models.py
+      python scripts/download_models.py ocr rag
 
-   French is the default OCR language. The warm-up script defaults to English,
-   so pass the language you will use.
+   French is the default OCR language; pass ``--language`` for another one.
+   For a backend outside Docker (``devp``), warm the embedding model with
+   ``poetry run python scripts/download_models.py rag --local``.
 
 5. Start the stack:
 

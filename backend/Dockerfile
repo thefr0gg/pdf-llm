@@ -12,12 +12,17 @@ WORKDIR /app
 
 COPY pyproject.toml poetry.lock* /app/
 
+# PaddlePaddle is not in the lock file: its CPU and CUDA builds are different
+# packages. "cpu" or a CUDA index such as "cu129" (needed by RTX 50 cards).
+ARG PADDLE_VARIANT=cpu
+
 # Keep the large PaddlePaddle wheel in a dedicated cacheable layer.
 RUN poetry config virtualenvs.in-project true
 RUN --mount=type=cache,target=/root/.cache/pip \
     --mount=type=cache,target=/root/.ccache \
-    poetry run python -m pip install --timeout 300 --retries 5 paddlepaddle==3.2.0 \
-       -i https://www.paddlepaddle.org.cn/packages/stable/cpu/
+    package=paddlepaddle; [ "$PADDLE_VARIANT" = cpu ] || package=paddlepaddle-gpu; \
+    poetry run python -m pip install --timeout 300 --retries 5 "$package==3.2.0" \
+       -i "https://www.paddlepaddle.org.cn/packages/stable/$PADDLE_VARIANT/"
 
 # Increase pip's network timeout for slow or unreliable mirrors.
 ENV PIP_TIMEOUT=300 \

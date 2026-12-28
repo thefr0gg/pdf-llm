@@ -207,6 +207,20 @@ def _clear_pdx_initialization_state() -> None:
             pass
 
 
+def _ocr_device() -> str:
+    """The device Paddle runs on; ``OCR_DEVICE`` overrides the detection."""
+    if settings.ocr_device != "auto":
+        return settings.ocr_device
+    try:
+        import paddle
+
+        if paddle.device.is_compiled_with_cuda() and paddle.device.cuda.device_count():
+            return "gpu"
+    except Exception as exc:  # e.g. a CUDA build on a host without a driver
+        logger.warning("GPU detection failed, OCR runs on the CPU: %s", exc)
+    return "cpu"
+
+
 def _get_ocr_pipeline(language: str) -> Any:
     global _ocr_pipeline, _ocr_language
 
@@ -237,12 +251,17 @@ def _get_ocr_pipeline(language: str) -> Any:
                 _clear_pdx_initialization_state()
                 from paddleocr import PaddleOCR
 
-            logger.info("PaddleOCR initialization started: language=%s", language)
+            device = _ocr_device()
+            logger.info(
+                "PaddleOCR initialization started: language=%s device=%s",
+                language,
+                device,
+            )
             initialized = time.perf_counter()
             try:
                 _ocr_pipeline = PaddleOCR(
                     lang=language,
-                    device="cpu",
+                    device=device,
                     engine="paddle",
                     use_doc_orientation_classify=False,
                     use_doc_unwarping=False,
@@ -332,7 +351,7 @@ def recognize_pdf_pages(
     pdf_path: Path,
     page_numbers: list[int],
     *,
-    language: str = "en",
+    language: str = "fr",
     progress_callback: Callable[[int, int], None] | None = None,
 ) -> dict[int, OcrPageResult]:
     if not page_numbers:

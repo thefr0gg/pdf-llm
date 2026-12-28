@@ -6,6 +6,7 @@ file: backend/backend/settings.py
 """
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -42,7 +43,9 @@ class Settings(BaseSettings):
     # PDF storage
     pdf_storage_dir: str = "data/pdfs"
     pdf_max_bytes: int = 25 * 1024 * 1024
-    pdf_ocr_language: str = "en"
+    pdf_ocr_language: str = "fr"
+    # auto: the GPU when PaddlePaddle was built for CUDA and finds one.
+    ocr_device: Literal["auto", "gpu", "cpu"] = "auto"
     # Bounds on the work one document can cause.
     pdf_max_pages: int = Field(default=50, ge=1)
     # Pixels of one page rendered at 200 dpi; A1 paper is about 31 million.
