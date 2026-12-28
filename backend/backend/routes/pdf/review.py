@@ -11,7 +11,12 @@ from backend.database.deps import get_db
 from backend.database.tables import PdfExtraction, UploadedPdf, User
 from backend.llm.extraction_schema import LLMExtractionData
 from backend.logger import logger
-from backend.pdf.queries import latest_extraction_ids, review_item, review_rows
+from backend.pdf.queries import (
+    latest_extraction_ids,
+    name_reviewers,
+    review_item,
+    review_rows,
+)
 from backend.rag import index_record
 from backend.route_models.pdf import (
     PdfExtractionResponse,
@@ -162,4 +167,5 @@ async def review_extraction(
             analysis,
             extraction.ocr_data or [],
         )
+    name_reviewers(db, [extraction])
     return extraction

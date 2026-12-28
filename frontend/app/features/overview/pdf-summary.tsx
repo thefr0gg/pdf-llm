@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { AdminBadge, Card } from "~/components/ui";
+import { VerifiedBy } from "~/features/documents/verified-by";
 import { formatConfidence, formatDateTime, formatDuration, formatFileSize } from "~/lib/format";
 import { Bilingual } from "~/lib/i18n";
-import type { PdfOverviewItem } from "~/services/pdf.service";
+import type { PdfExtractionResponse, PdfOverviewItem } from "~/services/pdf.service";
 
 function Field({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
@@ -14,12 +15,21 @@ function Field({ label, children }: { label: ReactNode; children: ReactNode }) {
 }
 
 /** The facts about one upload and its latest OCR run. */
-export function PdfSummary({ pdf }: { pdf: PdfOverviewItem }) {
+export function PdfSummary({
+  pdf,
+  latest,
+}: {
+  pdf: PdfOverviewItem;
+  latest?: PdfExtractionResponse;
+}) {
   return (
     <Card>
-      <h2 className="text-base font-semibold">
-        <Bilingual fr="Détails du PDF" en="PDF details" />
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">
+          <Bilingual fr="Détails du PDF" en="PDF details" />
+        </h2>
+        {latest?.reviewed_at && <VerifiedBy extraction={latest} className="ml-auto" />}
+      </div>
       <dl className="mt-4 grid gap-3 border-t border-line-soft pt-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="min-w-0">
           <dt className="text-xs text-ink-muted">

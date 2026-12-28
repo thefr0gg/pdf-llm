@@ -357,6 +357,8 @@ class PdfHistoryTests(unittest.TestCase):
 
         self.assertEqual(result.status_code, 200, result.text)
         self.assertEqual(result.json()["reviewed_by"], "other")
+        # The reviewer is named, not just identified.
+        self.assertEqual(result.json()["reviewer_name"], "Other User")
         self.assertEqual(result.json()["analysis"], "{}")
         self.assertEqual(json.loads(result.json()["corrected_analysis"]), corrected)
         self.assertEqual(

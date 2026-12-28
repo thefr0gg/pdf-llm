@@ -4,12 +4,15 @@ import { Bilingual } from "~/lib/i18n";
 import type { PdfExtractionResponse } from "~/services/pdf.service";
 import { CopyButton, JsonCodeBlock, LlmResponseBlock } from "./code-blocks";
 import { ExtractionMetrics } from "./extraction-metrics";
+import { VerifiedBy } from "./verified-by";
 
 interface Props {
   extraction: PdfExtractionResponse;
   title: ReactNode;
   fallbackPdfSizeBytes?: number;
   unavailableOcrData?: ReactNode;
+  /** Set when the page already says who verified this extraction. */
+  hideVerification?: boolean;
 }
 
 /** One saved extraction: its measurements, its result and the OCR behind it. */
@@ -17,6 +20,7 @@ export function ExtractionDetails({
   extraction,
   title,
   fallbackPdfSizeBytes,
+  hideVerification = false,
   unavailableOcrData = (
     <Bilingual
       fr="Les données OCR brutes ne sont pas disponibles."
@@ -30,20 +34,20 @@ export function ExtractionDetails({
     <article className="p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">{title}</h2>
-        <time className="text-xs text-ink-faint" dateTime={extraction.created_at}>
-          {formatDateTime(extraction.created_at)}
-        </time>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-4">
+          {extraction.reviewed_at && !hideVerification && (
+            <>
+              <VerifiedBy extraction={extraction} />
+              <span aria-hidden="true" className="h-5 border-l border-line" />
+            </>
+          )}
+          <time className="text-xs text-ink-faint" dateTime={extraction.created_at}>
+            {formatDateTime(extraction.created_at)}
+          </time>
+        </div>
       </div>
       <p className="mt-1 text-xs text-ink-faint">{extraction.page_count} pages</p>
       <ExtractionMetrics extraction={extraction} fallbackPdfSizeBytes={fallbackPdfSizeBytes} />
-      {extraction.reviewed_at && (
-        <p className="mt-3 text-xs font-medium text-success">
-          <Bilingual
-            fr={`Vérifié par ${extraction.reviewed_by}`}
-            en={`Verified by ${extraction.reviewed_by}`}
-          />
-        </p>
-      )}
       <LlmResponseBlock
         value={extraction.corrected_analysis ?? extraction.analysis}
         maxHeight="max-h-96"

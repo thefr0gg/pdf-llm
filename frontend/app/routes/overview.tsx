@@ -33,7 +33,7 @@ export default function OverviewRoute() {
       const extractions = history.byPdf[opened.id] ?? [];
       return (
         <div className="space-y-5">
-          {isAdmin && <PdfSummary pdf={opened} />}
+          {isAdmin && <PdfSummary pdf={opened} latest={extractions[0]} />}
           <Card>
             <h2 className="text-base font-semibold text-ink">
               <Bilingual fr="Données d’extraction" en="Extraction data" />
@@ -50,10 +50,12 @@ export default function OverviewRoute() {
               />
             ) : extractions.length ? (
               <div className="mt-4 space-y-4 border-t border-line-soft pt-4">
-                {extractions.map((extraction) => (
+                {extractions.map((extraction, index) => (
                   <ExtractionDetails
                     key={extraction.id}
                     extraction={extraction}
+                    // The details card above already shows the latest one.
+                    hideVerification={isAdmin && index === 0}
                     fallbackPdfSizeBytes={opened.size_bytes}
                     title={<Bilingual fr="Résultat de l’extraction" en="Extraction result" />}
                   />

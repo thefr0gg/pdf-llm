@@ -20,6 +20,17 @@ def display_name(account) -> str:
     return " ".join(name for name in names if name) or account.matricule
 
 
+def name_reviewers(db: Session, extractions: list[PdfExtraction]) -> None:
+    """Set ``reviewer_name`` on each extraction, for the response."""
+    matricules = {item.reviewed_by for item in extractions if item.reviewed_by}
+    names = {}
+    if matricules:
+        accounts = db.query(User).filter(User.matricule.in_(matricules))
+        names = {account.matricule: display_name(account) for account in accounts}
+    for item in extractions:
+        item.reviewer_name = names.get(item.reviewed_by, item.reviewed_by)
+
+
 def latest_extraction_ids(db: Session, pdf_ids: list[str] | None = None):
     """Each PDF's extractions numbered from the newest (``position`` 1)."""
     ranked = db.query(

@@ -20,7 +20,7 @@ from backend.database.deps import get_db
 from backend.database.tables import PdfExtraction, UploadedPdf, User
 from backend.extraction_progress import extraction_progress_broker
 from backend.llm.config import get_llm_config
-from backend.pdf.queries import readable_pdf, readable_pdf_path
+from backend.pdf.queries import name_reviewers, readable_pdf, readable_pdf_path
 from backend.pdf.uploads import storage_manager, upload_pdf_for_user
 from backend.pdf_ocr import PageTooLargeError, render_page
 from backend.route_models.pdf import (
@@ -110,12 +110,14 @@ async def list_pdf_extractions(
     current_user: User = Depends(require_user),
 ):
     readable_pdf(pdf_id, current_user, db)
-    return (
+    extractions = (
         db.query(PdfExtraction)
         .filter(PdfExtraction.pdf_id == pdf_id)
         .order_by(PdfExtraction.created_at.desc(), PdfExtraction.id.desc())
         .all()
     )
+    name_reviewers(db, extractions)
+    return extractions
 
 
 @router.get("/{pdf_id}/pages/{page_number}")

@@ -51,6 +51,7 @@ class PdfExtractionResponse(BaseModel):
     corrected_analysis: str | None = None
     corrected_pages: list[str] | None = None
     reviewed_by: str | None = None
+    reviewer_name: str | None = None
     reviewed_at: datetime | None = None
     created_at: datetime
 

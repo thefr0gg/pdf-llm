@@ -118,6 +118,7 @@ export interface PdfExtractionResponse {
   corrected_analysis: string | null;
   corrected_pages: string[] | null;
   reviewed_by: string | null;
+  reviewer_name: string | null;
   reviewed_at: string | null;
 }
 
