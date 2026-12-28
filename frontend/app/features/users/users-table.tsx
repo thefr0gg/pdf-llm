@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
-import { Button, Card, ConfirmDialog } from "~/components/ui";
+import { Pencil, Trash2 } from "lucide-react";
+import { Card, ConfirmDialog } from "~/components/ui";
 import { fullName } from "~/lib/format";
 import { Bilingual } from "~/lib/i18n";
 import { roleOf, type Role } from "~/lib/roles";
@@ -50,7 +50,7 @@ export function UsersTable({ users, onEdit, onDelete, onRoleChange, onStatusChan
             <thead>
               <tr className="border-b border-line-soft text-xs font-semibold text-ink-muted">
                 <th className="w-[18%] pb-3">Matricule</th>
-                <th className="w-[26%] pb-3">
+                <th className="w-[35%] pb-3">
                   <Bilingual fr="Nom" en="Name" />
                 </th>
                 <th className="w-[19%] pb-3">
@@ -59,7 +59,7 @@ export function UsersTable({ users, onEdit, onDelete, onRoleChange, onStatusChan
                 <th className="w-[16%] pb-3">
                   <Bilingual fr="Statut" en="Status" />
                 </th>
-                <th className="w-[21%] pb-3 text-right">
+                <th className="w-[12%] pb-3 text-right">
                   <Bilingual fr="Actions" en="Actions" />
                 </th>
               </tr>
@@ -119,14 +119,15 @@ export function UsersTable({ users, onEdit, onDelete, onRoleChange, onStatusChan
                     </td>
                     <td className="py-4">
                       <div className="flex items-center justify-end gap-2">
-                        <Button
+                        <button
                           type="button"
-                          size="sm"
-                          variant="secondary"
                           onClick={() => onEdit(item)}
+                          aria-label={`Modifier le compte ${item.matricule}`}
+                          title="Modifier le compte"
+                          className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-control-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                         >
-                          <Bilingual fr="Modifier" en="Edit" />
-                        </Button>
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => setDeleting(item)}
