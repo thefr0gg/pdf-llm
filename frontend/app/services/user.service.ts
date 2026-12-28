@@ -76,6 +76,10 @@ export class UserService {
     return apiClient.patch<User>(API_ENDPOINTS.USERS.UPDATE(matricule), data);
   }
 
+  static async deleteUser(matricule: string): Promise<void> {
+    return apiClient.delete<void>(API_ENDPOINTS.USERS.DELETE(matricule));
+  }
+
   static async getLLMConfig(): Promise<LLMConfig> {
     return apiClient.get<LLMConfig>(API_ENDPOINTS.LLM.CONFIG);
   }

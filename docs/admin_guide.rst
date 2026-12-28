@@ -43,10 +43,10 @@ Things to know:
 * A role change applies on the user's next request.
 * Only administrators can create accounts, and only they can change a matricule
   or a name.
-* The interface has no account deletion. The API's ``DELETE`` route marks the
-  account as deleted: it can no longer sign in and leaves the user list, while
-  its sign-in history, documents, and extractions are kept. It refuses
-  administrator accounts.
+* The trash button on a row deletes the account, after a confirmation. The
+  account can no longer sign in and leaves the user list, while its sign-in
+  history, documents, and extractions are kept. Administrator accounts cannot be
+  deleted; change the role first.
 * A deleted matricule stays reserved. To bring the person back, create the
   account again and tick **Restaurer un compte supprimé** (Restore a deleted
   account).

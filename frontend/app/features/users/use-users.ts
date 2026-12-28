@@ -42,6 +42,11 @@ export function useUsers() {
     create: (data: CreateUserRequest) => change(() => UserService.createUser(data), "Compte créé."),
     update: (matricule: string, data: UpdateUserRequest) =>
       change(() => UserService.updateUser(matricule, data), "Compte mis à jour."),
+    remove: (matricule: string) =>
+      change(
+        () => UserService.deleteUser(matricule),
+        "Compte supprimé. Ses documents sont conservés.",
+      ),
     setStatus: (matricule: string, isActive: boolean) =>
       change(
         () => UserService.updateUser(matricule, { is_active: isActive }),

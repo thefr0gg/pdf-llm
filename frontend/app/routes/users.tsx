@@ -18,7 +18,7 @@ export default function UsersRoute() {
 }
 
 function UserManagement() {
-  const { users, create, update, setRole, setStatus } = useUsers();
+  const { users, create, update, remove, setRole, setStatus } = useUsers();
   const [isCreating, setIsCreating] = useState(false);
   const [editing, setEditing] = useState<User | null>(null);
 
@@ -37,6 +37,7 @@ function UserManagement() {
         <UsersTable
           users={users}
           onEdit={setEditing}
+          onDelete={remove}
           onRoleChange={(matricule, role) => void setRole(matricule, role)}
           onStatusChange={(matricule, isActive) => void setStatus(matricule, isActive)}
         />

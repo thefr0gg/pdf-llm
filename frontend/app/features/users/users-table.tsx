@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Trash2 } from "lucide-react";
 import { Button, Card, ConfirmDialog } from "~/components/ui";
 import { fullName } from "~/lib/format";
 import { Bilingual } from "~/lib/i18n";
@@ -12,11 +13,21 @@ const SELECT = "[field-sizing:content] min-h-0";
 interface Props {
   users: UserListResponse | null;
   onEdit: (account: User) => void;
+  onDelete: (matricule: string) => Promise<boolean>;
   onRoleChange: (matricule: string, role: Role) => void;
   onStatusChange: (matricule: string, isActive: boolean) => void;
 }
 
-export function UsersTable({ users, onEdit, onRoleChange, onStatusChange }: Props) {
+export function UsersTable({ users, onEdit, onDelete, onRoleChange, onStatusChange }: Props) {
+  const [deleting, setDeleting] = useState<User | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const confirmDelete = async (matricule: string) => {
+    setIsDeleting(true);
+    await onDelete(matricule);
+    setIsDeleting(false);
+    setDeleting(null);
+  };
+
   // Granting or removing admin is confirmed first; a slip in a list is easy.
   const [pending, setPending] = useState<{ matricule: string; role: Role } | null>(null);
   const activeAdmins =
@@ -38,17 +49,17 @@ export function UsersTable({ users, onEdit, onRoleChange, onStatusChange }: Prop
           <table className="w-full min-w-[40rem] table-fixed text-left text-sm">
             <thead>
               <tr className="border-b border-line-soft text-xs font-semibold text-ink-muted">
-                <th className="w-[20%] pb-3">Matricule</th>
-                <th className="w-[28%] pb-3">
+                <th className="w-[18%] pb-3">Matricule</th>
+                <th className="w-[26%] pb-3">
                   <Bilingual fr="Nom" en="Name" />
                 </th>
-                <th className="w-[20%] pb-3">
+                <th className="w-[19%] pb-3">
                   <Bilingual fr="Rôle" en="Role" />
                 </th>
-                <th className="w-[18%] pb-3">
+                <th className="w-[16%] pb-3">
                   <Bilingual fr="Statut" en="Status" />
                 </th>
-                <th className="w-[14%] pb-3 text-right">
+                <th className="w-[21%] pb-3 text-right">
                   <Bilingual fr="Actions" en="Actions" />
                 </th>
               </tr>
@@ -106,15 +117,31 @@ export function UsersTable({ users, onEdit, onRoleChange, onStatusChange }: Prop
                         <option value="inactive">Inactif</option>
                       </select>
                     </td>
-                    <td className="py-4 text-right">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => onEdit(item)}
-                      >
-                        <Bilingual fr="Modifier" en="Edit" />
-                      </Button>
+                    <td className="py-4">
+                      <div className="flex items-center justify-end gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => onEdit(item)}
+                        >
+                          <Bilingual fr="Modifier" en="Edit" />
+                        </Button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleting(item)}
+                          disabled={role === "admin"}
+                          aria-label={`Supprimer le compte ${item.matricule}`}
+                          title={
+                            role === "admin"
+                              ? "Un compte administrateur ne peut pas être supprimé"
+                              : "Supprimer le compte"
+                          }
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand enabled:hover:bg-danger-bg enabled:hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -123,6 +150,24 @@ export function UsersTable({ users, onEdit, onRoleChange, onStatusChange }: Prop
           </table>
         </div>
       </Card>
+
+      {deleting && (
+        <ConfirmDialog
+          id="delete-account-title"
+          role="alertdialog"
+          title={<Bilingual fr="Supprimer le compte" en="Delete account" />}
+          description={
+            <Bilingual
+              fr={`${fullName(deleting) || deleting.matricule} (${deleting.matricule}) ne pourra plus se connecter et quittera cette liste. Ses documents et extractions sont conservés.`}
+              en={`${fullName(deleting) || deleting.matricule} (${deleting.matricule}) will no longer be able to sign in and leaves this list. Their documents and extractions are kept.`}
+            />
+          }
+          confirmLabel={<Bilingual fr="Supprimer" en="Delete" />}
+          isBusy={isDeleting}
+          onConfirm={() => void confirmDelete(deleting.matricule)}
+          onCancel={() => setDeleting(null)}
+        />
+      )}
 
       {pending && (
         <ConfirmDialog
