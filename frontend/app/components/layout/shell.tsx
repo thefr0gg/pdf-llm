@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { LogOut } from "lucide-react";
+import { Brand } from "~/components/brand";
 import { Bilingual } from "~/lib/i18n";
 
 export interface ShellTab {
@@ -20,15 +21,6 @@ interface ShellProps {
   onNavigate: (path: string) => void;
   onLogout: () => void;
   children: ReactNode;
-}
-
-function Brand() {
-  return (
-    <span className="flex items-center gap-2.5">
-      <span className="stamp text-brand">PDF</span>
-      <span className="font-display text-lg font-bold">LLM</span>
-    </span>
-  );
 }
 
 export function Shell({

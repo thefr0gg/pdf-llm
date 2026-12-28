@@ -7,6 +7,7 @@ import { useNavigate } from "react-router";
 import type { Route } from "./+types/login";
 import { Button, Input } from "~/components/ui";
 import { Toast } from "~/components/layout/toast";
+import { Brand } from "~/components/brand";
 import { LoginBackdrop } from "../components/login-backdrop";
 import { useForm } from "../lib/hooks";
 import { AuthService } from "../services/auth.service";
@@ -85,10 +86,7 @@ export default function LoginPage() {
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-12 sm:px-6">
       <LoginBackdrop />
       <div className="reveal relative w-full max-w-sm">
-        <p className="flex items-center gap-2.5">
-          <span className="stamp text-brand">PDF</span>
-          <span className="font-display text-lg font-bold">LLM</span>
-        </p>
+        <Brand />
         <h1 className="title-rule mt-10 pb-3 text-4xl font-bold">
           <Bilingual fr="Connexion" en="Sign in" />
         </h1>
