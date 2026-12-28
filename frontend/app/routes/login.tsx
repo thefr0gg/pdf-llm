@@ -86,7 +86,7 @@ export default function LoginPage() {
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-12 sm:px-6">
       <LoginBackdrop />
       <div className="reveal relative w-full max-w-sm">
-        <Brand />
+        <Brand large />
         <h1 className="title-rule mt-10 pb-3 text-4xl font-bold">
           <Bilingual fr="Connexion" en="Sign in" />
         </h1>

@@ -1,9 +1,18 @@
-/** The platform's logo, the same drawing as the favicon, beside its name. */
-export function Brand() {
+/** The platform's logo beside its name; `large` is the sign-in page's. */
+export function Brand({ large = false }: { large?: boolean }) {
   return (
-    <span className="flex items-center gap-2.5">
-      <img src="/favicon.svg" alt="PDF" width={32} height={32} />
-      <span className="font-display text-lg font-bold">PDF LLM</span>
+    <span className={`flex items-center ${large ? "gap-3.5" : "gap-2.5"}`}>
+      <img
+        src="/logo.svg"
+        alt=""
+        width={large ? 80 : 36}
+        height={large ? 80 : 36}
+        // The drawing has a margin of its own: pull the page onto the column's edge and the name.
+        className={large ? "-mx-[9px]" : undefined}
+      />
+      <span className={`font-display font-bold ${large ? "text-6xl leading-none" : "text-lg"}`}>
+        PDF LLM
+      </span>
     </span>
   );
 }
