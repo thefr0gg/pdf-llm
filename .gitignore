@@ -210,3 +210,4 @@ _build/
 archive/
 
 .vscode
+docker-compose.gpu.local.yml
