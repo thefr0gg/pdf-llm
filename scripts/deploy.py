@@ -4,6 +4,7 @@
 import argparse
 import os
 import secrets
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -61,6 +62,28 @@ def merge_env(text: str, updates: dict[str, str], defaults: dict[str, str]) -> s
     return "\n".join(lines) + "\n"
 
 
+def detect_nvidia_gpus() -> list[str]:
+    """Return one line per NVIDIA GPU, or an empty list when none is usable.
+
+    Other vendors' GPUs are ignored, so a host that mixes them still deploys on
+    the NVIDIA ones.
+    """
+    if not shutil.which("nvidia-smi"):
+        return []
+    try:
+        result = subprocess.run(
+            ["nvidia-smi", "--query-gpu=index,name,memory.total", "--format=csv,noheader"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if result.returncode != 0:
+        return []
+    return [line.strip() for line in result.stdout.splitlines() if line.strip()]
+
+
 def prompt(label: str, default: str = "") -> str:
     suffix = f" [{default}]" if default else ""
     value = input(f"{label}{suffix}: ").strip()
@@ -86,6 +109,18 @@ def main() -> None:
     args = parse_args()
     env_path = ROOT / ".env"
     current = read_env(env_path)
+
+    gpus = detect_nvidia_gpus()
+    if gpus:
+        print(f"Detected {len(gpus)} NVIDIA GPU(s), deploying on GPU:")
+        for gpu in gpus:
+            print(f"  - {gpu}")
+    else:
+        print("No NVIDIA GPU detected, deploying on CPU.")
+    # NVIDIA GPUs win over any other accelerator and over the CPU.
+    gpu_image = "ghcr.io/ggml-org/llama.cpp:server-cuda"
+    default_image = gpu_image if gpus else gpu_image.removesuffix("-cuda")
+    default_layers = "-1" if gpus else "0"
 
     def setting(key: str, label: str, default: str, secret: bool = False) -> str:
         value = current.get(key, default)
@@ -115,14 +150,14 @@ def main() -> None:
             (
                 "LLAMA_IMAGE",
                 "llama.cpp Docker image",
-                "ghcr.io/ggml-org/llama.cpp:server-cuda",
+                default_image,
                 False,
             ),
             ("LLAMA_CTX_SIZE", "llama.cpp context size", "16384", False),
             (
                 "LLAMA_N_GPU_LAYERS",
                 "llama.cpp GPU layers (-1 for all, 0 for CPU)",
-                "-1",
+                default_layers,
                 False,
             ),
             ("VITE_API_URL", "Public backend URL", "http://localhost:8000", False),
