@@ -1,0 +1,109 @@
+# syntax=docker/dockerfile:1.7
+# One self-contained image: frontend, backend, PostgreSQL + pgvector, llama.cpp
+# and the GGUF model. Runs on an NVIDIA GPU when the host passes one in
+# (docker run --gpus all), on the CPU otherwise.
+#
+# Build from the repository root, giving the folder that holds the GGUF file:
+#   docker build -f Dockerfile.allinone -t pdf-llm-allinone \
+#       --build-context models=./models/gguf .
+# Without --build-context the image has no model; mount one at /models.
+#
+# Run:
+#   docker run --gpus all -p 3000:3000 -p 8000:8000 -v pdf-llm-data:/data pdf-llm-allinone
+
+ARG UBUNTU=ubuntu:24.04
+ARG CUDA_RUNTIME=nvidia/cuda:12.9.1-cudnn-runtime-ubuntu24.04
+ARG LLAMA_IMAGE=ghcr.io/ggml-org/llama.cpp:server-cuda
+
+# Optional model folder; empty unless --build-context models=... is given.
+FROM scratch AS models
+
+FROM ${LLAMA_IMAGE} AS llama
+
+# --- Frontend ---------------------------------------------------------------
+FROM node:20-slim AS frontend-build
+WORKDIR /app
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+# Baked in at build time: the address the browser uses to reach the backend.
+ARG VITE_API_URL=http://localhost:8000
+ENV VITE_API_URL=${VITE_API_URL}
+RUN npm run build
+RUN npm prune --omit=dev
+
+# --- Backend virtualenv, on the same Python as the final image --------------
+FROM ${UBUNTU} AS backend-build
+ENV DEBIAN_FRONTEND=noninteractive PIP_TIMEOUT=300 POETRY_REQUESTS_TIMEOUT=300
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        python3.12 python3.12-venv python3-pip build-essential libpq-dev ccache \
+    && rm -rf /var/lib/apt/lists/*
+RUN python3.12 -m venv /opt/poetry && /opt/poetry/bin/pip install --no-cache-dir poetry==2.2.1
+ENV PATH="/opt/poetry/bin:$PATH"
+WORKDIR /app
+COPY pyproject.toml poetry.lock* ./
+# "cu129" also runs on the CPU; use "cpu" for a smaller image without GPU OCR.
+ARG PADDLE_VARIANT=cu129
+RUN poetry config virtualenvs.in-project true \
+    && poetry config virtualenvs.create true
+RUN --mount=type=cache,target=/root/.cache/pip \
+    package=paddlepaddle; [ "$PADDLE_VARIANT" = cpu ] || package=paddlepaddle-gpu; \
+    poetry run python -m pip install --timeout 300 --retries 5 "$package==3.2.0" \
+        -i "https://www.paddlepaddle.org.cn/packages/stable/$PADDLE_VARIANT/"
+RUN --mount=type=cache,target=/root/.cache/pip \
+    --mount=type=cache,target=/root/.cache/pypoetry \
+    poetry install --only main --no-root --no-interaction --no-ansi
+# The RAG embedding model, so the first extraction needs no internet.
+ENV HF_HOME=/opt/hf-cache
+RUN /app/.venv/bin/python -c "from sentence_transformers import SentenceTransformer as S; S('intfloat/multilingual-e5-small', device='cpu')"
+
+# --- Final image ------------------------------------------------------------
+FROM ${CUDA_RUNTIME}
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        python3.12 supervisor postgresql postgresql-16-pgvector \
+        libgl1 libglib2.0-0 libgomp1 libcurl4 libpq5 curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# llama.cpp server and its libraries, taken from the official image.
+COPY --from=llama /app /opt/llama
+# Node runtime for the frontend server.
+COPY --from=frontend-build /usr/local/bin/node /usr/local/bin/node
+
+WORKDIR /app
+COPY --from=backend-build /app/.venv /app/.venv
+COPY --from=backend-build /opt/hf-cache /opt/hf-cache
+COPY backend/backend /app/backend
+COPY backend/alembic.ini /app/alembic.ini
+COPY backend/alembic /app/alembic
+COPY backend/uvicorn.ini /app/uvicorn.ini
+
+COPY --from=frontend-build /app/package.json /opt/frontend/package.json
+COPY --from=frontend-build /app/node_modules /opt/frontend/node_modules
+COPY --from=frontend-build /app/build /opt/frontend/build
+
+COPY --from=models / /models
+COPY docker/allinone/supervisord.conf /etc/supervisor/conf.d/pdf-llm.conf
+COPY docker/allinone/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+ENV PATH="/app/.venv/bin:/usr/lib/postgresql/16/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
+    LD_LIBRARY_PATH="/opt/llama:/usr/local/cuda/lib64" \
+    HF_HOME=/opt/hf-cache \
+    DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=webapp DB_PASSWORD=webapp DB_NAME=webapp \
+    LLM_BASE_URL=http://127.0.0.1:8080/v1 \
+    LLM_MODELS_DIR=/models \
+    LLAMA_MODEL_PATH_IN_CONTAINER=/models/qwen3.5-4b-q4_k_m.gguf \
+    LLAMA_CTX_SIZE=16384 \
+    LLAMA_N_GPU_LAYERS=-1 \
+    LLAMA_CACHE_RAM=1024 \
+    PDF_STORAGE_DIR=/data/pdfs \
+    LLM_CONFIG_PATH=/data/llm-config.json \
+    CORS_ORIGINS=http://localhost:3000 \
+    COOKIE_SECURE=false \
+    OCR_DEVICE=auto
+
+VOLUME /data
+EXPOSE 3000 8000
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
