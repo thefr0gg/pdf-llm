@@ -2,6 +2,7 @@
 """Interactively configure and deploy the Docker Compose stack."""
 
 import argparse
+import json
 import os
 import secrets
 import shutil
@@ -13,6 +14,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # Template values that must never be kept as a signing key.
 PLACEHOLDER_SECRETS = {"", "change-me-in-prod"}
+# Answers given so far, so an interrupted run does not have to be retyped.
+STATE_PATH = ROOT / ".deploy-state.json"
+
+
+def load_state() -> dict[str, str]:
+    try:
+        data = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {str(key): str(value) for key, value in data.items()}
+
+
+def save_state(state: dict[str, str]) -> None:
+    # It can hold passwords, so it is as private as .env.
+    write_private(STATE_PATH, json.dumps(state, indent=2) + "\n")
 
 
 def env_value(line: str) -> tuple[str, str] | None:
@@ -116,19 +134,19 @@ def read_key() -> str:
     }.get(char, char)
 
 
-def choose(title: str, options: list[str]) -> int:
+def choose(title: str, options: list[str], start: int = 0) -> int:
     """Pick an option with the arrow keys, or by number when not on a terminal."""
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         print(title)
         for number, option in enumerate(options, 1):
             print(f"  {number}. {option}")
         while True:
-            answer = input("Choice [1]: ").strip() or "1"
+            answer = input(f"Choice [{start + 1}]: ").strip() or str(start + 1)
             if answer.isdigit() and 1 <= int(answer) <= len(options):
                 return int(answer) - 1
 
     print(f"{title} (up/down to move, enter to select)")
-    index = 0
+    index = start
     while True:
         for number, option in enumerate(options):
             marker = ">" if number == index else " "
@@ -181,6 +199,9 @@ def main() -> None:
     args = parse_args()
     env_path = ROOT / ".env"
     current = read_env(env_path)
+    state = load_state()
+    if state:
+        print(f"Resuming the answers saved from an interrupted run ({STATE_PATH.name}).")
 
     gpus = detect_nvidia_gpus()
     gpu_ids = [line.split(",", 1)[0].strip() for line in gpus]
@@ -196,7 +217,21 @@ def main() -> None:
                 *(f"GPU {gpu}" for gpu in gpus),
                 "CPU only",
             ]
-            picked = choose("Which GPU should run the models?", options)
+            saved = state.get("gpu_choice", "all")
+            start = 0
+            if saved == "cpu":
+                start = len(options) - 1
+            elif saved in gpu_ids:
+                start = gpu_ids.index(saved) + 1
+            picked = choose("Which GPU should run the models?", options, start)
+            state["gpu_choice"] = (
+                "cpu"
+                if picked == len(options) - 1
+                else "all"
+                if picked == 0
+                else gpu_ids[picked - 1]
+            )
+            save_state(state)
             if picked == len(options) - 1:
                 chosen = None
             elif picked > 0:
@@ -210,13 +245,17 @@ def main() -> None:
     default_layers = "-1" if chosen else "0"
 
     def setting(key: str, label: str, default: str, secret: bool = False) -> str:
-        value = current.get(key, default)
+        value = state.get(key, current.get(key, default))
         if args.no_prompt:
             return value
-        if secret and key in current:
+        if secret and (key in current or key in state):
             # Do not echo a configured secret to the terminal.
-            return input(f"{label} [keep current]: ").strip() or value
-        return prompt(label, value)
+            answer = input(f"{label} [keep current]: ").strip() or value
+        else:
+            answer = prompt(label, value)
+        state[key] = answer
+        save_state(state)
+        return answer
 
     updates = {
         key: setting(key, label, default, secret)
@@ -287,12 +326,15 @@ def main() -> None:
         )
         updates["COMPOSE_FILE"] = "docker-compose.yml,docker-compose.gpu.local.yml"
         updates["COMPOSE_PATH_SEPARATOR"] = ","
-    secret_key = current.get("SECRET_KEY", "")
+    secret_key = state.get("SECRET_KEY", current.get("SECRET_KEY", ""))
     if secret_key in PLACEHOLDER_SECRETS:
         secret_key = ""
     if not args.no_prompt:
         label = "keep current" if secret_key else "blank generates a random key"
         secret_key = input(f"JWT secret key ({label}): ").strip() or secret_key
+        if secret_key:
+            state["SECRET_KEY"] = secret_key
+            save_state(state)
     updates["SECRET_KEY"] = secret_key or secrets.token_hex(32)
 
     # Only written when the setting is not there yet.
@@ -336,6 +378,8 @@ def main() -> None:
             if updates["LLAMA_IMAGE"].endswith(":server-cuda"):
                 updates["LLAMA_IMAGE"] = updates["LLAMA_IMAGE"].removesuffix("-cuda")
     write_private(env_path, merge_env(base, updates, defaults))
+    # Everything is in .env now, so the saved answers are no longer needed.
+    STATE_PATH.unlink(missing_ok=True)
 
     env = read_env(env_path)
     frontend_path = ROOT / "frontend" / ".env.local"
