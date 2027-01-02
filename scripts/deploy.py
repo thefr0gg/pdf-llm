@@ -8,6 +8,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 
@@ -171,6 +172,102 @@ def gpu_compose_override(device_ids: list[str]) -> str:
         f"  llama:\n    gpus: {devices}\n\n"
         f"  backend:\n    gpus: {devices}\n"
         "    build:\n      args:\n        PADDLE_VARIANT: ${PADDLE_VARIANT:-cu129}\n"
+    )
+
+
+def sql_identifier(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def sql_literal(value: str) -> str:
+    return "'" + value.replace("'", "''") + "'"
+
+
+def credential_sync_sql(old_user: str, old_db: str, env: dict[str, str]) -> str:
+    """SQL that makes an existing database follow the credentials in .env.
+
+    PostgreSQL's image reads POSTGRES_USER, POSTGRES_PASSWORD and POSTGRES_DB
+    only while it creates an empty data volume, so a redeployment with other
+    credentials would otherwise leave the database on the old ones.
+    """
+    user, password, name = env["DB_USER"], env["DB_PASSWORD"], env["DB_NAME"]
+    if user == old_user:
+        statements = [f"ALTER ROLE {sql_identifier(user)} PASSWORD {sql_literal(password)};"]
+    else:
+        # The old role stays: it owns the catalogs and its objects, which
+        # cannot be reassigned. The new one is a superuser, as it would be
+        # on a fresh volume.
+        statements = [
+            "DO $deploy$ BEGIN "
+            f"IF EXISTS (SELECT FROM pg_roles WHERE rolname = {sql_literal(user)}) THEN "
+            f"ALTER ROLE {sql_identifier(user)} SUPERUSER LOGIN PASSWORD {sql_literal(password)}; "
+            f"ELSE CREATE ROLE {sql_identifier(user)} SUPERUSER LOGIN PASSWORD {sql_literal(password)}; "
+            "END IF; END $deploy$;"
+        ]
+    if name != old_db:
+        statements.append(
+            f"ALTER DATABASE {sql_identifier(old_db)} RENAME TO {sql_identifier(name)};"
+        )
+    statements.append(
+        f"ALTER DATABASE {sql_identifier(name)} OWNER TO {sql_identifier(user)};"
+    )
+    return "\n".join(statements) + "\n"
+
+
+def compose(*arguments: str, stdin: str | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["docker", "compose", *arguments],
+        cwd=ROOT,
+        input=stdin,
+        text=True,
+        capture_output=True,
+    )
+
+
+def database_accepts(env: dict[str, str]) -> bool:
+    """Whether the database already accepts the credentials in .env."""
+    return (
+        compose(
+            "exec", "-T", "-e", f"PGPASSWORD={env['DB_PASSWORD']}", "db",
+            "psql", "-h", "127.0.0.1", "-U", env["DB_USER"], "-d", env["DB_NAME"],
+            "-tAc", "SELECT 1",
+        ).returncode
+        == 0
+    )
+
+
+def sync_database_credentials(env: dict[str, str], previous: dict[str, str]) -> None:
+    """Make a database kept in the volume follow the credentials in .env."""
+    if compose("up", "-d", "db").returncode != 0:
+        return  # the deployment below reports the failure
+    for _ in range(60):
+        if compose("exec", "-T", "db", "pg_isready", "-q").returncode == 0:
+            break
+        time.sleep(1)
+    if database_accepts(env):
+        return
+    # The volume was created with the previous settings, or with the defaults.
+    candidates = dict.fromkeys(
+        [
+            (previous.get("DB_USER", "webapp"), previous.get("DB_NAME", "webapp")),
+            ("webapp", "webapp"),
+        ]
+    )
+    for old_user, old_db in candidates:
+        sql = credential_sync_sql(old_user, old_db, env)
+        result = compose(
+            "exec", "-T", "db", "psql", "-U", old_user, "-d", "postgres",
+            "-v", "ON_ERROR_STOP=1", stdin=sql,
+        )
+        if result.returncode == 0 and database_accepts(env):
+            print("PostgreSQL credentials updated to match .env (data kept).")
+            return
+    print(
+        "warning: the existing PostgreSQL volume does not accept the credentials "
+        "in .env and could not be updated.\n"
+        "  To start over with an empty database (this erases its data): "
+        "docker compose down -v",
+        file=sys.stderr,
     )
 
 
@@ -397,6 +494,8 @@ def main() -> None:
         ),
         encoding="utf-8",
     )
+
+    sync_database_credentials(env, current)
 
     command = ["docker", "compose", "up", "-d"]
     if not args.no_build:

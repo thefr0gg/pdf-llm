@@ -77,5 +77,28 @@ class DeployScriptTests(unittest.TestCase):
         self.assertEqual(values["LLAMA_IMAGE"], "ghcr.io/ggml-org/llama.cpp:server")
 
 
+class DatabaseCredentialTests(unittest.TestCase):
+    env = {"DB_USER": "alice", "DB_PASSWORD": "it's", "DB_NAME": "docs"}
+
+    def test_a_new_password_alone_alters_the_role(self):
+        sql = deploy.credential_sync_sql(
+            "alice", "docs", {**self.env, "DB_PASSWORD": "p'w"}
+        )
+        self.assertIn("""ALTER ROLE "alice" PASSWORD 'p''w';""", sql)
+        self.assertNotIn("RENAME", sql)
+
+    def test_a_new_user_and_database_are_created_and_renamed(self):
+        sql = deploy.credential_sync_sql("webapp", "webapp", self.env)
+        self.assertIn("""CREATE ROLE "alice" SUPERUSER LOGIN PASSWORD 'it''s'""", sql)
+        self.assertIn('ALTER DATABASE "webapp" RENAME TO "docs";', sql)
+        self.assertIn('ALTER DATABASE "docs" OWNER TO "alice";', sql)
+
+    def test_identifiers_cannot_break_out_of_their_quotes(self):
+        sql = deploy.credential_sync_sql(
+            "webapp", "webapp", {**self.env, "DB_NAME": 'a"; DROP DATABASE x; --'}
+        )
+        self.assertIn('"a""; DROP DATABASE x; --"', sql)
+
+
 if __name__ == "__main__":
     unittest.main()
