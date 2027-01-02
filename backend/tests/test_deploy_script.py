@@ -77,6 +77,24 @@ class DeployScriptTests(unittest.TestCase):
         self.assertEqual(values["LLAMA_IMAGE"], "ghcr.io/ggml-org/llama.cpp:server")
 
 
+    def test_the_served_frontend_origin_is_always_allowed(self):
+        (self.root / ".env").write_text(
+            "CORS_ORIGINS=http://localhost:5173\nFRONTEND_EXTERNAL_PORT=3000\n",
+            encoding="utf-8",
+        )
+        env = self.run_script()
+        origins = dict(
+            line.split("=", 1) for line in env.splitlines() if "=" in line
+        )["CORS_ORIGINS"]
+        self.assertEqual(origins, "http://localhost:5173,http://localhost:3000")
+
+    def test_an_origin_already_listed_is_not_added_twice(self):
+        self.assertEqual(
+            deploy.with_origin("http://a:1, http://localhost:3000/", "http://localhost:3000"),
+            "http://a:1,http://localhost:3000/",
+        )
+
+
 class DatabaseCredentialTests(unittest.TestCase):
     env = {"DB_USER": "alice", "DB_PASSWORD": "it's", "DB_NAME": "docs"}
 

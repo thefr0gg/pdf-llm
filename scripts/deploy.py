@@ -271,6 +271,14 @@ def sync_database_credentials(env: dict[str, str], previous: dict[str, str]) -> 
     )
 
 
+def with_origin(origins: str, origin: str) -> str:
+    """Add an origin to a comma-separated list unless it is already there."""
+    items = [item.strip() for item in origins.split(",") if item.strip()]
+    if origin.rstrip("/").lower() not in (item.rstrip("/").lower() for item in items):
+        items.append(origin)
+    return ",".join(items)
+
+
 def prompt(label: str, default: str = "") -> str:
     suffix = f" [{default}]" if default else ""
     value = input(f"{label}{suffix}: ").strip()
@@ -423,6 +431,11 @@ def main() -> None:
         )
         updates["COMPOSE_FILE"] = "docker-compose.yml,docker-compose.gpu.local.yml"
         updates["COMPOSE_PATH_SEPARATOR"] = ","
+    # The backend rejects browsers from any other origin, so the frontend this
+    # deployment serves must be listed whatever an earlier .env held.
+    updates["CORS_ORIGINS"] = with_origin(
+        updates["CORS_ORIGINS"], f"http://localhost:{updates['FRONTEND_EXTERNAL_PORT']}"
+    )
     secret_key = state.get("SECRET_KEY", current.get("SECRET_KEY", ""))
     if secret_key in PLACEHOLDER_SECRETS:
         secret_key = ""
