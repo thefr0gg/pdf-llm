@@ -1,4 +1,5 @@
 from logging.config import fileConfig
+from urllib.parse import quote
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
@@ -13,9 +14,9 @@ if not config.get_main_option("sqlalchemy.url"):
     config.set_main_option(
         "sqlalchemy.url",
         (
-            f"postgresql+psycopg2://{settings.db_user}:{settings.db_password}"
-            f"@{settings.db_host}:{settings.db_port}/{settings.db_name}"
-        ),
+            f"postgresql+psycopg2://{quote(settings.db_user)}:{quote(settings.db_password)}"
+            f"@{settings.db_host}:{settings.db_port}/{quote(settings.db_name)}"
+        ).replace("%", "%%"),
     )
 
 if config.config_file_name is not None:
