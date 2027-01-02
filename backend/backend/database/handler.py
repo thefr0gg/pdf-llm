@@ -47,7 +47,11 @@ class DatabaseHandler:
         config = Config(str(config_path))
         config.set_main_option(
             "sqlalchemy.url",
-            self.database_engine.url.render_as_string(hide_password=False),
+            # Alembic's config parser treats "%" as interpolation, and the
+            # URL holds percent-encoded credentials.
+            self.database_engine.url.render_as_string(hide_password=False).replace(
+                "%", "%%"
+            ),
         )
 
         try:
